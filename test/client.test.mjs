@@ -140,6 +140,7 @@ const primitives = new Proxy(
 class FakeNode {
 	constructor(tag) {
 		this.tagName = String(tag).toUpperCase();
+		this.nodeType = 1;
 		this.children = [];
 		this.parentNode = null;
 		this.style = {};
@@ -214,6 +215,8 @@ let settingsNavButtons = [];
 const NAV_MARKER = "data-dsh-session-menu-settings-nav";
 let headerPresent = true;
 
+/** The row checkbox (item 4): only rows carrying `data-chat-flow-kind` get one. */
+let transcriptRows = [];
 globalThis.document = {
 	createElement: (tag) => new FakeNode(tag),
 	head: new FakeNode("head"),
@@ -225,6 +228,7 @@ globalThis.document = {
 		if (selector.includes("data-row-key")) return visibleSessionRows;
 		if (selector.includes('[role="dialog"]')) return settingsNavButtons;
 		if (selector.includes(NAV_MARKER)) return settingsNavButtons.filter((button) => button.getAttribute(NAV_MARKER) !== null);
+		if (selector.includes("data-chat-flow-kind")) return transcriptRows;
 		return [];
 	}
 };
@@ -235,7 +239,10 @@ globalThis.MutationObserver = class {
 		this.disconnected = false;
 		observers.push(this);
 	}
-	observe() {}
+	observe(target, options) {
+		this.target = target;
+		this.options = options;
+	}
 	disconnect() {
 		this.disconnected = true;
 	}
@@ -372,8 +379,42 @@ let namespaceMounted = false;
 
 /** 内核已注册的菜单行，新用例按需往里塞；形状与真机一致：id 在 `entry.options.id`。 */
 const nativeMenuEntries = [];
+/**
+ * Stand-in for the kernel conversation UI service (resolution route 1 of item 4).
+ *
+ * Shaped after the real thing: `uiConversation.binding(sessionId)` -> `target("chat")` -> `getSnapshot().nodes`,
+ * each node carrying the durable seq the row resolves to (see `nodeDurableSeq` in client.js).
+ * `conversationMode` drives the fallback cases: `missing` = ctx.get finds nothing (older kernel), `hostile` = binding throws.
+ */
+let conversationNodes = new Map();
+let conversationMode = "ready";
+const uiConversation = {
+	binding: (sessionId) => {
+		if (conversationMode === "hostile") throw new Error(`uiConversation.binding: unknown session "${sessionId}"`);
+		return {
+			target: (name) => (name === "chat" ? { getSnapshot: () => ({ nodes: { get: (key) => conversationNodes.get(key) } }) } : void 0)
+		};
+	}
+};
+/** Session-list subscribers: row checkboxes follow the main-view session, and its pushes drive the session-switch clear. */
+const sessionsListeners = new Set();
+const publishSessions = () => {
+	for (const listener of [...sessionsListeners]) listener();
+};
 const services = {
-	sessions: { list: { getSnapshot: () => sessionsSnapshot, subscribe: () => () => {} } },
+	sessions: {
+		list: {
+			getSnapshot: () => sessionsSnapshot,
+			subscribe: (listener) => {
+				sessionsListeners.add(listener);
+				return () => sessionsListeners.delete(listener);
+			}
+		}
+	},
+	/* The service does not exist on an older kernel: ctx.get must really return nothing for the fallback case to mean anything. */
+	get uiConversation() {
+		return conversationMode === "missing" ? void 0 : uiConversation;
+	},
 	workspaces: {
 		list: {
 			getSnapshot: () => workspacesSnapshot,
@@ -544,6 +585,7 @@ await check("插槽 / id / order 与设计一致", async () => {
 		"shell.overlay#session-menu-delete-dialog@60",
 		"shell.overlay#session-menu-export-dialog@62",
 		"shell.overlay#session-menu-open-toast@61",
+		"shell.overlay#session-menu-selection-bar@63",
 		"sidebar.session.row.hover#session-menu-hover-info@20",
 		"sidebar.session.row.leading#session-menu-unread-mark@20",
 		"sidebar.workspaces.session.menu.item#session-menu-copy@500",
@@ -617,7 +659,7 @@ await check("设置面板文案就是定好的那张表：九项标签 + 九条�
 		assert.equal(en[dropped], void 0, `${dropped} 不该再留在英文包里`);
 	}
 });
-await check("effect 覆盖样式 / 文案 / 插槽 / 已读 / remote / 标题行按钮 / 设置导航图标", async () => {
+await check("effect 覆盖样式 / 文案 / 插槽 / 已读 / remote / 标题行按钮 / 行勾选框 / 设置导航图标", async () => {
 	assert.deepEqual(effects, [
 		`${PKG}: style`,
 		`${PKG}: dictionaries`,
@@ -625,6 +667,7 @@ await check("effect 覆盖样式 / 文案 / 插槽 / 已读 / remote / 标题行
 		`${PKG}: mark opened session as read`,
 		`${PKG}: remote`,
 		`${PKG}: header button`,
+		`${PKG}: row checkboxes`,
 		`${PKG}: settings nav icon`
 	]);
 	assert.equal(calls.mounted, 1);
@@ -1206,6 +1249,17 @@ const requireStub = (name) => {
 
 let instanceSeq = 0;
 /**
+ * Isolated instances booted so far and not unmounted yet.
+ *
+ * Every instance installs a row-checkbox observer on document.body, and section 12 counts the checkboxes
+ * on a single row, so instances left over from earlier cases must be unmounted before that section runs.
+ */
+const liveInstances = [];
+/** Unmount every isolated instance still alive (called at the top of section 12). */
+const unmountLiveInstances = () => {
+	for (const instance of [...liveInstances]) instance.unmount();
+};
+/**
  * 用一份全新的 localStorage 启动同一个 bundle 的第二个实例。
  *
  * 模块缓存按 URL 区分（`?case=N`），所以每个实例都有自己的开关存储、注册表与 effect 清理函数；
@@ -1242,7 +1296,7 @@ async function bootInstance(raw, fail = false, childRaw) {
 			get: (name) => ctx.get(name)
 		});
 		await new Promise((resolve) => setTimeout(resolve, 5));
-		return {
+		const handle = {
 			exports: moduleExports2,
 			storage,
 			registrations: regs,
@@ -1250,8 +1304,12 @@ async function bootInstance(raw, fail = false, childRaw) {
 			/** 卸载这个实例：跑掉它自己的 effect 清理函数。 */
 			unmount: () => {
 				for (const cleanup of disposers) cleanup();
+				const at = liveInstances.indexOf(handle);
+				if (at >= 0) liveInstances.splice(at, 1);
 			}
 		};
+		liveInstances.push(handle);
+		return handle;
 	} finally {
 		restore();
 	}
@@ -2222,6 +2280,299 @@ await check("债 8：缓存最多留 32 个目录，先淘汰最旧的；卸载�
 	await new Promise((resolve) => setTimeout(resolve, 5));
 	assert.equal(asked() - beforeUnmount, 0, "卸载后不该再问宿主");
 	rows.s1.cwd = originalCwd;
+});
+
+console.log("# 12. 气泡级勾选导出（第 4 项）");
+
+/**
+ * One transcript row: `data-chat-flow-key` / `data-chat-node-key` / `data-chat-flow-kind` are attributes
+ * the upstream renders explicitly (ui-chat's ChatNodeSeat), and the checkbox anchors on them.
+ */
+const chatRow = (key, kind, extra = {}) => {
+	const row = new FakeNode("div");
+	row.setAttribute("data-chat-flow-key", key);
+	row.setAttribute("data-chat-node-key", key);
+	row.setAttribute("data-chat-flow-kind", kind);
+	for (const [name, value] of Object.entries(extra)) row.setAttribute(name, value);
+	return row;
+};
+/** The checkboxes on one row: only one plugin instance is alive at a time, so normally at most one. */
+const rowBoxes = (row) => row.children.filter((child) => child.getAttribute("data-session-menu-checkbox") !== null);
+/** Main-view session: `retainedBy.mainView > 0` is what `mainSessionId()` looks at (matching upstream ui-workspace). */
+const setMainView = (sessionId) => {
+	for (const row of Object.values(rows)) row.retainedBy = { mainView: 0 };
+	if (sessionId !== void 0) rows[sessionId].retainedBy = { mainView: 1 };
+};
+/** Hand "a row just appeared in the transcript" to the observer: the real one is driven by childList mutations anyway. */
+const pokeObservers = (node) => {
+	for (const observer of observers) {
+		if (observer.disconnected === true || typeof observer.callback !== "function") continue;
+		observer.callback([{ target: document.body, addedNodes: [node], removedNodes: [] }]);
+	}
+};
+/** Click a checkbox: the stub DOM does not flip `checked` itself, and the event only has to stop propagation. */
+const clickBox = (box) => box.listeners.click({ stopPropagation() {} });
+/** Open the bar and take the four outlet buttons (one click on the primary expands it - do not click twice). */
+const openSelectionBar = (instance) => {
+	const bar = instance.render("session-menu-selection-bar", { t });
+	assert.ok(bar !== null, "有勾选时必须出现浮条");
+	bar.props.children[1].props.onClick();
+	const opened = instance.render("session-menu-selection-bar", { t });
+	const outlets = opened.props.children[2];
+	assert.equal(Array.isArray(outlets), true, "点开主按钮后应列出四个出口");
+	return outlets;
+};
+/** The second session: used by the "switching sessions clears the selection" case. */
+rows.s2 = {
+	id: "s2",
+	displayTitle: "会话二",
+	cwd: "$WORKSPACE",
+	running: false,
+	blank: false,
+	retainedBy: { mainView: 0 },
+	projectionValues: { sessionMenuStatus: { phase: "idle", message: "" } }
+};
+
+await check("只给主视图会话的可导出行注入勾选框：隐藏行 / 无消息行 / 无主视图都不给，且注入幂等", async () => {
+	unmountLiveInstances();
+	transcriptRows = [];
+	conversationMode = "ready";
+	setMainView("s1");
+	const instance = await bootInstance();
+	const userRow = chatRow("k1", "user");
+	const answerRow = chatRow("k2", "assistant-step");
+	const hiddenRow = chatRow("k3", "assistant-step", { "data-turn-process-hidden": "true" });
+	const tailRow = chatRow("k4", "turn-tail");
+	const noKeyRow = new FakeNode("div");
+	noKeyRow.setAttribute("data-chat-flow-kind", "user");
+	transcriptRows = [userRow, answerRow, hiddenRow, tailRow, noKeyRow];
+	/* Take the DOM-mutation path (observer -> rAF -> sync) rather than the session-list push. */
+	pokeObservers(userRow);
+	assert.equal(rowBoxes(userRow).length, 1, "主视图会话的用户行要有勾选框");
+	assert.equal(rowBoxes(answerRow).length, 1, "助手行同样要有");
+	assert.equal(userRow.getAttribute("data-session-menu-selectable"), "", "行要被打上标记（样式靠它定位）");
+	assert.equal(rowBoxes(hiddenRow).length, 0, "被折叠隐藏的行不该有勾选框");
+	assert.equal(rowBoxes(tailRow).length, 0, "turn-tail 这类行没有可导出的消息");
+	assert.equal(rowBoxes(noKeyRow).length, 0, "没有 node key 的行无从归属");
+	/* Idempotent: syncing the same DOM again mounts nothing new and moves nothing. */
+	const mounted = rowBoxes(userRow)[0];
+	publishSessions();
+	assert.equal(rowBoxes(userRow).length, 1, "重复同步不能挂出第二个勾选框");
+	assert.equal(rowBoxes(userRow)[0], mounted, "行还在原位时不该重挂");
+	/* With no main-view session (blank page / main view cleared) not a single checkbox may stay mounted. */
+	setMainView(void 0);
+	publishSessions();
+	assert.equal(rowBoxes(userRow).length, 0, "没有主视图会话时必须全部摘掉");
+	assert.equal(userRow.getAttribute("data-session-menu-selectable"), null, "行上的标记也要一并摘掉");
+	/* Main view is back: the checkboxes come back too. */
+	setMainView("s1");
+	publishSessions();
+	assert.equal(rowBoxes(userRow).length, 1, "主视图会话回来后应重新挂上");
+	transcriptRows = [];
+	instance.unmount();
+});
+
+await check("勾上两条 → 浮条出现 → 四个出口都只喂选中的 seq", async () => {
+	unmountLiveInstances();
+	resetExportStubs();
+	conversationMode = "ready";
+	/* Real-kernel shape: a user row's anchorSeq is the user/message seq; an assistant row's anchorSeq is a
+	   stream-chunk seq (no such event in the log) - data.finalNode.seq (= the assistant/message seq) is what matches. */
+	conversationNodes = new Map([
+		["k1", { kind: "user", anchorSeq: 1 }],
+		["k2", { kind: "assistant-step", anchorSeq: 3, data: { finalNode: { seq: 4, messageId: "m-4" } } }]
+	]);
+	setMainView("s1");
+	const instance = await bootInstance();
+	const userRow = chatRow("k1", "user");
+	const answerRow = chatRow("k2", "assistant-step");
+	transcriptRows = [userRow, answerRow];
+	publishSessions();
+	assert.equal(instance.render("session-menu-selection-bar", { t }), null, "没勾选时浮条不渲染");
+	/* Tick the user row (seq 1) and the assistant row (seq 4); the tool row (seq 5) stays unticked and must not be exported. */
+	clickBox(rowBoxes(userRow)[0]);
+	clickBox(rowBoxes(answerRow)[0]);
+	const bar = instance.render("session-menu-selection-bar", { t });
+	assert.ok(bar !== null, "勾选后应出现浮条");
+	assert.equal(bar.props.children[0].props.children, `select.title|${JSON.stringify({ n: 2 })}`, "浮条要报条数");
+	assert.deepEqual(
+		[bar.props.children[1], bar.props.children[3]].map((node) => node.props.children.props?.children ?? node.props.children),
+		[`select.export|${JSON.stringify({ n: 2 })}`, "select.clear"],
+		"未展开时只有主按钮与清空选择"
+	);
+	assert.equal(bar.props.children[2], null, "出口按钮默认收起");
+	const outlets = openSelectionBar(instance);
+	assert.deepEqual(outlets.map((node) => node.props.children), [
+		"menu.exportCopyMarkdown",
+		"menu.exportMarkdown",
+		"menu.exportHtml",
+		"menu.exportPrint"
+	], "四个出口与第 2 项逐字一致");
+	/* Run all four outlets: same export pipeline, only `records` is filtered by seq first. */
+	const frames = [];
+	const printed = [];
+	const copiesBefore = clipboardWrites.length;
+	const originalCreate = document.createElement;
+	document.createElement = (tag) => {
+		const node = new FakeNode(tag);
+		if (String(tag) === "iframe") {
+			node.contentWindow = {
+				listeners: {},
+				document: {
+					open() {},
+					write(text) {
+						node.written = text;
+					},
+					close() {}
+				},
+				addEventListener(type, listener) {
+					node.contentWindow.listeners[type] = listener;
+				},
+				focus() {},
+				print() {
+					printed.push(node.written);
+				}
+			};
+			frames.push(node);
+		}
+		return node;
+	};
+	try {
+		for (const outlet of outlets) {
+			outlet.props.onClick();
+			await flush();
+		}
+	} finally {
+		document.createElement = originalCreate;
+	}
+	/* 1) Copy: only the two ticked messages land on the clipboard (copy is the only outlet that writes it). */
+	assert.equal(clipboardWrites.length, copiesBefore + 1, "只有「复制为 Markdown」这个出口写剪贴板");
+	const copied = clipboardWrites.at(-1);
+	assert.match(copied, /帮我看看这个 bug/, "勾中的用户消息要在");
+	assert.match(copied, /看好了。/, "勾中的助手消息要在：靠 finalNode.seq 解析，不是流式 chunk 的 anchorSeq");
+	assert.doesNotMatch(copied, /`bash`/, "没勾中的工具调用不能进文档");
+	assert.match(copied, /- export\.metaMessages: 2\n/, "meta 里报的是选中条数");
+	/* 2) Export .md / 3) Export HTML: the written files hold only those two as well. */
+	assert.equal(calls.exportFiles.length, 2);
+	assert.match(calls.exportFiles[0].fileName, /\.md$/);
+	assert.match(calls.exportFiles[0].content, /帮我看看这个 bug/);
+	assert.match(calls.exportFiles[0].content, /看好了。/);
+	assert.doesNotMatch(calls.exportFiles[0].content, /bash/, "工具调用没被勾中，不该出现");
+	assert.match(calls.exportFiles[1].fileName, /\.html$/);
+	assert.match(calls.exportFiles[1].content, /看好了。/);
+	assert.doesNotMatch(calls.exportFiles[1].content, /bash/);
+	/* 4) Print: the document written into the hidden iframe is no different. */
+	assert.equal(frames.length, 1);
+	assert.match(printed[0] ?? "", /帮我看看这个 bug/);
+	assert.match(printed[0] ?? "", /看好了。/);
+	assert.doesNotMatch(printed[0] ?? "", /bash/);
+	/* No fallback is needed while the service works, so each export reads the history exactly once. */
+	assert.equal(calls.projections, 4, "服务可用时不走回退路径，每次导出只读一次历史");
+	const dialog = instance.render("session-menu-export-dialog", { t });
+	assert.match(dialog.props.description, /^export\.doneDesc\|/);
+	/* Now tick the assistant row alone: the export is really picked by seq, not "hand over the whole history". */
+	clickBox(rowBoxes(userRow)[0]);
+	const onlyAnswer = instance.render("session-menu-selection-bar", { t });
+	assert.equal(onlyAnswer.props.children[0].props.children, `select.title|${JSON.stringify({ n: 1 })}`);
+	/* The outlet list stays open after the first expansion, so reuse it here (clicking the primary again collapses it). */
+	const singleOutlets = onlyAnswer.props.children[2];
+	assert.equal(Array.isArray(singleOutlets), true, "展开状态保持");
+	const single = clipboardWrites.length;
+	singleOutlets[0].props.onClick();
+	await flush();
+	assert.equal(clipboardWrites.length, single + 1);
+	assert.match(clipboardWrites.at(-1), /看好了。/);
+	assert.doesNotMatch(clipboardWrites.at(-1), /帮我看看这个 bug/, "没勾中的用户消息也不能进文档");
+	transcriptRows = [];
+	instance.unmount();
+});
+
+await check("换主视图会话：选择清空、浮条消失，切回来也不会自己长回来", async () => {
+	unmountLiveInstances();
+	resetExportStubs();
+	conversationMode = "ready";
+	conversationNodes = new Map([["k1", { anchorSeq: 1 }]]);
+	setMainView("s1");
+	const instance = await bootInstance();
+	const userRow = chatRow("k1", "user");
+	transcriptRows = [userRow];
+	publishSessions();
+	clickBox(rowBoxes(userRow)[0]);
+	assert.equal(rowBoxes(userRow)[0].checked, true, "勾上后复选框要打勾");
+	assert.ok(instance.render("session-menu-selection-bar", { t }) !== null, "勾选后浮条出现");
+	/* Session switch: a key belongs to the session it was ticked in, so the selection must be cleared. */
+	setMainView("s2");
+	publishSessions();
+	assert.equal(instance.render("session-menu-selection-bar", { t }), null, "换会话后浮条必须消失");
+	assert.equal(rowBoxes(userRow).length, 1, "新会话的行会重新挂上勾选框");
+	assert.equal(rowBoxes(userRow)[0].checked, false, "重挂的勾选框不能带着上一个会话的勾");
+	/* Switching back must not bring the selection back on its own. */
+	setMainView("s1");
+	publishSessions();
+	assert.equal(rowBoxes(userRow)[0].checked, false, "选择不跨会话保留");
+	assert.equal(instance.render("session-menu-selection-bar", { t }), null, "回到原会话也要重新勾才算数");
+	transcriptRows = [];
+	instance.unmount();
+});
+
+await check("uiConversation 不可用（拿不到 / binding 抛错）时静默降级到 DOM 顺序对齐，导出照常", async () => {
+	unmountLiveInstances();
+	resetExportStubs();
+	setMainView("s1");
+	const instance = await bootInstance();
+	const userRow = chatRow("k1", "user");
+	const tailRow = chatRow("k9", "turn-tail");
+	const answerRow = chatRow("k2", "assistant-step");
+	transcriptRows = [userRow, tailRow, answerRow];
+	/* Older kernel: ctx.get("uiConversation") finds nothing - fall back silently, no throw and no toast. */
+	conversationMode = "missing";
+	publishSessions();
+	assert.equal(rowBoxes(userRow).length, 1);
+	clickBox(rowBoxes(userRow)[0]);
+	clickBox(rowBoxes(answerRow)[0]);
+	const before = clipboardWrites.length;
+	openSelectionBar(instance)[0].props.onClick();
+	await flush();
+	assert.equal(clipboardWrites.length, before + 1, "降级路径照样要能导出");
+	const markdown = clipboardWrites.at(-1);
+	assert.match(markdown, /帮我看看这个 bug/, "第 1 行对到 seq 1");
+	assert.match(markdown, /看好了。/, "第 2 行（中间隔了一条 turn-tail）对到 seq 4");
+	assert.doesNotMatch(markdown, /`bash`/, "没勾中的工具调用不能进文档");
+	assert.equal(instance.render("session-menu-open-toast", { t }), null, "降级不是错误，不该弹提示");
+	assert.equal(calls.projections, 1, "降级要读一次历史来对齐行列，且只读一次（导出复用这份）");
+	assert.equal(calls.pages, 1);
+	/* Service present but throwing (inactive session): still a dead end, and the error must not reach the user. */
+	conversationMode = "hostile";
+	const bar = instance.render("session-menu-selection-bar", { t });
+	bar.props.children[3].props.onClick();
+	assert.equal(instance.render("session-menu-selection-bar", { t }), null, "清空选择后浮条消失");
+	clickBox(rowBoxes(userRow)[0]);
+	clickBox(rowBoxes(answerRow)[0]);
+	const again = clipboardWrites.length;
+	openSelectionBar(instance)[0].props.onClick();
+	await flush();
+	assert.equal(clipboardWrites.length, again + 1, "binding 抛错也必须被吞掉，导出照常");
+	assert.match(clipboardWrites.at(-1), /帮我看看这个 bug/);
+	assert.equal(instance.render("session-menu-open-toast", { t }), null, "抛错被吞掉，不该有错误提示");
+	transcriptRows = [];
+	instance.unmount();
+});
+
+await check("卸载：勾选框与行标记从 DOM 摘掉，观察器断开", async () => {
+	unmountLiveInstances();
+	transcriptRows = [];
+	setMainView("s1");
+	const before = observers.length;
+	const instance = await bootInstance();
+	const row = chatRow("k1", "user");
+	transcriptRows = [row];
+	publishSessions();
+	assert.equal(rowBoxes(row).length, 1);
+	instance.unmount();
+	assert.equal(rowBoxes(row).length, 0, "卸载后勾选框必须从 DOM 里摘掉");
+	assert.equal(row.getAttribute("data-session-menu-selectable"), null, "行上的标记也要摘掉");
+	assert.equal(observers.slice(before).every((observer) => observer.disconnected), true, "卸载后观察器必须断开");
+	transcriptRows = [];
 });
 
 console.log(`\n${passes} passed, ${failures} failed`);
