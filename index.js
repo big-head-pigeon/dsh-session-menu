@@ -220,12 +220,21 @@ function sanitizeExportName(value) {
 }
 
 /**
- * The OS Downloads directory of the current user, resolved on every call so tests and fresh homes work.
- * @returns the absolute path, or undefined when no home directory can be determined.
+ * Whether a path exists and is a directory; never throws, so a missing or unreadable path is just `false`.
+ *
+ * The export target directory is picked by the user in the client half (`directoryPicker`) — or defaults to the
+ * host's own `~/Downloads` when the client sends an empty string — so it is untrusted input like any other
+ * remote argument: the host re-checks it instead of trusting the picked path.
+ *
+ * @param path - the absolute candidate path.
+ * @returns whether the path is an existing directory.
  */
-function downloadsDirectory() {
-  const home = homedir();
-  return typeof home === "string" && home !== "" ? join(home, "Downloads") : void 0;
+async function isDirectory(path) {
+  try {
+    return (await stat(path)).isDirectory();
+  } catch (_error) {
+    return false;
+  }
 }
 
 /**
@@ -324,8 +333,8 @@ function markRemoteMethod(prototype, method) {
  * `ctx.remote.sessionMenu.*`).
  *
  * **Every failure carries a translatable `code`** (`session-id-required` / `session-ids-required` /
- * `batch-failed` / `path-unverified` / `application-required` / `open-failed` / `export-name-invalid` /
- * `export-write-failed` / `reveal-failed`); the English sentence in
+ * `batch-failed` / `path-unverified` / `application-required` / `open-failed` / `export-path-invalid` /
+ * `export-name-invalid` / `export-write-failed` / `reveal-failed`); the English sentence in
  * `error` is only a fallback, and a successful return value has no `code`.
  */
 class SessionMenuService extends TypertRemoteService {
@@ -545,18 +554,36 @@ class SessionMenuService extends TypertRemoteService {
   }
 
   /**
-   * Write one exported file into the OS Downloads directory (remote entry).
+   * Write one exported file into a directory the user picked in the client half (remote entry).
    *
    * Deliberately dumb: it only writes the bytes it is given, so the client owns every format decision
-   * (hand-rolled Markdown / HTML — the client half may not require a formatting library).
+   * (hand-rolled Markdown / HTML — the client half may not require a formatting library) and the destination
+   * decision (the client asks the kernel's directory picker and passes the result through).
    *
+   * @param directory - absolute path of an **existing** directory; the host re-validates it instead of trusting
+   *                    the picked path, and never creates it (a missing directory is a client bug, not a write).
+   *                    An empty string means "the user kept the default destination": the host then writes into
+   *                    its own `~/Downloads`, which is the only directory this method creates when missing.
    * @param fileName - desired plain file name (no directory part; the client sends e.g. `session-abc.md`).
    * @param content - the whole file content, UTF-8.
    * @returns `{ ok: true, path }` with the absolute path actually written (a colliding name gets `-2`, `-3`, …
    *          before its extension, so an export never overwrites an earlier one), or `{ ok: false, code, error }`
-   *          with a translatable `code` (`export-name-invalid` / `export-write-failed`).
+   *          with a translatable `code` (`export-path-invalid` / `export-name-invalid` / `export-write-failed`).
    */
-  async writeExportFile(fileName, content) {
+  async writeExportFile(directory, fileName, content) {
+    /* The client sends an empty string when the user did not pick a directory, so the default destination is
+       resolved here rather than in the client: the client half must not invent an absolute host path. */
+    const chosen = directory === "" ? join(homedir(), "Downloads") : directory;
+    if (directory === "") {
+      try {
+        await mkdir(chosen, { recursive: true });
+      } catch (_error) {
+        /* A default folder that cannot be created falls through to the guard below and is reported as such. */
+      }
+    }
+    if (typeof chosen !== "string" || !isAbsolute(chosen) || !(await isDirectory(chosen))) {
+      return { ok: false, code: "export-path-invalid", error: "directory must be an existing absolute directory path" };
+    }
     const name = sanitizeExportName(fileName);
     if (name === void 0) {
       return { ok: false, code: "export-name-invalid", error: "file name must be a plain file name without a directory part" };
@@ -564,22 +591,13 @@ class SessionMenuService extends TypertRemoteService {
     if (typeof content !== "string") {
       return { ok: false, code: "export-write-failed", error: "export content must be a string" };
     }
-    const directory = downloadsDirectory();
-    if (directory === void 0) {
-      return { ok: false, code: "export-write-failed", error: "no Downloads directory for the current user" };
+    /* Second gate after sanitizing: the resolved path must still sit inside the chosen directory. */
+    if (!isInsideDirectory(chosen, resolve(chosen, name))) {
+      return { ok: false, code: "export-name-invalid", error: `file name "${name}" does not resolve inside the chosen directory` };
     }
-    /* Second gate after sanitizing: the resolved path must still sit inside Downloads. */
-    if (!isInsideDirectory(directory, resolve(directory, name))) {
-      return { ok: false, code: "export-name-invalid", error: `file name "${name}" does not resolve inside the Downloads directory` };
-    }
-    try {
-      await mkdir(directory, { recursive: true });
-    } catch (error) {
-      return { ok: false, code: "export-write-failed", error: String(error) };
-    }
-    const target = await this.freeExportPath(directory, name);
+    const target = await this.freeExportPath(chosen, name);
     if (target === void 0) {
-      return { ok: false, code: "export-write-failed", error: `no free file name for "${name}" in "${directory}"` };
+      return { ok: false, code: "export-write-failed", error: `no free file name for "${name}" in "${chosen}"` };
     }
     try {
       await writeFile(target, content, "utf8");

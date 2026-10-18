@@ -9,7 +9,7 @@
  * 运行：node test/host.test.mjs
  */
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile, stat } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { createRequire } from "node:module";
@@ -143,20 +143,48 @@ async function withSpawnSpy(fn) {
 }
 
 /**
- * HOME 指向临时目录（POSIX 上 homedir() 读 $HOME），跑完还原并删干净 —— 测试绝不碰真的 ~/Downloads。
- * @param fn - 收到 (home, downloads) 的回调。
+ * One throwaway directory per export case, removed afterwards.
+ *
+ * Since the three-argument contract the destination is an explicit argument, so most tests no longer fake HOME
+ * to steer `~/Downloads`: they hand over a real temp directory and assert the file landed inside it. Only the
+ * empty-string case needs a fake home again, because that is exactly what the empty string selects.
+ * @param fn - callback that receives the absolute path of the temp directory.
+ */
+async function withTempDirectory(fn) {
+	const directory = await mkdtemp(join(tmpdir(), "dsm-export-"));
+	try {
+		return await fn(directory);
+	} finally {
+		await rm(directory, { recursive: true, force: true });
+	}
+}
+
+/**
+ * Redirect HOME to a throwaway directory for one case.
+ *
+ * An empty `directory` argument makes the host write into its own default location (`~/Downloads`), so a test
+ * of that branch must never run against the real home directory. `os.homedir()` reads `process.env.HOME` on
+ * every call, so pointing it here is enough.
+ * @param fn - callback that receives the absolute path of the fake home directory.
  */
 async function withFakeHome(fn) {
 	const home = await mkdtemp(join(tmpdir(), "dsm-home-"));
 	const previous = process.env.HOME;
 	process.env.HOME = home;
 	try {
-		return await fn(home, join(home, "Downloads"));
+		return await fn(home);
 	} finally {
 		if (previous === void 0) delete process.env.HOME;
 		else process.env.HOME = previous;
 		await rm(home, { recursive: true, force: true });
 	}
+}
+
+/** A sub-directory of the case directory: it exists, so it is a valid export target. */
+async function makeDirectory(parent, name) {
+	const directory = join(parent, name);
+	await mkdir(directory, { recursive: true });
+	return directory;
 }
 
 console.log("# 1. 投影 sessionMenuStatus");
@@ -241,7 +269,7 @@ await check("服务键 / 绑定 / 形参名与客户端描述符逐字一致", a
 	assert.match(ctx.service.workspaceApplications.toString(), /^async workspaceApplications\(\)/);
 	assert.match(ctx.service.openWorkspaceWith.toString(), /^async openWorkspaceWith\(path, application\)/);
 	// 导出与「在访达中显示」：形参名就是线上名
-	assert.match(ctx.service.writeExportFile.toString(), /^async writeExportFile\(fileName, content\)/);
+	assert.match(ctx.service.writeExportFile.toString(), /^async writeExportFile\(directory, fileName, content\)/);
 	assert.match(ctx.service.revealPath.toString(), /^async revealPath\(path\)/);
 });
 
@@ -566,62 +594,103 @@ await check("没传配置时照旧可用（cordis 不保证一定给 config）",
 	assert.ok(ctx.service.developerApps.length > 0);
 });
 
-console.log("# 8. 导出写入：只进 Downloads，且名字必须是纯文件名（这一节不会真的起 open）");
-await check("写进 ~/Downloads：返回真正落盘的绝对路径，内容原样", async () => {
-	await withFakeHome(async (_home, downloads) => {
+console.log("# 8. 导出写入：只进用户选的目录（空串走宿主默认下载夹），且名字必须是纯文件名（这一节不会真的起 open）");
+await check("写进指定目录：返回真正落盘的绝对路径，内容原样", async () => {
+	await withTempDirectory(async (directory) => {
 		const ctx = makeCtx({ root: "/nonexistent" });
 		apply(ctx);
-		const outcome = await ctx.service.writeExportFile("session-abc.md", "# hi\n");
-		assert.deepEqual(outcome, { ok: true, path: join(downloads, "session-abc.md") });
+		const outcome = await ctx.service.writeExportFile(directory, "session-abc.md", "# hi\n");
+		assert.deepEqual(outcome, { ok: true, path: join(directory, "session-abc.md") });
+		assert.equal(dirname(outcome.path), directory, "落盘路径必须就在传入的目录里");
 		assert.equal(await readFile(outcome.path, "utf8"), "# hi\n");
 	});
 });
-await check("重名不覆盖：第二次落成 -2，第一次的内容不动", async () => {
-	await withFakeHome(async (_home, downloads) => {
+await check("重名不覆盖：第二次落成 -2，跳过已占的 -3 落成 -4，先前的文件都不动", async () => {
+	await withTempDirectory(async (directory) => {
 		const ctx = makeCtx({ root: "/nonexistent" });
 		apply(ctx);
-		const first = await ctx.service.writeExportFile("session.md", "one");
-		const second = await ctx.service.writeExportFile("session.md", "two");
-		assert.deepEqual(first, { ok: true, path: join(downloads, "session.md") });
-		assert.deepEqual(second, { ok: true, path: join(downloads, "session-2.md") });
+		const first = await ctx.service.writeExportFile(directory, "session.md", "one");
+		const second = await ctx.service.writeExportFile(directory, "session.md", "two");
+		assert.deepEqual(first, { ok: true, path: join(directory, "session.md") });
+		assert.deepEqual(second, { ok: true, path: join(directory, "session-2.md") });
 		assert.equal(await readFile(first.path, "utf8"), "one", "第一次导出的内容不能被覆盖");
 		assert.equal(await readFile(second.path, "utf8"), "two");
 		/* 连 -2 也占掉时继续往后排，绝不挑一个已存在的名字覆盖 */
-		await writeFile(join(downloads, "session-3.md"), "taken");
-		const third = await ctx.service.writeExportFile("session.md", "three");
-		assert.deepEqual(third, { ok: true, path: join(downloads, "session-4.md") });
-		assert.equal(await readFile(join(downloads, "session-3.md"), "utf8"), "taken");
+		await writeFile(join(directory, "session-3.md"), "taken");
+		const third = await ctx.service.writeExportFile(directory, "session.md", "three");
+		assert.deepEqual(third, { ok: true, path: join(directory, "session-4.md") });
+		assert.equal(await readFile(join(directory, "session-3.md"), "utf8"), "taken");
+	});
+});
+await check("空串 → 落进宿主默认的下载文件夹（缺失时宿主自己建，重名照样 -2）", async () => {
+	await withFakeHome(async (home) => {
+		const ctx = makeCtx({ root: "/nonexistent" });
+		apply(ctx);
+		const downloads = join(home, "Downloads");
+		assert.equal(await exists(downloads), false, "前提：默认目录一开始并不存在");
+		const outcome = await ctx.service.writeExportFile("", "session.md", "# hi\n");
+		assert.deepEqual(outcome, { ok: true, path: join(downloads, "session.md") });
+		assert.equal(dirname(outcome.path), downloads, "空串必须落到假 HOME 的下载夹，不能碰真实目录");
+		assert.equal(await readFile(outcome.path, "utf8"), "# hi\n");
+		/* 默认位置走同一套重名规则：第二次落成 -2，先前的文件不动 */
+		const second = await ctx.service.writeExportFile("", "session.md", "two");
+		assert.deepEqual(second, { ok: true, path: join(downloads, "session-2.md") });
+		assert.equal(await readFile(join(downloads, "session.md"), "utf8"), "# hi\n");
+	});
+});
+await check("目录守卫：相对路径 / 不存在的目录 / 指向文件 / 非字符串一律拒绝，且什么都不落", async () => {
+	await withTempDirectory(async (outer) => {
+		const ctx = makeCtx({ root: "/nonexistent" });
+		apply(ctx);
+		const chosen = await makeDirectory(outer, "chosen");
+		const file = join(chosen, "not-a-directory.txt");
+		await writeFile(file, "keep me");
+		const missing = join(outer, "missing");
+		const expected = { ok: false, code: "export-path-invalid", error: "directory must be an existing absolute directory path" };
+		const rejected = ["relative/dir", ".", missing, file, undefined, null, 42, Buffer.from(chosen)];
+		for (const directory of rejected) {
+			assert.deepEqual(await ctx.service.writeExportFile(directory, "session.md", "x"), expected, `${JSON.stringify(directory)} 必须被拒绝`);
+		}
+		/* Zero writes: only the two things we created ourselves may sit in the temp directory, and the
+		   content of the file-as-directory case is untouched. */
+		assert.deepEqual((await readdir(outer)).sort(), ["chosen"], "被拒时不该在临时目录里多出任何东西");
+		assert.deepEqual(await readdir(chosen), ["not-a-directory.txt"]);
+		assert.equal(await readFile(file, "utf8"), "keep me");
+		assert.equal(await exists(missing), false, "被拒时不该把「不存在的目录」建出来");
+		assert.equal(await exists(join(process.cwd(), "relative")), false, "相对路径被拒时不该在 cwd 下落盘");
+		assert.equal(await exists(join(process.cwd(), "session.md")), false, "「.」被拒时不该落到 cwd 下");
 	});
 });
 await check("名字守卫：目录部分 / 穿越 / 绝对路径 / 空串 / 隐藏名 / NUL 一律拒绝，且什么都不落", async () => {
-	await withFakeHome(async (home, downloads) => {
+	await withTempDirectory(async (outer) => {
 		const ctx = makeCtx({ root: "/nonexistent" });
 		apply(ctx);
-		const absolute = join(tmpdir(), `dsm-export-guard-${process.pid}.md`);
+		const directory = await makeDirectory(outer, "chosen");
+		const absolute = join(outer, "absolute.md");
 		const rejected = [
-			["../evil.md", join(home, "evil.md")],
-			["a/b.md", join(home, "a", "b.md")],
+			["../evil.md", join(outer, "evil.md")],
+			["a/b.md", join(directory, "a", "b.md")],
 			[absolute, absolute],
 			["", ""],
-			[".hidden.md", join(downloads, ".hidden.md")],
+			[".hidden.md", join(directory, ".hidden.md")],
 			["a\u0000b.md", ""]
 		];
 		const expected = { ok: false, code: "export-name-invalid", error: "file name must be a plain file name without a directory part" };
 		for (const [name, outside] of rejected) {
-			assert.deepEqual(await ctx.service.writeExportFile(name, "x"), expected, `${JSON.stringify(name)} 必须被拒绝`);
+			assert.deepEqual(await ctx.service.writeExportFile(directory, name, "x"), expected, `${JSON.stringify(name)} 必须被拒绝`);
 			if (outside !== "") assert.equal(await exists(outside), false, `${JSON.stringify(name)} 不该写出 ${outside}`);
 		}
-		assert.equal(await exists(downloads), false, "全部被拒时连 Downloads 目录都不该建");
+		assert.deepEqual(await readdir(directory), [], "全部被拒时目录里不该有任何文件");
 	});
 });
 await check("内容不是字符串 → 报写失败，不落盘", async () => {
-	await withFakeHome(async (_home, downloads) => {
+	await withTempDirectory(async (directory) => {
 		const ctx = makeCtx({ root: "/nonexistent" });
 		apply(ctx);
-		const outcome = await ctx.service.writeExportFile("session.md", Buffer.from("x"));
+		const outcome = await ctx.service.writeExportFile(directory, "session.md", Buffer.from("x"));
 		assert.equal(outcome.ok, false);
 		assert.equal(outcome.code, "export-write-failed");
-		assert.equal(await exists(downloads), false);
+		assert.deepEqual(await readdir(directory), []);
 	});
 });
 await check("revealPath：空串 / 相对路径 / 不存在的路径一律拒绝，且不真起 open", async () => {

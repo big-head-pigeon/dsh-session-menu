@@ -75,19 +75,33 @@ window.__ModuleLoader__.load({
 			"export.doneDesc": "已写入 {path}（{messages} 条消息）。",
 			"export.failedWith": "导出失败：{message}",
 			"export.unavailable": "导出服务未就绪，请刷新界面后重试。",
+			"export.title": "导出会话",
+			"export.loading": "正在读取会话记录…",
+			"export.selected": "已选 {selected} / {total} 条消息",
+			"export.rangeAll": "全选",
+			"export.range10": "最近 10 条",
+			"export.range30": "最近 30 条",
+			"export.range50": "最近 50 条",
+			"export.rangeNone": "全不选",
+			"export.destination": "保存到",
+			"export.destinationDefault": "下载文件夹",
+			"export.chooseFolder": "选择文件夹…",
+			"export.pickerUnavailable": "当前环境没有文件夹选择器，文件会存到下载文件夹。",
+			"export.format": "格式",
+			"export.actionCopy": "复制",
+			"export.actionSave": "导出",
+			"export.actionPrint": "打印",
+			"export.noneSelected": "至少勾选一条消息",
+			"export.avatarUser": "我",
+			"export.avatarAssistant": "AI",
+			"export.copyLabel": "复制",
+			"export.copiedLabel": "已复制",
 			"export.metaSession": "会话",
 			"export.metaCwd": "工作目录",
 			"export.metaExported": "导出时间",
 			"export.metaMessages": "消息条数",
 			"export.roleUser": "我",
 			"export.roleAssistant": "助手",
-			"export.roleTool": "工具调用",
-			"select.toggle": "选择这条消息",
-			"select.title": "已选 {n} 条消息",
-			"select.export": "导出所选 {n} 条",
-			"select.clear": "清空选择",
-			"select.nothing": "还没有选中任何消息",
-			"select.unresolved": "选中的消息没能对到日志位置，请把它们滚动到可见处再试",
 			"host.sessionIdRequired": "没有拿到会话 ID",
 			"host.sessionIdsRequired": "没有拿到要删除的会话列表",
 			"host.pathUnverified": "这个目录在宿主文件系统里对不上（路径没过校验）",
@@ -95,6 +109,7 @@ window.__ModuleLoader__.load({
 			"host.batchFailed": "一个会话都没删掉",
 			"host.removeFailed": "删不掉：日志目录还在磁盘上",
 			"host.exportNameInvalid": "这个文件名不能用",
+			"host.exportPathInvalid": "这个保存位置不能用",
 			"host.exportWriteFailed": "写不进导出目录",
 			"host.revealFailed": "没能在文件管理器里选中它",
 			"app.finder": "访达",
@@ -105,9 +120,7 @@ window.__ModuleLoader__.load({
 			"settings.copy.label": "复制",
 			"settings.copy.hint": "把会话 ID 或工作目录复制到剪贴板",
 			"settings.export.label": "导出会话",
-			"settings.export.hint": "把整段对话存成 Markdown / HTML，或打印成 PDF",
-			"settings.select.label": "导出勾选框",
-			"settings.select.hint": "在每条消息左侧加勾选框，可以只导出选中的几条",
+			"settings.export.hint": "先预览并勾选消息、再选保存位置，可存成 Markdown / HTML 或打印成 PDF",
 			"settings.reveal.label": "在文件管理器中显示",
 			"settings.reveal.hint": "在文件管理器里打开会话目录并选中它",
 			"settings.openWith.label": "打开方式",
@@ -176,19 +189,33 @@ window.__ModuleLoader__.load({
 			"export.doneDesc": "Written to {path} ({messages} messages).",
 			"export.failedWith": "Export failed: {message}",
 			"export.unavailable": "The export service is not ready yet; refresh and try again.",
+			"export.title": "Export session",
+			"export.loading": "Reading the conversation…",
+			"export.selected": "{selected} of {total} messages selected",
+			"export.rangeAll": "All",
+			"export.range10": "Last 10",
+			"export.range30": "Last 30",
+			"export.range50": "Last 50",
+			"export.rangeNone": "None",
+			"export.destination": "Save to",
+			"export.destinationDefault": "Downloads folder",
+			"export.chooseFolder": "Choose folder…",
+			"export.pickerUnavailable": "This environment has no folder picker; the file goes to the Downloads folder.",
+			"export.format": "Format",
+			"export.actionCopy": "Copy",
+			"export.actionSave": "Export",
+			"export.actionPrint": "Print",
+			"export.noneSelected": "Select at least one message",
+			"export.avatarUser": "Me",
+			"export.avatarAssistant": "AI",
+			"export.copyLabel": "Copy",
+			"export.copiedLabel": "Copied",
 			"export.metaSession": "Session",
 			"export.metaCwd": "Working directory",
 			"export.metaExported": "Exported",
 			"export.metaMessages": "Messages",
 			"export.roleUser": "User",
 			"export.roleAssistant": "Assistant",
-			"export.roleTool": "Tool call",
-			"select.toggle": "Select this message",
-			"select.title": "{n} messages selected",
-			"select.export": "Export the {n} selected",
-			"select.clear": "Clear selection",
-			"select.nothing": "No messages are selected yet.",
-			"select.unresolved": "The selected messages could not be located in the log; scroll them into view and try again.",
 			"host.sessionIdRequired": "No session id was given.",
 			"host.sessionIdsRequired": "No session list was given.",
 			"host.pathUnverified": "The host could not resolve that directory.",
@@ -196,6 +223,7 @@ window.__ModuleLoader__.load({
 			"host.batchFailed": "No sessions could be deleted.",
 			"host.removeFailed": "Could not delete: the log directory is still on disk.",
 			"host.exportNameInvalid": "That file name cannot be used.",
+			"host.exportPathInvalid": "That folder cannot be used.",
 			"host.exportWriteFailed": "The export directory could not be written.",
 			"host.revealFailed": "Could not select it in the file manager.",
 			"app.finder": "Finder",
@@ -206,9 +234,7 @@ window.__ModuleLoader__.load({
 			"settings.copy.label": "Copy",
 			"settings.copy.hint": "Copies the session ID or working directory",
 			"settings.export.label": "Export session",
-			"settings.export.hint": "Saves the whole conversation as Markdown or HTML, or prints it to PDF",
-			"settings.select.label": "Export checkboxes",
-			"settings.select.hint": "Adds a checkbox to every message so only the selected ones are exported",
+			"settings.export.hint": "Tick the messages in a preview, pick a folder, then save Markdown or HTML or print to PDF",
 			"settings.reveal.label": "Show in file manager",
 			"settings.reveal.hint": "Reveals the session folder in your file manager",
 			"settings.openWith.label": "Open with",
@@ -298,15 +324,25 @@ window.__ModuleLoader__.load({
 			// The official separatorBefore is only a 0.5px translucent hairline, nearly invisible on frosted glass, so a 1px line of the same color is drawn here.
 			'.dsm-sep{height:1px;margin:3px 2px;background:var(--dsw-alias-border-l2)}',
 			'.dsm-app-icon{width:14px;height:14px;border-radius:3px;display:block}',
-			// Row checkbox: the row is the only place a per-message control can live (see the "Bubble-level selection" region), and it
-			// sits in the gutter so mounting it never reflows the transcript.
-			'[data-session-menu-selectable]{position:relative}',
-			'.dsm-row-check{position:absolute;left:-22px;top:8px;width:15px;height:15px;margin:0;padding:0;cursor:pointer;accent-color:var(--dsw-alias-state-business-primary)}',
-			'.dsm-row-check:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}',
-			// Selection bar: floats over the transcript, above the composer, in the same style family as the platform's own floating button.
-			'.dsm-selection-bar{position:fixed;z-index:1102;left:50%;bottom:calc(var(--dsh-composer-height,152px) + 16px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);box-shadow:var(--dsw-elevation-panel);color:var(--dsw-alias-label-primary)}',
-			'.dsm-selection-count{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:20px;white-space:nowrap}',
-			'.dsm-selection-primary{color:var(--dsw-alias-state-business-primary);font-weight:600;white-space:nowrap}',
+			// Export dialog: the conversation is the body, one tickable row per message, above the folder and format lines.
+			'.dsm-export-range-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}',
+			'.dsm-export-range{border:1px solid var(--dsw-alias-border-l2);background:transparent;color:inherit;font:inherit;font-size:12px;line-height:20px;padding:2px 8px;border-radius:6px;cursor:pointer}',
+			'.dsm-export-range:hover:not(:disabled){border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-state-business-primary)}',
+			'.dsm-export-range:disabled{opacity:.5;cursor:default}',
+			'.dsm-export-list{max-height:44vh;overflow:auto;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);padding:6px;display:flex;flex-direction:column;gap:6px}',
+			'.dsm-export-row{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:8px;cursor:pointer}',
+			'.dsm-export-row:hover{background:var(--dsw-alias-bg-l2,transparent)}',
+			'.dsm-export-row-off{opacity:.45}',
+			'.dsm-export-check{margin:2px 0 0;flex:none;accent-color:var(--dsw-alias-state-business-primary)}',
+			'.dsm-export-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}',
+			'.dsm-export-meta{display:flex;gap:8px;font-size:11px;color:var(--dsw-alias-label-tertiary)}',
+			'.dsm-export-role{font-weight:600;color:var(--dsw-alias-label-secondary)}',
+			'.dsm-export-text{font-size:12px;line-height:18px;color:var(--dsw-alias-label-primary);white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}',
+			'.dsm-export-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:12px}',
+			'.dsm-export-line-label{flex:none;color:var(--dsw-alias-label-secondary)}',
+			'.dsm-export-path{flex:1;min-width:0;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+			'.dsm-export-format{border:1px solid var(--dsw-alias-border-l2);background:transparent;color:inherit;font:inherit;font-size:12px;line-height:20px;padding:2px 8px;border-radius:6px;cursor:pointer}',
+			'.dsm-export-format-on{border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-state-business-primary);font-weight:600}',
 			// The settings-nav glyph is picked upstream from a closed list of built-in section ids, so this plugin's own row is marked (see markSettingsNav) and the fallback gear is replaced here.
 			`[${SETTINGS_NAV_MARKER}]>svg{display:none}`,
 			`[${SETTINGS_NAV_MARKER}]::before{display:block;flex:none;width:16px;height:16px;background:currentColor;content:"";-webkit-mask:${SETTINGS_NAV_ICON} center/16px 16px no-repeat}`
@@ -421,7 +457,7 @@ window.__ModuleLoader__.load({
 		const ITEMS_KEY = "dsh.session-menu.items.v1";
 
 		/** Every switch key, in the order the settings page lists them. */
-		const ITEM_KEYS = ["markUnread", "copy", "export", "select", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"];
+		const ITEM_KEYS = ["markUnread", "copy", "export", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"];
 
 		/**
 		 * Read the stored switches: every switch defaults to on, so an untouched install behaves exactly as before.
@@ -664,6 +700,8 @@ window.__ModuleLoader__.load({
 		/** Host Remote: deleting a session goes through `remote.sessionMenu`, opening a path through the official `remote.session`. */
 		let sessionMenuRemote;
 		let sessionRemote;
+		/** Kernel Remote for choosing an export folder; absent in installs that do not mount it. */
+		let directoryPickerRemote;
 		/** This plugin's client context, used to remount the remote service when it is not ready at delete time. */
 		let pluginCtx;
 
@@ -1088,7 +1126,6 @@ window.__ModuleLoader__.load({
 			["markUnread", "settings.markUnread"],
 			["copy", "settings.copy"],
 			["export", "settings.export"],
-			["select", "settings.select"],
 			["reveal", "settings.reveal"],
 			["openWith", "settings.openWith"],
 			["delete", "settings.delete"],
@@ -1529,6 +1566,7 @@ window.__ModuleLoader__.load({
 			"application-required": "host.applicationRequired",
 			"batch-failed": "host.batchFailed",
 			"remove-failed": "host.removeFailed",
+			"export-path-invalid": "host.exportPathInvalid",
 			"export-name-invalid": "host.exportNameInvalid",
 			"export-write-failed": "host.exportWriteFailed",
 			"reveal-failed": "host.revealFailed"
@@ -2077,22 +2115,43 @@ window.__ModuleLoader__.load({
 		const EXPORT_PAGE_MESSAGES = 200;
 		const EXPORT_MAX_PAGES = 40;
 
-		/** Role → string key, for the two renderers. */
+		/** Role → string key, for the two renderers. Only the conversation is exported, so there are two roles. */
 		const EXPORT_ROLE_KEYS = {
 			user: "export.roleUser",
-			assistant: "export.roleAssistant",
-			tool: "export.roleTool"
+			assistant: "export.roleAssistant"
 		};
 
-		/** Self-contained print stylesheet for the HTML export: no external font, no external anything. */
-		const EXPORT_PRINT_CSS = "body{font:14px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;margin:32px;color:#1c1c1e}" +
-			"h1{font-size:22px;margin:0 0 4px}dl{color:#6b6b70;font-size:12px;margin:0 0 24px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}" +
-			"dt{font-weight:600}dd{margin:0;word-break:break-all}" +
-			"section{margin:0 0 18px;padding:0 0 18px;border-bottom:1px solid #e5e5ea}" +
-			"h2{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#6b6b70;margin:0 0 6px}" +
-			"pre{white-space:pre-wrap;word-break:break-word;font:inherit;margin:0}" +
-			"code{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}" +
-			"@media print{body{margin:12mm}section{break-inside:avoid}}";
+		/** Text the platform injects into a user turn (context, reminders) — nobody typed it, so it is not exported. */
+		const EXPORT_INJECTED = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
+
+		/**
+		 * Self-contained stylesheet for the HTML export.
+		 *
+		 * The document mirrors the app's own chat surface: the user on the right in a filled bubble, the agent on the
+		 * left in a bordered one, one time-and-copy line under each. Every rule is inline — no font, no image, no
+		 * script source outside the file — because the file has to survive being mailed around, and dark mode is
+		 * honoured through `prefers-color-scheme` alone.
+		 */
+		const EXPORT_CHAT_CSS = [
+			':root{--bg:#f7f8fa;--fg:#1c1c1e;--muted:#6b6b70;--border:#e5e5ea;--card:#fff;--user-bg:#4d6bfe;--user-fg:#fff;--avatar:#e8eaf2}',
+			'@media (prefers-color-scheme:dark){:root{--bg:#16171a;--fg:#e8e8ea;--muted:#9a9aa0;--border:#2c2d33;--card:#22242a;--user-bg:#3f5bd9;--user-fg:#fff;--avatar:#2c2f3a}}',
+			'*{box-sizing:border-box}',
+			'body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif}',
+			'.wrap{max-width:820px;margin:0 auto;padding:32px 20px 64px}',
+			'header h1{font-size:22px;margin:0 0 8px}',
+			'.meta{color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 28px}',
+			'.row{display:flex;gap:10px;margin:0 0 22px;align-items:flex-start}',
+			'.row.user{flex-direction:row-reverse}',
+			'.avatar{flex:none;width:30px;height:30px;border-radius:50%;background:var(--avatar);color:var(--muted);font-size:12px;display:flex;align-items:center;justify-content:center;user-select:none}',
+			'.column{max-width:78%;min-width:0;display:flex;flex-direction:column}',
+			'.row.user .column{align-items:flex-end}',
+			'.bubble{white-space:pre-wrap;word-break:break-word;padding:10px 14px;border-radius:14px;background:var(--card);color:var(--fg);border:1px solid var(--border);box-shadow:0 1px 2px rgba(0,0,0,.04)}',
+			'.row.user .bubble{background:var(--user-bg);color:var(--user-fg);border-color:transparent}',
+			'.line{display:flex;gap:8px;align-items:center;margin:4px 2px 0;color:var(--muted);font-size:11px}',
+			'.copy{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0;opacity:.75;text-decoration:underline;text-underline-offset:2px}',
+			'.copy:hover{opacity:1}',
+			'@media print{body{background:#fff}.wrap{max-width:none;padding:0}.copy{display:none}.row{break-inside:avoid}.bubble{box-shadow:none}}'
+		].join("");
 
 		/**
 		 * The most recent export outcome: `{ seq, kind, messages, characters, path }`, null when there is none.
@@ -2124,6 +2183,113 @@ window.__ModuleLoader__.load({
 			if (exportResult === null) return;
 			exportResult = null;
 			for (const listener of [...exportResultListeners]) listener();
+		}
+
+		/**
+		 * The export the dialog is setting up right now: `null` when it is closed, otherwise
+		 * `{ seq, outlet, sessionId, title, t, phase, messages, selected, directory, busy, error }`.
+		 *
+		 * `phase` is `loading` while the history is read, `ready` when the dialog can show it, `error` when the read
+		 * failed. `selected` holds the durable `seq` of every message to export and is always *replaced*, never
+		 * mutated, so React sees a new value. `outlet` is `copy` / `md` / `html` / `print`, and `directory` is an
+		 * absolute path or "" for the host's own default (the Downloads folder).
+		 */
+		let exportRequest = null;
+		let exportRequestSeq = 0;
+		const exportRequestListeners = new Set();
+
+		function subscribeExportRequest(listener) {
+			exportRequestListeners.add(listener);
+			return () => {
+				exportRequestListeners.delete(listener);
+			};
+		}
+
+		function readExportRequest() {
+			return exportRequest;
+		}
+
+		function notifyExportRequest() {
+			for (const listener of [...exportRequestListeners]) listener();
+		}
+
+		/** Merge one change into the pending export (no-op once the dialog is closed). */
+		function patchExportRequest(patch) {
+			if (exportRequest === null) return;
+			exportRequest = { ...exportRequest, ...patch };
+			notifyExportRequest();
+		}
+
+		function closeExportRequest() {
+			if (exportRequest === null) return;
+			exportRequest = null;
+			notifyExportRequest();
+		}
+
+		/** Tick the newest `count` messages, `-1` for everything and `0` for nothing. */
+		function applyExportRange(count) {
+			const request = exportRequest;
+			if (request === null || request.phase !== "ready") return;
+			const messages = request.messages;
+			const kept = count < 0 ? messages : count === 0 ? [] : messages.slice(Math.max(0, messages.length - count));
+			patchExportRequest({ selected: new Set(kept.map((message) => message.seq)), error: "" });
+		}
+
+		/** Tick or untick one message. */
+		function toggleExportMessage(seq) {
+			const request = exportRequest;
+			if (request === null || request.busy === true) return;
+			const selected = new Set(request.selected);
+			if (selected.has(seq)) selected.delete(seq);
+			else selected.add(seq);
+			patchExportRequest({ selected, error: "" });
+		}
+
+		/**
+		 * Open the export dialog for one outlet and read the history it will show.
+		 *
+		 * The read happens before anything is rendered, because a preview the user cannot trust is worse than a
+		 * spinner: the rows in the dialog are exactly the messages the export will contain, selected the same way.
+		 *
+		 * @param outlet - `copy`, `md`, `html` or `print`.
+		 * @param sessionId - the session to export.
+		 * @param title - its display title.
+		 * @param t - string function.
+		 */
+		async function openExportPicker(outlet, sessionId, title, t) {
+			exportRequestSeq += 1;
+			const seq = exportRequestSeq;
+			exportRequest = {
+				seq,
+				outlet,
+				sessionId,
+				title,
+				t,
+				phase: "loading",
+				messages: [],
+				selected: new Set(),
+				directory: "",
+				busy: false,
+				error: ""
+			};
+			notifyExportRequest();
+			try {
+				/* The mount is asynchronous and its handles are cleared on unmount, so a click that arrives after a
+				   teardown has to put the Remote back before anything can be read through it. */
+				if ((sessionRemote === void 0 || sessionMenuRemote === void 0) && pluginCtx !== void 0) {
+					await mountRemote(pluginCtx);
+					await loadHostPlatform();
+				}
+				const history = await readSessionHistory(sessionId);
+				if (!history.ok) throw new Error(reasonOfExport(history.message, t));
+				const messages = recordsToMessages(history.records);
+				if (messages.length === 0) throw new Error(t("export.empty"));
+				if (exportRequest === null || exportRequest.seq !== seq) return;
+				patchExportRequest({ phase: "ready", messages, selected: new Set(messages.map((message) => message.seq)), error: "" });
+			} catch (reason) {
+				if (exportRequest === null || exportRequest.seq !== seq) return;
+				patchExportRequest({ phase: "error", error: reason instanceof Error ? reason.message : String(reason) });
+			}
 		}
 
 		/**
@@ -2164,22 +2330,32 @@ window.__ModuleLoader__.load({
 		 * @param event - `{ type, seq, time, data }`.
 		 * @returns `{ role, text }`, or `undefined` when the event carries no conversation text.
 		 */
+		/** Drop the injected blocks and the blank space they leave behind. */
+		function stripInjectedText(text) {
+			return text.replace(EXPORT_INJECTED, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+		}
+
+		/**
+		 * One durable event as an exportable message.
+		 *
+		 * Only what the user wrote and what the agent answered is exported: tool calls, approvals, jobs, todos,
+		 * compaction, hooks and every process row carry no dialogue, and the context the platform injects into a user
+		 * turn is stripped — a transcript with `system-reminder` blocks in it is not a transcript somebody wrote.
+		 *
+		 * @param event - `{ type, seq, time, data }`.
+		 * @returns `{ role, text }`, or `undefined` when the event carries no conversation text.
+		 */
 		function eventToExportMessage(event) {
 			if (event === null || typeof event !== "object") return void 0;
+			if (event.type !== "user/message" && event.type !== "assistant/message") return void 0;
 			const data = event.data ?? {};
-			if (event.type === "user/message") {
-				const text = blocksToText(data.content);
-				return text === "" ? void 0 : { role: "user", text };
-			}
-			if (event.type === "assistant/message") {
-				const text = blocksToText(data.content);
-				return text === "" ? void 0 : { role: "assistant", text };
-			}
-			if (event.type === "tool/call") {
-				const name = typeof data.name === "string" ? data.name : typeof data.toolName === "string" ? data.toolName : "";
-				return name === "" ? void 0 : { role: "tool", text: name };
-			}
-			return void 0;
+			/* An assistant turn carries thinking blocks next to the answer; only `text` blocks are the answer, and the
+			   user side is filtered the same way so no plugin-authored block can leak into the transcript. */
+			const text = Array.isArray(data.content)
+				? data.content.filter((block) => block !== null && typeof block === "object" && block.type === "text" && typeof block.text === "string").map((block) => block.text).join("\n\n")
+				: blocksToText(data.content);
+			const clean = event.type === "user/message" ? stripInjectedText(text) : text.trim();
+			return clean === "" ? void 0 : { role: event.type === "user/message" ? "user" : "assistant", text: clean };
 		}
 
 		/**
@@ -2202,7 +2378,9 @@ window.__ModuleLoader__.load({
 				}
 				const message = eventToExportMessage(event);
 				if (message === void 0) continue;
-				messages.push(typeof event.time === "number" ? { ...message, time: event.time } : message);
+				const entry = { ...message, seq };
+				if (typeof event.time === "number") entry.time = event.time;
+				messages.push(entry);
 			}
 			return messages;
 		}
@@ -2275,43 +2453,91 @@ window.__ModuleLoader__.load({
 			for (const message of messages) {
 				const time = formatTime(message.time);
 				lines.push(`## ${t(EXPORT_ROLE_KEYS[message.role] ?? "export.roleAssistant")}${time === "" ? "" : ` · ${time}`}`, "");
-				lines.push(message.role === "tool" ? `\`${message.text}\`` : message.text, "");
+				lines.push(message.text, "");
 			}
 			return `${lines.join("\n").trimEnd()}\n`;
 		}
 
 		/**
-		 * Render the whole conversation as a self-contained HTML document (printable, no external asset).
+		 * Render the conversation as a self-contained HTML document.
+		 *
+		 * The shape is the point: this is a chat, not a report. Every message is one row — the user on the right in a
+		 * filled bubble, the agent on the left in a bordered one — and each row carries its own time and copy button.
+		 * Nothing external is referenced (no font, no image, no script source), the colour scheme follows
+		 * `prefers-color-scheme`, and the copy button is the only script in the file: it degrades to a hidden
+		 * textarea plus `execCommand` on `file://`, where `navigator.clipboard` may be unavailable.
+		 *
 		 * @param messages - from `recordsToMessages`.
 		 * @param meta - `{ title, sessionId, cwd, exportedAt }`.
 		 * @param t - string function.
 		 * @returns the document.
 		 */
 		function historyToHtml(messages, meta, t) {
-			const rows = [
-				`<dt>${escapeHtml(t("export.metaSession"))}</dt><dd>${escapeHtml(meta.sessionId)}</dd>`
-			];
-			if (typeof meta.cwd === "string" && meta.cwd !== "") rows.push(`<dt>${escapeHtml(t("export.metaCwd"))}</dt><dd>${escapeHtml(meta.cwd)}</dd>`);
-			rows.push(`<dt>${escapeHtml(t("export.metaExported"))}</dt><dd>${escapeHtml(meta.exportedAt)}</dd>`);
-			rows.push(`<dt>${escapeHtml(t("export.metaMessages"))}</dt><dd>${messages.length}</dd>`);
-			const sections = messages.map((message) => {
+			const chips = [`<span>${escapeHtml(t("export.metaSession"))}: <code>${escapeHtml(meta.sessionId)}</code></span>`];
+			if (typeof meta.cwd === "string" && meta.cwd !== "") chips.push(`<span>${escapeHtml(t("export.metaCwd"))}: <code>${escapeHtml(meta.cwd)}</code></span>`);
+			chips.push(`<span>${escapeHtml(t("export.metaExported"))}: ${escapeHtml(meta.exportedAt)}</span>`);
+			chips.push(`<span>${escapeHtml(t("export.metaMessages"))}: ${messages.length}</span>`);
+			const rows = messages.map((message) => {
+				const user = message.role === "user";
 				const time = formatTime(message.time);
-				const role = t(EXPORT_ROLE_KEYS[message.role] ?? "export.roleAssistant");
-				const body = message.role === "tool" ? `<code>${escapeHtml(message.text)}</code>` : `<pre>${escapeHtml(message.text)}</pre>`;
-				return `<section><h2>${escapeHtml(role)}${time === "" ? "" : ` · ${escapeHtml(time)}`}</h2>${body}</section>`;
+				return `<div class="row ${user ? "user" : "assistant"}">` +
+					`<div class="avatar">${escapeHtml(user ? t("export.avatarUser") : t("export.avatarAssistant"))}</div>` +
+					`<div class="column"><div class="bubble">${escapeHtml(message.text)}</div>` +
+					`<div class="line"><span>${escapeHtml(time)}</span>` +
+					`<button class="copy" type="button" data-label="${escapeHtml(t("export.copyLabel"))}" data-done="${escapeHtml(t("export.copiedLabel"))}">${escapeHtml(t("export.copyLabel"))}</button>` +
+					`</div></div></div>`;
 			});
+			const script = `<script>
+(function () {
+  function mark(button) {
+    button.textContent = button.getAttribute("data-done");
+    setTimeout(function () { button.textContent = button.getAttribute("data-label"); }, 1500);
+  }
+  function fallback(text, button) {
+    var area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "readonly");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand("copy"); mark(button); } catch (error) {}
+    area.remove();
+  }
+  function copy(button) {
+    var column = button.closest(".column");
+    var bubble = column === null ? null : column.querySelector(".bubble");
+    var text = bubble === null ? "" : bubble.textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { mark(button); }, function () { fallback(text, button); });
+      return;
+    }
+    fallback(text, button);
+  }
+  var buttons = document.querySelectorAll(".copy");
+  for (var index = 0; index < buttons.length; index += 1) {
+    buttons[index].addEventListener("click", function () { copy(this); });
+  }
+})();
+</script>`;
 			return [
 				"<!doctype html>",
 				'<html lang="en">',
 				"<head>",
 				'<meta charset="utf-8">',
+				'<meta name="viewport" content="width=device-width,initial-scale=1">',
 				`<title>${escapeHtml(meta.title)}</title>`,
-				`<style>${EXPORT_PRINT_CSS}</style>`,
+				`<style>${EXPORT_CHAT_CSS}</style>`,
 				"</head>",
 				"<body>",
+				'<div class="wrap">',
+				"<header>",
 				`<h1>${escapeHtml(meta.title)}</h1>`,
-				`<dl>${rows.join("")}</dl>`,
-				sections.join("\n"),
+				`<div class="meta">${chips.join("")}</div>`,
+				"</header>",
+				rows.join("\n"),
+				"</div>",
+				script,
 				"</body>",
 				"</html>",
 				""
@@ -2399,60 +2625,79 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * Export one session: read the history, render it, and hand it to the asked-for outlet.
+		 * Ask the kernel's directory picker for the folder to write into.
 		 *
-		 * Every failure ends in the overlay notice — the menu is gone by then, and a click that does nothing is
-		 * indistinguishable from a broken plugin.
-		 *
-		 * @param outlet - `copy` (Markdown to the clipboard), `md`, `html`, or `print`.
-		 * @param sessionId - the session to export.
-		 * @param title - its display title.
-		 * @param t - string function.
-		 * @param options - optional `{ seqs, records }` for the bubble-level export: `seqs` keeps only the ticked
-		 *                  events (the durable seq values, as a Set), `records` reuses a history the caller
-		 *                  already read (the DOM fallback had to read one to resolve the ticked rows, and reading
-		 *                  it twice would be waste).
+		 * The picker is a first-party Remote namespace of its own, and a trimmed install may not mount it — then the
+		 * dialog says so instead of pretending. Cancelling is not a failure: it answers null, and the previous choice
+		 * stands.
 		 */
-		async function runExport(outlet, sessionId, title, t, options) {
+		async function chooseExportDirectory() {
+			const request = exportRequest;
+			if (request === null || request.busy === true) return;
+			const t = request.t;
 			try {
-				/* The mount is asynchronous and its handles are cleared on unmount, so a click that arrives after a
-				   teardown has to put the Remote back before it can be read through. */
-				if ((sessionRemote === void 0 || sessionMenuRemote === void 0) && pluginCtx !== void 0) {
+				if (directoryPickerRemote === void 0 && pluginCtx !== void 0) {
 					await mountRemote(pluginCtx);
-					/* The platform cache is cleared with the handles, and the result dialog words its reveal button after it. */
-					await loadHostPlatform();
+					directoryPickerRemote = pluginCtx.get("remote.directoryPicker");
 				}
-				const history = options?.records === void 0
-					? await readSessionHistory(sessionId)
-					: { ok: true, records: options.records, message: "" };
-				if (!history.ok) throw new Error(history.message === "" ? t("export.unavailable") : history.message);
-				/* One pipeline for both entries: the ticked rows are the same records, filtered before anything
-				   renders them, so the four outlets and the document shape stay identical. */
-				const kept = options?.seqs === void 0 ? history.records : filterRecordsToSelection(history.records, options.seqs);
-				const messages = recordsToMessages(kept);
-				if (messages.length === 0) throw new Error(t("export.empty"));
-				const meta = {
-					title: typeof title === "string" && title.trim() !== "" ? title.trim() : sessionId,
-					sessionId,
-					cwd: sessionRowValue(sessionId, "cwd"),
-					exportedAt: formatTime(Date.now())
-				};
-				const markdown = historyToMarkdown(messages, meta, t);
-				if (outlet === "copy") {
+				if (directoryPickerRemote === void 0 || typeof directoryPickerRemote.pick !== "function") {
+					patchExportRequest({ error: t("export.pickerUnavailable") });
+					return;
+				}
+				const call = await callHost(() => directoryPickerRemote.pick());
+				if (!call.ok) throw new Error(reasonOfExport(call.message, t));
+				const picked = call.value;
+				if (typeof picked !== "string" || picked === "") return;
+				patchExportRequest({ directory: picked, error: "" });
+			} catch (reason) {
+				patchExportRequest({ error: reason instanceof Error ? reason.message : String(reason) });
+			}
+		}
+
+		/**
+		 * Run the export the dialog is holding: render the ticked messages and hand them to the chosen outlet.
+		 *
+		 * The dialog stays open on failure and shows the reason — the selection is the expensive part of this flow,
+		 * and throwing it away because a folder was not writable would be rude. Every success closes it first, so the
+		 * overlay that reports the outcome is the only thing left on screen.
+		 */
+		async function runExportRequest() {
+			const request = exportRequest;
+			if (request === null || request.busy === true || request.phase !== "ready") return;
+			const t = request.t;
+			const messages = request.messages.filter((message) => request.selected.has(message.seq));
+			if (messages.length === 0) {
+				patchExportRequest({ error: t("export.noneSelected") });
+				return;
+			}
+			patchExportRequest({ busy: true, error: "" });
+			const meta = {
+				title: typeof request.title === "string" && request.title.trim() !== "" ? request.title.trim() : request.sessionId,
+				sessionId: request.sessionId,
+				cwd: sessionRowValue(request.sessionId, "cwd"),
+				exportedAt: formatTime(Date.now())
+			};
+			try {
+				if (request.outlet === "copy") {
+					const markdown = historyToMarkdown(messages, meta, t);
 					await primitives.writeClipboard(markdown);
+					closeExportRequest();
 					publishExportResult({ kind: "copy", messages: messages.length, characters: markdown.length, path: "" });
 					return;
 				}
-				if (outlet === "print") {
+				if (request.outlet === "print") {
 					printHtml(historyToHtml(messages, meta, t));
+					closeExportRequest();
 					return;
 				}
-				const content = outlet === "html" ? historyToHtml(messages, meta, t) : markdown;
-				const fileName = `${exportBaseName(meta.title, sessionId, Date.now())}.${outlet === "html" ? "html" : "md"}`;
-				const written = await callHost(() => sessionMenuRemote.writeExportFile(fileName, content));
+				if (sessionMenuRemote === void 0 && pluginCtx !== void 0) await mountRemote(pluginCtx);
+				const content = request.outlet === "html" ? historyToHtml(messages, meta, t) : historyToMarkdown(messages, meta, t);
+				const fileName = `${exportBaseName(meta.title, request.sessionId, Date.now())}.${request.outlet === "html" ? "html" : "md"}`;
+				const written = await callHost(() => sessionMenuRemote.writeExportFile(request.directory, fileName, content));
 				if (!written.ok) throw new Error(reasonOfExport(written.message, t));
 				const value = written.value;
 				if (value === null || typeof value !== "object" || value.ok !== true) throw new Error(reasonOfExport(businessFailure(value, t), t));
+				closeExportRequest();
 				publishExportResult({
 					kind: "file",
 					messages: messages.length,
@@ -2460,7 +2705,7 @@ window.__ModuleLoader__.load({
 					path: typeof value.path === "string" ? value.path : ""
 				});
 			} catch (reason) {
-				showOpenFailure(t("export.failedWith", { message: reason instanceof Error ? reason.message : String(reason) }));
+				patchExportRequest({ busy: false, error: reason instanceof Error ? reason.message : String(reason) });
 			}
 		}
 
@@ -2487,28 +2732,28 @@ window.__ModuleLoader__.load({
 				label: t("menu.exportCopyMarkdown"),
 				icon: h(primitives.IconCopyOutlineRegular),
 				run: () => {
-					void runExport("copy", sessionId, title, t);
+					void openExportPicker("copy", sessionId, title, t);
 				}
 			}, {
 				key: "md",
 				label: t("menu.exportMarkdown"),
 				icon: h(primitives.IconBrowseOutlineRegular),
 				run: () => {
-					void runExport("md", sessionId, title, t);
+					void openExportPicker("md", sessionId, title, t);
 				}
 			}, {
 				key: "html",
 				label: t("menu.exportHtml"),
 				icon: h(primitives.IconBrowseOutlineRegular),
 				run: () => {
-					void runExport("html", sessionId, title, t);
+					void openExportPicker("html", sessionId, title, t);
 				}
 			}, {
 				key: "print",
 				label: t("menu.exportPrint"),
 				icon: h(primitives.IconRightUpOutlineRegular),
 				run: () => {
-					void runExport("print", sessionId, title, t);
+					void openExportPicker("print", sessionId, title, t);
 				}
 			}];
 			return h(Fragment, null,
@@ -2522,10 +2767,11 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * Overlay dialog reporting one export: the path for a written file (with "Reveal in file manager"), or the
-		 * message count for a clipboard copy. Mounted on `shell.overlay` because the menu that started it is closed.
+		 * Overlay dialog reporting one finished export: the path for a written file (with "Reveal in file manager"),
+		 * or the message count for a clipboard copy. Mounted on `shell.overlay` because the menu that started it is
+		 * closed by the time it lands.
 		 */
-		function SessionExportDialog({ t }) {
+		function ExportResultDialog({ t }) {
 			const result = React.useSyncExternalStore(subscribeExportResult, readExportResult, readExportResult);
 			if (result === null) return null;
 			const reveal = result.path === "" ? null : () => {
@@ -2557,484 +2803,101 @@ window.__ModuleLoader__.load({
 					}, t("close")))
 			});
 		}
-		// #endregion
-
-		// #region Bubble-level selection
-		/**
-		 * The chat flow has no per-message seat a checkbox could be registered into — `conversation.chat.node` is a
-		 * keyed seat with replacement semantics, so hosting a control there means redrawing the bubble (see
-		 * research/R4-message-export.md §A1/A4). The row element itself therefore carries the checkbox, anchored on
-		 * the attributes ui-chat renders explicitly instead of on a hashed CSS-module class name.
-		 */
-		const CHAT_ROW_SELECTOR = "[data-chat-flow-kind]";
-		const ROW_FLOW_KEY_ATTR = "data-chat-flow-key";
-		const ROW_NODE_KEY_ATTR = "data-chat-node-key";
-		const ROW_KIND_ATTR = "data-chat-flow-kind";
-		/** Present (as `true`) on a row the collapsed process group keeps out of sight. */
-		const ROW_HIDDEN_ATTR = "data-turn-process-hidden";
-		/** Set on a row this plugin has augmented; the stylesheet hangs the checkbox gutter off it. */
-		const ROW_MARK_ATTR = "data-session-menu-selectable";
-		const ROW_CHECKBOX_ATTR = "data-session-menu-checkbox";
 
 		/**
-		 * Row kind → export role family. Every other kind (turn-tail, turn-process, system-prompt, model-retry,
-		 * turn-error, …) stands for no message, so it carries no checkbox: there would be nothing to export.
+		 * The export dialog: choose what to export, choose where it goes, then run it.
+		 *
+		 * The body is the conversation itself, one row per message with its own checkbox, because that is the only
+		 * honest preview of what the file will contain — the renderers and the list share `recordsToMessages`, so a
+		 * row the user can see is a message the export can hold. Ranges are shortcuts over the same rows, never a
+		 * second source of truth.
 		 */
-		const ROW_FLOW_FAMILIES = {
-			user: "user",
-			steering: "user",
-			"assistant-step": "assistant",
-			"tool-call": "tool"
-		};
-
-		/** Durable event type → the same families, for the DOM-order fallback below. */
-		const EVENT_FLOW_FAMILIES = {
-			"user/message": "user",
-			"assistant/message": "assistant",
-			"tool/call": "tool"
-		};
-
-		/**
-		 * The ticked rows, owned by one session: `{ sessionId, keys }`.
-		 *
-		 * Keys are the engine-owned `data-chat-node-key` values, which survive re-renders, folds and paging, so a
-		 * tick comes back when its row is mounted again. The object is replaced rather than mutated because the bar
-		 * reads it through `useSyncExternalStore`, which compares snapshots by identity.
-		 */
-		let selection = { sessionId: void 0, keys: new Set() };
-		const selectionListeners = new Set();
-
-		function subscribeSelection(listener) {
-			selectionListeners.add(listener);
-			return () => {
-				selectionListeners.delete(listener);
-			};
-		}
-
-		function readSelection() {
-			return selection;
-		}
-
-		function publishSelection() {
-			for (const listener of [...selectionListeners]) listener();
-		}
-
-		/** React subscription hook that reads the current selection. */
-		function useSelection() {
-			return React.useSyncExternalStore(subscribeSelection, readSelection, readSelection);
-		}
-
-		/**
-		 * Point the selection at one session, dropping every tick when the main view moved to another one: a node
-		 * key means nothing outside the session it was ticked in, and the transcript on screen is that session's.
-		 *
-		 * @param sessionId - the main view session, undefined when no session is open.
-		 * @returns whether the owner changed (the caller drops the now-stale checkboxes on true).
-		 */
-		function ownSelection(sessionId) {
-			if (selection.sessionId === sessionId) return false;
-			selection = { sessionId, keys: new Set() };
-			publishSelection();
-			return true;
-		}
-
-		/**
-		 * Tick or untick one row.
-		 *
-		 * The session is the one the checkbox was mounted for, not the one on screen at click time: both are the
-		 * same in normal use, and where they differ (a click landing across a session switch) the tick belongs to
-		 * the transcript the user actually saw, never to the session that replaced it.
-		 *
-		 * @param sessionId - the session whose transcript the row belongs to.
-		 * @param key - the row's `data-chat-node-key`.
-		 */
-		function toggleSelectedKey(sessionId, key) {
-			if (typeof key !== "string" || key === "") return;
-			if (sessionId === void 0 || sessionId !== selection.sessionId) return;
-			const keys = new Set(selection.keys);
-			if (keys.has(key)) keys.delete(key);
-			else keys.add(key);
-			selection = { sessionId, keys };
-			publishSelection();
-		}
-
-		/** Drop every tick, keeping the owner (clearing is not a session switch). */
-		function clearSelection() {
-			if (selection.keys.size === 0) return;
-			selection = { sessionId: selection.sessionId, keys: new Set() };
-			publishSelection();
-		}
-
-		/** Read one attribute; a node that cannot answer reads as absent. */
-		function attrOf(node, name) {
-			return typeof node?.getAttribute === "function" ? node.getAttribute(name) : null;
-		}
-
-		/** Whether a row is collapsed out of sight (a folded process member, or an upstream `hidden` node). */
-		function rowIsHidden(row) {
-			if (attrOf(row, ROW_HIDDEN_ATTR) !== null) return true;
-			if (attrOf(row, "hidden") !== null) return true;
-			return row.hidden === true;
-		}
-
-		/** The export family of a row, or undefined when the row stands for no message. */
-		function rowFlowFamily(row) {
-			const kind = attrOf(row, ROW_KIND_ATTR);
-			return typeof kind === "string" && Object.hasOwn(ROW_FLOW_FAMILIES, kind) ? ROW_FLOW_FAMILIES[kind] : void 0;
-		}
-
-		/**
-		 * Every transcript row in the document, in DOM order — which is log order.
-		 *
-		 * Rows of other panels never carry `data-chat-flow-kind`, and the app renders one transcript (the main
-		 * view's), so this list is the main view session's rows.
-		 *
-		 * @returns the rows.
-		 */
-		function transcriptRows() {
-			if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return [];
-			try {
-				return [...document.querySelectorAll(CHAT_ROW_SELECTOR)];
-			} catch (_error) {
-				return [];
-			}
-		}
-
-		/**
-		 * Mount one checkbox on every selectable row of the main view session.
-		 *
-		 * Same observer-and-rAF shape as `installHeaderButton`, with one difference that matters: rows are keyed by
-		 * their own node key, so a re-render, a fold or a page of new rows costs a check per row instead of a
-		 * re-scan of the transcript. Hidden rows and rows that stand for no message are skipped — a tick on a row
-		 * the user cannot see would export something they never chose.
-		 *
-		 * @param ctx - the client plugin context (used to read the row label).
-		 * @returns a cleanup function that removes every checkbox, drops the row marks and disconnects the observer.
-		 */
-		function installRowCheckboxes(ctx) {
-			if (typeof document === "undefined" || document.body === void 0 || document.body === null) return () => {};
-			const bound = typeof ctx.locale?.bind === "function" ? ctx.locale.bind(NS) : null;
-			const labelOf = () => (bound === null ? "Select message" : bound("select.toggle"));
-			/** Row identity → its checkbox. A node can be laid out as several group rows, so the key is the row's own flow key. */
-			const boxes = new Map();
-
-			const unmount = (identity) => {
-				const box = boxes.get(identity);
-				if (box === void 0) return;
-				boxes.delete(identity);
-				const row = box.parentNode;
-				box.remove();
-				if (row !== null && row !== void 0 && typeof row.removeAttribute === "function") row.removeAttribute(ROW_MARK_ATTR);
-			};
-			const unmountAll = () => {
-				for (const identity of [...boxes.keys()]) unmount(identity);
-			};
-			const mount = (row, identity, key, sessionId) => {
-				const box = document.createElement("input");
-				box.type = "checkbox";
-				box.className = "dsm-row-check";
-				box.setAttribute(ROW_CHECKBOX_ATTR, "");
-				box.setAttribute("aria-label", labelOf());
-				box.checked = selection.keys.has(key);
-				box.addEventListener("click", (event) => {
-					/* The row may carry its own click handlers (open the session, fold the turn): a tick must not trigger them. */
-					event.stopPropagation();
-					toggleSelectedKey(sessionId, key);
-				});
-				row.setAttribute(ROW_MARK_ATTR, "");
-				row.appendChild(box);
-				boxes.set(identity, box);
-			};
-			const sync = () => {
-				const sessionId = currentMainSessionId();
-				/* The switch comes first: with it off the transcript gets no checkbox at all, and a selection left
-				   over from before is dropped here — a tick nobody can see, change or un-tick must not survive
-				   behind a bar that will not come back. */
-				if (readItems().select !== true) {
-					clearSelection();
-					unmountAll();
-					return;
+		function SessionExportPickerDialog({ t }) {
+			const request = React.useSyncExternalStore(subscribeExportRequest, readExportRequest, readExportRequest);
+			if (request === null) return null;
+			const ready = request.phase === "ready";
+			const folderNeeded = request.outlet === "md" || request.outlet === "html";
+			const confirmLabel = request.outlet === "copy" ? t("export.actionCopy") : request.outlet === "print" ? t("export.actionPrint") : t("export.actionSave");
+			const rangeButton = (key, count, id) => h("button", {
+				type: "button",
+				key: id,
+				className: "dsm-export-range",
+				disabled: request.busy,
+				onClick: () => applyExportRange(count)
+			}, t(key));
+			const formatButton = (key, outlet) => h("button", {
+				type: "button",
+				key,
+				className: `dsm-export-format${request.outlet === outlet ? " dsm-export-format-on" : ""}`,
+				disabled: request.busy,
+				onClick: () => {
+					patchExportRequest({ outlet, error: "" });
 				}
-				/* Ownership next: the transcript on screen belongs to one session, so a switch invalidates every
-				   tick — and every checkbox, which may only tick into the session it was mounted for. */
-				if (ownSelection(sessionId)) unmountAll();
-				if (sessionId === void 0) {
-					unmountAll();
-					return;
-				}
-				const live = new Set();
-				for (const row of transcriptRows()) {
-					const key = attrOf(row, ROW_NODE_KEY_ATTR);
-					if (typeof key !== "string" || key === "" || rowFlowFamily(row) === void 0 || rowIsHidden(row)) continue;
-					const identity = attrOf(row, ROW_FLOW_KEY_ATTR) ?? key;
-					live.add(identity);
-					const box = boxes.get(identity);
-					if (box === void 0 || box.parentNode !== row) {
-						/* A row that came back (fold, page, display mode) is a new element; the box follows it. */
-						unmount(identity);
-						mount(row, identity, key, sessionId);
-						continue;
-					}
-					/* The shared selection can change under a row that stayed in place. */
-					box.checked = selection.keys.has(key);
-				}
-				for (const identity of [...boxes.keys()]) if (!live.has(identity)) unmount(identity);
+			}, t(key));
+			const row = (message) => {
+				const checked = request.selected.has(message.seq);
+				return h("label", {
+					key: message.seq,
+					className: `dsm-export-row${message.role === "user" ? " dsm-export-row-user" : ""}${checked ? "" : " dsm-export-row-off"}`
+				},
+					h("input", {
+						type: "checkbox",
+						className: "dsm-export-check",
+						checked,
+						disabled: request.busy,
+						onChange: () => toggleExportMessage(message.seq)
+					}),
+					h("span", { className: "dsm-export-col" },
+						h("span", { className: "dsm-export-meta" },
+							h("span", { className: "dsm-export-role" }, t(EXPORT_ROLE_KEYS[message.role] ?? "export.roleAssistant")),
+							h("span", null, formatTime(message.time))),
+						h("span", { className: "dsm-export-text" }, message.text)));
 			};
-			/** The transcript changes on every frame while output streams, so only changes that can affect a row are worth syncing. */
-			const relevant = (records) => {
-				for (const record of records) {
-					if (attrOf(record.target, ROW_CHECKBOX_ATTR) !== null) continue;
-					const nodes = [...(record.addedNodes ?? []), ...(record.removedNodes ?? [])];
-					for (const node of nodes) {
-						if (node === null || node === void 0 || node.nodeType !== 1) continue;
-						if (attrOf(node, ROW_CHECKBOX_ATTR) !== null) continue;
-						if (attrOf(node, ROW_NODE_KEY_ATTR) !== null) return true;
-						if (typeof node.querySelector === "function" && node.querySelector(CHAT_ROW_SELECTOR) !== null) return true;
-					}
-				}
-				return false;
-			};
-			let frame = 0;
-			const schedule = () => {
-				if (typeof requestAnimationFrame !== "function") {
-					sync();
-					return;
-				}
-				if (frame !== 0) return;
-				frame = requestAnimationFrame(() => {
-					frame = 0;
-					sync();
-				});
-			};
-			const observer = typeof MutationObserver === "function" ? new MutationObserver((records) => {
-				if (relevant(records)) schedule();
-			}) : null;
-			if (observer !== null) observer.observe(document.body, { childList: true, subtree: true });
-			/* The session list pushes on every change, a main view switch included, which is the one case the
-			   transcript's own mutations can miss (nothing is removed if the rows happen to be reused). */
-			const unsubscribeSessions = sessionsList !== void 0 && typeof sessionsList.subscribe === "function" ? sessionsList.subscribe(schedule) : null;
-			/* The settings switch is the other way this function must react without a DOM change: turning the
-			   checkboxes off has to take effect on a transcript that is standing still. */
-			const unsubscribeItems = subscribeItems(schedule);
-			const unsubscribeSelection = subscribeSelection(schedule);
-			sync();
-			return () => {
-				if (observer !== null) observer.disconnect();
-				if (typeof unsubscribeSessions === "function") unsubscribeSessions();
-				unsubscribeItems();
-				unsubscribeSelection();
-				if (frame !== 0 && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
-				unmountAll();
-			};
-		}
-
-		/**
-		 * Keep only the records the user ticked.
-		 *
-		 * This is the whole of the bubble-level difference: the second item's renderers and outlets are handed the
-		 * same records they always get, just fewer of them.
-		 *
-		 * @param records - `session/page` records, as `readSessionHistory` returns them.
-		 * @param seqs - the durable seq values to keep.
-		 * @returns the kept records.
-		 */
-		function filterRecordsToSelection(records, seqs) {
-			if (seqs === void 0 || typeof seqs.has !== "function" || seqs.size === 0) return [];
-			return records.filter((record) => typeof record?.event?.seq === "number" && seqs.has(record.event.seq));
-		}
-
-		/**
-		 * Read the durable event seq off one resolved chat node.
-		 *
-		 * For the kinds whose node is created straight from an event, `anchorSeq` *is* that event's seq: `user` and
-		 * `steering` come from one `user/message`, `tool-call` from one `tool/call`.
-		 *
-		 * `assistant-step` is the exception, and it is why this is a function instead of a field read: that node is
-		 * assembled from a whole step, and its anchor is the first *visible stream chunk* (`assistant/live-chunk`),
-		 * which no export ever emits — filtering the log by it would drop the message instead of keeping it. The
-		 * settled assistant message carries its own durable seq at `data.finalNode.seq` (finalNode *is* the
-		 * `assistant/message` event), so that is what a ticked assistant row resolves to. A step that never settled
-		 * has no durable message at all: returning nothing hands that row to the DOM fallback rather than guessing.
-		 *
-		 * @param node - a Chat target node from the conversation snapshot.
-		 * @returns the durable seq, or undefined when the node does not stand for one.
-		 */
-		function nodeDurableSeq(node) {
-			const settled = node?.data?.finalNode?.seq;
-			if (node?.kind === "assistant-step") return typeof settled === "number" && Number.isFinite(settled) ? settled : void 0;
-			const anchor = node?.anchorSeq;
-			return typeof anchor === "number" && Number.isFinite(anchor) ? anchor : void 0;
-		}
-
-		/**
-		 * Key → seq, route 1: the kernel's own conversation service.
-		 *
-		 * `uiConversation` is a plain Cordis service (`super(ctx, "uiConversation")`, no isolate in that bundle),
-		 * `binding(sessionId)` hands back the session's conversation, and the `chat` target snapshot holds the very
-		 * nodes the transcript renders. Each of those nodes stands for one durable event (see `nodeDurableSeq`),
-		 * and that event seq is exactly what the export filters on.
-		 *
-		 * Everything is probed: the service is absent on an older kernel, `binding()` throws for a session that is
-		 * not active, and the snapshot is empty before the chat view is built. Any of those returns what could be
-		 * resolved — the caller falls back to the DOM route for the keys left over, instead of failing the export.
-		 *
-		 * @param sessionId - the session being exported.
-		 * @param keys - the ticked node keys.
-		 * @returns a key → seq map, possibly empty, never throwing.
-		 */
-		function resolveKeysViaService(sessionId, keys) {
-			const resolved = new Map();
-			try {
-				const service = pluginCtx?.get?.("uiConversation");
-				if (service === void 0 || service === null || typeof service.binding !== "function") return resolved;
-				const nodes = service.binding(sessionId)?.target?.("chat")?.getSnapshot?.()?.nodes;
-				if (nodes === void 0 || nodes === null) return resolved;
-				for (const key of keys) {
-					const node = typeof nodes.get === "function" ? nodes.get(key) : nodes.source?.(key)?.getSnapshot?.();
-					const seq = nodeDurableSeq(node);
-					if (seq !== void 0) resolved.set(key, seq);
-				}
-			} catch (_error) {
-				/* An unreachable service is the documented fallback, not an error the user should ever see. */
-			}
-			return resolved;
-		}
-
-		/**
-		 * Key → seq, route 2: pair rows with events by ordinal, per conversation family.
-		 *
-		 * DOM order is log order, and both sides skip what the other skips: a row exists for a node the kernel
-		 * materialized, and only events that produce an export message take part (which is also what makes the
-		 * hidden rows line up — a node with nothing to show is the one with no text to export). So the n-th
-		 * tickable `user` row is the n-th `user/message` event, and likewise for assistants and tool calls.
-		 *
-		 * Deliberately an approximation: rows and events only cover what is loaded, and this route is here for the
-		 * kernels where the service above cannot be reached. The export only ever drops records, so a drift shows
-		 * up as a missing line, never as someone else's message.
-		 *
-		 * @param rows - transcript rows, in DOM order.
-		 * @param records - the session history from `readSessionHistory`.
-		 * @returns a key → seq map.
-		 */
-		function alignRowsToSeqs(rows, records) {
-			const queues = { user: [], assistant: [], tool: [] };
-			for (const record of records) {
-				if (record === null || typeof record !== "object" || record.type !== "event") continue;
-				const event = record.event;
-				if (event === null || typeof event !== "object" || typeof event.seq !== "number") continue;
-				const family = Object.hasOwn(EVENT_FLOW_FAMILIES, event.type) ? EVENT_FLOW_FAMILIES[event.type] : void 0;
-				if (family === void 0 || eventToExportMessage(event) === void 0) continue;
-				queues[family].push(event.seq);
-			}
-			const cursors = { user: 0, assistant: 0, tool: 0 };
-			const aligned = new Map();
-			for (const row of rows) {
-				if (rowIsHidden(row)) continue;
-				const family = rowFlowFamily(row);
-				const key = attrOf(row, ROW_NODE_KEY_ATTR);
-				if (family === void 0 || typeof key !== "string" || key === "") continue;
-				/* One node can be laid out as several group rows; it still stands for one event. */
-				if (aligned.has(key)) continue;
-				const seq = queues[family][cursors[family]];
-				if (seq === void 0) continue;
-				cursors[family] += 1;
-				aligned.set(key, seq);
-			}
-			return aligned;
-		}
-
-		/**
-		 * Resolve the ticked keys to durable seq values, preferring the service and falling back to the DOM.
-		 *
-		 * @param sessionId - the session being exported.
-		 * @param keys - the ticked node keys.
-		 * @returns `{ seqs, records }`; `records` is the history the fallback had to read, so the export does not
-		 *          read it a second time.
-		 */
-		async function resolveSelectedSeqs(sessionId, keys) {
-			const seqs = resolveKeysViaService(sessionId, keys);
-			if (seqs.size === keys.size) return { seqs, records: void 0 };
-			const history = await readSessionHistory(sessionId);
-			if (!history.ok) return { seqs, records: void 0 };
-			const aligned = alignRowsToSeqs(transcriptRows(), history.records);
-			for (const key of keys) {
-				if (seqs.has(key)) continue;
-				const seq = aligned.get(key);
-				if (seq !== void 0) seqs.set(key, seq);
-			}
-			return { seqs, records: history.records };
-		}
-
-		/**
-		 * Export the ticked rows through the same four outlets the session menu offers.
-		 * @param outlet - `copy`, `md`, `html`, or `print`.
-		 * @param t - string function.
-		 */
-		async function runSelectionExport(outlet, t) {
-			const { sessionId, keys } = selection;
-			if (sessionId === void 0 || keys.size === 0) {
-				showOpenFailure(t("select.nothing"));
-				return;
-			}
-			try {
-				const resolved = await resolveSelectedSeqs(sessionId, keys);
-				const seqs = new Set(resolved.seqs.values());
-				if (seqs.size === 0) {
-					showOpenFailure(t("select.unresolved"));
-					return;
-				}
-				const title = sessionRowValue(sessionId, "displayTitle");
-				await runExport(outlet, sessionId, typeof title === "string" && title !== "" ? title : sessionId, t, { seqs, records: resolved.records });
-			} catch (reason) {
-				showOpenFailure(t("export.failedWith", { message: reason instanceof Error ? reason.message : String(reason) }));
-			}
-		}
-
-		/** The four outlets of one export, in the same order the session menu lists them. */
-		const SELECTION_OUTLETS = [
-			["copy", "menu.exportCopyMarkdown"],
-			["md", "menu.exportMarkdown"],
-			["html", "menu.exportHtml"],
-			["print", "menu.exportPrint"]
-		];
-
-		/**
-		 * Floating bar for the ticked rows: what is ticked, one button leading to the four outlets, and a way out.
-		 *
-		 * Mounted on `shell.overlay` like the export result dialog — it has to outlive the row the user clicked,
-		 * and it is the only surface that knows how many rows are ticked.
-		 */
-		function SessionSelectionBar({ t }) {
-			const current = useSelection();
-			const [open, setOpen] = React.useState(false);
-			const count = current.keys.size;
-			React.useEffect(() => {
-				/* The outlets fold away with the selection they belong to; a cleared bar must not reopen expanded. */
-				if (count === 0) setOpen(false);
-			}, [count]);
-			if (current.sessionId === void 0 || count === 0) return null;
-			return h("div", {
-				className: "dsm-selection-bar",
-				role: "toolbar",
-				"aria-label": t("select.title", { n: count })
-			},
-				h("span", { className: "dsm-selection-count" }, t("select.title", { n: count })),
-				h(primitives.Button, {
-					variant: "outline",
-					"aria-expanded": open,
-					onClick: () => setOpen((previous) => !previous)
-				}, h("span", { className: "dsm-selection-primary" }, t("select.export", { n: count }))),
-				open ? SELECTION_OUTLETS.map(([outlet, label]) => h(primitives.Button, {
-					key: outlet,
-					variant: "outline",
-					onClick: () => {
-						void runSelectionExport(outlet, t);
-					}
-				}, t(label))) : null,
-				h(primitives.Button, {
-					variant: "outline",
-					onClick: clearSelection
-				}, t("select.clear")));
+			return h(primitives.Modal, {
+				open: true,
+				onClose: closeExportRequest,
+				closeLabel: t("close"),
+				title: t("export.title"),
+				description: ready ? t("export.selected", { selected: request.selected.size, total: request.messages.length }) : t("export.loading"),
+				footer: h(Fragment, null,
+					h(primitives.Button, { variant: "outline", disabled: request.busy, onClick: closeExportRequest }, t("delete.cancel")),
+					h(primitives.Button, {
+						variant: "outline",
+						disabled: request.busy || !ready || request.selected.size === 0,
+						onClick: () => {
+							void runExportRequest();
+						}
+					}, confirmLabel)),
+				children: [
+					request.phase === "loading" && h("div", { className: "dsm-status-text", role: "status", key: "loading" }, t("export.loading")),
+					request.phase === "error" && h("div", { className: "dsm-error-text", role: "alert", key: "failed" }, request.error),
+					ready && h("div", { className: "dsm-export-range-row", key: "range" },
+						rangeButton("export.rangeAll", -1, "all"),
+						rangeButton("export.range10", 10, "10"),
+						rangeButton("export.range30", 30, "30"),
+						rangeButton("export.range50", 50, "50"),
+						rangeButton("export.rangeNone", 0, "none")),
+					ready && h("div", { className: "dsm-export-list", key: "list" }, request.messages.map(row)),
+					ready && folderNeeded && h("div", { className: "dsm-export-line", key: "dest" },
+						h("span", { className: "dsm-export-line-label" }, t("export.destination")),
+						h("span", { className: "dsm-export-path", title: request.directory }, request.directory === "" ? t("export.destinationDefault") : request.directory),
+						h("button", {
+							type: "button",
+							className: "dsm-export-range",
+							disabled: request.busy,
+							onClick: () => {
+								void chooseExportDirectory();
+							}
+						}, t("export.chooseFolder"))),
+					ready && h("div", { className: "dsm-export-line", key: "format" },
+						h("span", { className: "dsm-export-line-label" }, t("export.format")),
+						formatButton("menu.exportCopyMarkdown", "copy"),
+						formatButton("menu.exportMarkdown", "md"),
+						formatButton("menu.exportHtml", "html"),
+						formatButton("menu.exportPrint", "print")),
+					ready && request.error !== "" && h("div", { className: "dsm-error-text", role: "alert", key: "error" }, request.error)
+				]
+			});
 		}
 		// #endregion
 
@@ -3115,13 +2978,23 @@ window.__ModuleLoader__.load({
 				}],
 				result: strictCodec(`${PKG}#${REMOTE_NS}/openWorkspaceWith:result`)
 			}, {
-				/* Write one exported document; the parameter names match index.js's `writeExportFile(fileName, content)` verbatim. */
+				/*
+				 * Write one exported document; the parameter names match index.js's
+				 * `writeExportFile(directory, fileName, content)` verbatim, in that order.
+				 * The kernel client asserts the argument count against this list and then maps the values
+				 * by position, so a missing entry here is an immediate "expected 2 argument(s), got 3".
+				 */
 				id: `${PKG}#${REMOTE_NS}/writeExportFile`,
 				service: REMOTE_NS,
 				namespace: REMOTE_NS,
 				method: "writeExportFile",
 				invocation: { kind: "direct" },
 				parameters: [{
+					name: "directory",
+					wire: "directory",
+					source: "json",
+					codec: strictCodec(`${PKG}#${REMOTE_NS}/writeExportFile:param:directory`)
+				}, {
 					name: "fileName",
 					wire: "fileName",
 					source: "json",
@@ -3167,6 +3040,7 @@ window.__ModuleLoader__.load({
 			if (generation !== remoteGeneration) return;
 			sessionMenuRemote = ctx.get(`remote.${REMOTE_NS}`);
 			sessionRemote = ctx.get("remote.session");
+			directoryPickerRemote = ctx.get("remote.directoryPicker");
 		}
 		// #endregion
 
@@ -3222,6 +3096,7 @@ window.__ModuleLoader__.load({
 					remoteGeneration += 1;
 					sessionMenuRemote = void 0;
 					sessionRemote = void 0;
+					directoryPickerRemote = void 0;
 					hostPlatform = "";
 					/* The lists name host applications; a remount may face another host, so nothing is worth keeping. */
 					applicationCache.clear();
@@ -3246,13 +3121,13 @@ window.__ModuleLoader__.load({
 					id: "session-menu-export-dialog",
 					order: 62,
 					locale: NS
-				}, SessionExportDialog);
+				}, SessionExportPickerDialog);
 				yield ctx.slots.register({
 					name: "shell.overlay",
-					id: "session-menu-selection-bar",
+					id: "session-menu-export-result",
 					order: 63,
 					locale: NS
-				}, SessionSelectionBar);
+				}, ExportResultDialog);
 			});
 
 			ctx.slots.inject("sidebar.workspaces.session.menu.item", function* () {
@@ -3301,8 +3176,6 @@ window.__ModuleLoader__.load({
 			});
 
 			ctx.effect(() => installHeaderButton(ctx), `${PKG}: header button`);
-
-			ctx.effect(() => installRowCheckboxes(ctx), `${PKG}: row checkboxes`);
 
 			ctx.slots.inject("sidebar.workspaces.session.row.action", function* () {
 				yield ctx.slots.register({
