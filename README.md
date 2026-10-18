@@ -77,9 +77,9 @@ are the common ones). Either way, **restart the DSH app** afterwards.
 
 ## Settings
 
-Once installed, the plugin adds a **Session menu** section under Settings with 9 switches:
+Once installed, the plugin adds a **Session menu** section under Settings with 10 switches:
 
-Mark as unread · Copy · Export session · Show in file manager · Open with · Delete session · Delete all archived sessions · Status dots · Hover card
+Mark as unread · Copy · Export session · Show in file manager · Open with · Delete session · Delete all archived sessions · Status dots · Hover card · Message checkboxes
 
 Turning one off hides it from the context menu and the session rows **immediately** — no restart. The
 switches live in this browser.
@@ -95,6 +95,10 @@ straight to PDF (through the system print dialog — the client half may not bun
 `~/Downloads`, and the dialog that follows shows the exact path with a **Reveal in Finder** button. Only the
 conversation is exported: a tool call is kept as its name alone, because its input and result are usually
 megabytes of file contents.
+
+Individual messages can be exported too: every visible message in the open conversation gets a checkbox, and a
+bar at the bottom of the view exports just the ticked ones through the same four exits. The row keys come from
+the kernel's own chat nodes, so the selection follows the conversation as it grows; switching sessions clears it.
 
 The error row of the hover card carries a copy button: it copies the **whole** message, not the part the card
 truncated — that text is what you paste into a bug report.

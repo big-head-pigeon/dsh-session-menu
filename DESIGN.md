@@ -157,7 +157,21 @@ return { ok: false, error: rebuiltFailure(result.error) };
 
 
 - 存储：客户端本地存储，键 `dsh.session-menu.unread.v1`（`ui-schedule` 的 `dsh.schedule.task-tab.v1.<id>` 为同类先例），写入 `localStorage`，读失败静默降级为纯内存。
-### 4.3 未读状态
+#### 4.2.3 气泡级勾选导出（第 4 项）
+
+上游没有「每条气泡一个座位」，逐行唯一的座位是 `conversation.chat.node`（同 key 覆盖、不会追加），
+所以实现走 **DOM 注入 + 内核自己的行键**，不抢官方座位：
+
+- **行键**：消息行自带 `data-chat-node-key`（内核的工作阶段节点键）与 `data-chat-flow-kind`。
+  勾选集按前者记录，并在行卸载时同步摘掉，所以对话继续增长也不会错位。
+- **硬前提已证实**：`uiConversation` 是公开的 Cordis 服务（`class extends Service`，没有 `isolate`），
+  第三方客户端插件用 `ctx.get("uiConversation")` 拿得到 —— 静态源码能证明它可注入，运行时行为仍需真机目视。
+- **复用第 2 项的导出器**：`recordsToMessages` / `historyToMarkdown` / `historyToHtml` / `printHtml` /
+  `readSessionHistory`，只多一层「按勾选过滤」，不另写一套导出。
+- **生命周期**：注入与监听都在 `apply(ctx)` 里用 `ctx.effect` 注册并返回清理函数；
+  设置开关 `select` 关掉时立刻 `clearSelection()` + 卸载全部勾选框。
+
+## 4.3 未读状态
 
 - 写入：菜单「标记为未读」加入；「标记为已读」移除。
 - 自动清除：会话被打开成为主视图时自动移除（订阅客户端 `sessions` 控制器的列表快照，取 `retainedBy.mainView > 0` 的那一行；订阅不可用则退化为纯手动切换）。
@@ -212,6 +226,9 @@ P2/P3 要用的三份契约已按**运行中的宿主**核对过一遍（`cordis
 | `turn/end` 的 `reason.kind==="error"` | `@deepseek-ai/dsh-agent-loop/lib/index.js:1018-1029` |
 | `session/projections` 给出切点（`asOfSeq` / `kind:"sequenced"`） | `@deepseek-ai/dsh-api-session-controller/lib/typert.remote-client.js:1749` |
 | `session/page` 的请求/结果形状（`throughSeq` / `beforeSeq` / `maxMessages` → `records` + `hasMore`） | 同文件 `:1716` |
+| `uiConversation` 是公开 Cordis 服务（勾选导出靠它做映射） | `@deepseek-ai/dsh-client-ui-conversation/lib/client.js:4041`（`super(ctx, "uiConversation")`，无 `isolate`） |
+| 消息行的行键（`data-chat-node-key` / `data-chat-flow-kind`） | `@deepseek-ai/dsh-client-ui-chat/lib/client.js:3808`、`:3810` |
+| 逐行座位只能覆盖不能追加（keyed `conversation.chat.node`） | `research/R4-message-export.md` |
 | typert FACE 描述符形状 | `@michengai/dsh-archive-manager/lib/workspace.js:188-208` |
 | 客户端 bundle 形态与 9 个可 require 基线 | `@deepseek-ai/dsh-client-modules/lib/client.js:122`、`dsh-web-frontend/dist/assets/index-5SrrfWpU.js:126` |
 | 手写 Remote 标记真被协议接受（非替身推断） | `test/real-protocol.test.mjs`（真 cordis 4.0.4 + 真 `dsh-typert-protocol` 0.2.0-rc.2 实跑，见 `test/README.md`） |
