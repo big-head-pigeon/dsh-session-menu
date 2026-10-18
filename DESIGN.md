@@ -116,7 +116,7 @@ DSH 的颜色源自 `--dsw-alias-state-*`：绿 `success-primary`、橙 `warn-pr
 | 打开方式（应用名） | 客户端 `appName()`：`.app` 文件名去后缀、转小写查 `APP_NAME_KEYS`（目前只有 `finder` / `terminal` 真的中英不同），命中就走 locale 字典；其余用 **`.app` 文件名**（应用自称的名字）；只有拿不到路径的条目才退回宿主给的 `name`。**为什么不能直接用宿主那句**：它是 macOS `displayNameAtPath()` 的结果，跟随**系统语言**而不是 DSH 界面语言 —— 界面切英文了它还是「访达 / 终端」。官方 `dsh-client-ui-open-in-app` 同样是字典方案（`APP_LABEL_KEY`） |
 | 打开方式（执行） | `openWorkspaceWith(path, application)`：先走与官方同一套路径校验（`fs.processPathFromHostPath` → `resolve` → 往返一致），再 `/usr/bin/open -a <应用> <目录>`。**故意不校验注册表** —— 官方 `openWorkspacePath` 会拒绝未注册的终端 / Xcode；路径不过关或应用名为空时返回 `{ok:false, opened:false, error}`，客户端弹出带原因的提示 |
 | 未读 | 不做宿主侧（见限制 4） |
-| 导出文件 | `writeExportFile(fileName, content)`：文件名先过 `sanitizeExportName()`（只收纯文件名），再过一道「resolve 之后必须仍在 Downloads 里」；同名不覆盖，`freeExportPath()` 依次试 `name`、`name-2`…（`EXPORT_NAME_ATTEMPTS`）。返回**实际写入的绝对路径**，前端拿它显示与「在访达中显示」。写盘放在宿主侧是因为客户端半边既没有文件系统、也 require 不到 PDF 库 |
+| 导出文件 | `writeExportFile(directory, fileName, content)`：`directory` 由客户端传来（用户在导出弹窗里选的目录，空串 = 宿主自己的 `~/Downloads`），宿主不信它 —— 必须 `path.isAbsolute()` 且 `stat` 出来真是目录，否则回 `export-path-invalid`；**显式目录不替用户创建**（缺失即报错），只有空串那条默认路径才会 `mkdir`。文件名再过一遍 `sanitizeExportName()`（只收纯文件名），同名不覆盖，`freeExportPath()` 依次试 `name`、`name-2`…（`EXPORT_NAME_ATTEMPTS`）。返回**实际写入的绝对路径**，前端拿它显示与「在访达中显示」。写盘放在宿主侧是因为客户端半边既没有文件系统、也 require 不到 PDF 库 |
 | 打开导出物 | `revealPath(path)`：与 `openWorkspaceWith` 不同，**允许目标是一个文件**，所以校验是「绝对路径且存在」而不是「存在的目录」；失败返回 `{ok:false, code}`（`path-unverified` / `reveal-failed`） |
 
 ### 4.2.1 客户端读 Remote 结果的正确姿势（踩过的坑）
@@ -145,31 +145,42 @@ return { ok: false, error: rebuiltFailure(result.error) };
   - 为什么不用官方 `@deepseek-ai/dsh-session-log-export`：它下载的是**整份日志**（含工具输入输出与
     全部内部事件），而插件只要「对话」；它的客户端半边还带 fflate，而客户端只能 require 平台 seed
     表里的 9 个包。
-- **渲染在客户端**（`client.js` 的 Export 区）：Markdown 与 HTML 都是本地拼字符串，HTML 自包含
-  （内联 `<style>`、无外部资源），所以「导出 HTML」出来的是单文件、双击即看。
+- **渲染在客户端**（`client.js` 的 Export 区）：Markdown 与 HTML 都是本地拼字符串。
+  HTML 是**对话式**的自包含文档：消息按 `role` 分左右两列、带头像、时间与一个内联脚本的「复制」按钮
+  （`navigator.clipboard` 不可用时退回 `execCommand`），样式全部内联，双击即看，打印样式一并带上。
+- **三段式弹窗**（`shell.overlay` 的 `session-menu-export-dialog`，order 62）：菜单那四条只是预选出口，
+  点任意一条都开同一个弹窗 —— 先读历史（弹窗先出「正在读取会话记录…」），再把整段对话按消息列出来逐条勾选，
+  默认全选，快捷键 `全选 / 最近 10 · 30 · 50 / 全不选`；然后是保存位置（落盘的出口才有）与格式行。
+  列表与渲染器共用 `recordsToMessages`，**预览里看得见的就是文件里有的**。
+- **保存位置走内核原生的 `remote.directoryPicker.pick()`**（`@deepseek-ai/dsh-api-workspace-controller` 的
+  `ctx.remote.directoryPicker` 命名空间，`pick()` 返回绝对路径或 `null`），不自己拼 `~/…`；取消（`null`）
+  不是失败，保持原选择。空串留给宿主解释成它自己的下载目录。
 - **打印走浏览器**：文档写进一个隐藏的同源 `iframe` 再 `print()` —— `window.open()` 会被弹窗拦截器
   挡下；帧要等 `afterprint` 再摘掉，提前摘会取消打印。
-- **文档里只有对话**：工具调用只留名字（输入与结果常是 MB 级文件内容），审批 / 任务 / 压缩 / hook
-  这类事件不进正文；角色名走 locale 字典（`User` / `Assistant` 的中英两版）。
-- **成功与否都必须可见**：成功弹结果弹窗（实际路径 + 消息条数 + 文件类的「在访达中显示」），
-  失败走覆盖层 `Toast` —— 菜单在动作开始的那一刻就已经关了，静默失败等于没做。
+- **文档里只有对话**：只取 `user/message` 与 `assistant/message` 的 `text` 块；工具调用、思考块、
+  审批 / 任务 / 压缩 / hook 这类事件整条不进正文，用户轮里被注入的 `<system-reminder>` 段落会被剥掉；
+  角色名走 locale 字典（`User` / `Assistant` 的中英两版）。
+- **成功与否都必须可见，失败留在原地**：成功弹结果弹窗（`session-menu-export-result`，order 63：复制类报
+  条数与字数，文件类报实际路径 + 「在访达中显示」）；失败**不关弹窗**、就地显示原因（勾选是花时间挑出来的，
+  失败就丢掉等于白挑），同时也不弹结果弹窗。
 
 
 
 - 存储：客户端本地存储，键 `dsh.session-menu.unread.v1`（`ui-schedule` 的 `dsh.schedule.task-tab.v1.<id>` 为同类先例），写入 `localStorage`，读失败静默降级为纯内存。
-#### 4.2.3 气泡级勾选导出（第 4 项）
+#### 4.2.3 第 4 项：从「消息列表勾选框」改成「导出弹窗里勾选」
 
-上游没有「每条气泡一个座位」，逐行唯一的座位是 `conversation.chat.node`（同 key 覆盖、不会追加），
-所以实现走 **DOM 注入 + 内核自己的行键**，不抢官方座位：
+第一版按研究结论把勾选框注进消息列表（DOM 注入 + 内核行键 `data-chat-node-key` + 底部浮条 + `select` 开关），
+真机验收时被否掉：阅读区常驻一排复选框是干扰，而「选范围」本来就该是导出流程的第一步。
+现在勾选搬进 3.2 节那个导出弹窗的预览列表，第 4 项与第 2 项合成一条流程：
 
-- **行键**：消息行自带 `data-chat-node-key`（内核的工作阶段节点键）与 `data-chat-flow-kind`。
-  勾选集按前者记录，并在行卸载时同步摘掉，所以对话继续增长也不会错位。
-- **硬前提已证实**：`uiConversation` 是公开的 Cordis 服务（`class extends Service`，没有 `isolate`），
-  第三方客户端插件用 `ctx.get("uiConversation")` 拿得到 —— 静态源码能证明它可注入，运行时行为仍需真机目视。
-- **复用第 2 项的导出器**：`recordsToMessages` / `historyToMarkdown` / `historyToHtml` / `printHtml` /
-  `readSessionHistory`，只多一层「按勾选过滤」，不另写一套导出。
-- **生命周期**：注入与监听都在 `apply(ctx)` 里用 `ctx.effect` 注册并返回清理函数；
-  设置开关 `select` 关掉时立刻 `clearSelection()` + 卸载全部勾选框。
+- **删掉的东西**：行观察器（`installRowCheckboxes`）、选择存储、底部浮条（`session-menu-selection-bar`）、
+  `select` 设置开关与它对应的 6 条文案。设置面板回到 9 个开关，注册表少一个 overlay。
+- **因此也不再依赖 `uiConversation`**：勾选状态按消息的**持久 seq**（`recordsToMessages` 给每条消息带的
+  `seq`）记录，列表与导出器共用同一份消息数组 —— 不需要把 DOM 行映射回内核节点。
+  研究记录里那条运行时前提（`ctx.get("uiConversation")`）随之变成「备用方案」，记录保留在
+  `research/R4-message-export.md`。
+- **代价**：预览要先读完历史才能显示，所以弹窗一开就出加载态；补齐办法是默认全选 + 范围快捷键 ——
+  想导整段直接确认即可。
 
 ## 4.3 未读状态
 
@@ -226,7 +237,7 @@ P2/P3 要用的三份契约已按**运行中的宿主**核对过一遍（`cordis
 | `turn/end` 的 `reason.kind==="error"` | `@deepseek-ai/dsh-agent-loop/lib/index.js:1018-1029` |
 | `session/projections` 给出切点（`asOfSeq` / `kind:"sequenced"`） | `@deepseek-ai/dsh-api-session-controller/lib/typert.remote-client.js:1749` |
 | `session/page` 的请求/结果形状（`throughSeq` / `beforeSeq` / `maxMessages` → `records` + `hasMore`） | 同文件 `:1716` |
-| `uiConversation` 是公开 Cordis 服务（勾选导出靠它做映射） | `@deepseek-ai/dsh-client-ui-conversation/lib/client.js:4041`（`super(ctx, "uiConversation")`，无 `isolate`） |
+| `uiConversation` 是公开 Cordis 服务（第 4 项的**备用**方案：勾选改在导出弹窗后，落地代码不再用它） | `@deepseek-ai/dsh-client-ui-conversation/lib/client.js:4041`（`super(ctx, "uiConversation")`，无 `isolate`） |
 | 消息行的行键（`data-chat-node-key` / `data-chat-flow-kind`） | `@deepseek-ai/dsh-client-ui-chat/lib/client.js:3808`、`:3810` |
 | 逐行座位只能覆盖不能追加（keyed `conversation.chat.node`） | `research/R4-message-export.md` |
 | typert FACE 描述符形状 | `@michengai/dsh-archive-manager/lib/workspace.js:188-208` |
