@@ -1,7 +1,12 @@
 # 截图（README 直接引用这些文件名）
 
-这里现在是**从设计稿渲染的图**（`prototype/prototype.html?panel=<id>&bare=1&lang=<zh|en>`，无头 Chrome 3 倍像素，
-自动裁边）。要换成实机截图，只要用同名文件覆盖即可。
+这里现在是**从设计稿渲染的图**，不是实机截图。出图办法、参数、坑都在
+[`../prototype/README.md`](../prototype/README.md)；一句话版本：
+
+```bash
+python3 prototype/render.py            # 全部重出
+python3 prototype/render.py --check    # 只对比，不覆盖
+```
 
 | 文件名 | 截什么 | 来源面板 |
 |---|---|---|
@@ -16,13 +21,13 @@
 
 中文与繁体共用 `.zh.png`（截图里的中文对两边都成立）；英文用 `.en.png`。
 
-重新出图：
+## 两条必须记住的规矩
 
-```bash
-CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-"$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=3 \
-  --window-size=1500,1500 --screenshot=/tmp/x.png \
-  "file://$PWD/prototype/prototype.html?panel=menu&bare=1&lang=en"
-```
+1. **三份 README 里的图片地址必须是绝对 URL**：
+   `https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/xxx.png`。
+   写成相对路径的话，GitHub 上能看，**npm 页面上全是碎图**（npm 的 tarball 里没有 `assets/`）。
+2. **换图可以只推自己仓库**，不用再给插件市场提 PR —— 市场的截图有两套来源：
+   优先读仓库根目录的 [`screenshots.json`](../screenshots.json)（现在声明了 6 张英文图），
+   没有才从 README 里抓。所以改了 `assets/` 里的图，顺手看看 `screenshots.json` 要不要跟着换。
 
-`?bare=1` 去掉标题与右侧注解，`?lang=en` 把演示区文案换成英文。
+要换成实机截图也可以：用同名文件覆盖即可（尺寸别差太多，README 里是按宽度铺满显示的）。
