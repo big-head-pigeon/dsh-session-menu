@@ -32,6 +32,11 @@ window.__ModuleLoader__.load({
 			"menu.markRead": "标记为已读",
 			"menu.copyId": "复制会话 ID",
 			"menu.copyPath": "复制工作目录",
+			"menu.exportGroup": "导出会话",
+			"menu.exportCopyMarkdown": "复制为 Markdown",
+			"menu.exportMarkdown": "导出 .md",
+			"menu.exportHtml": "导出 HTML",
+			"menu.exportPrint": "打印（存 PDF）",
 			"menu.reveal": "在文件管理器中显示",
 			"menu.revealFinder": "在访达中显示",
 			"menu.revealExplorer": "在文件资源管理器中显示",
@@ -42,6 +47,8 @@ window.__ModuleLoader__.load({
 			"menu.deleteArchived": "删除所有已归档会话",
 			"menu.deleteArchivedCount": "删除所有已归档会话（{n} 个）",
 			"hover.unread": "已标记为未读",
+			"hover.copyError": "复制报错",
+			"hover.copied": "已复制",
 			"status.unread": "未读",
 			"status.error": "上次运行出错",
 			"status.errorWith": "上次运行出错：{message}",
@@ -55,17 +62,35 @@ window.__ModuleLoader__.load({
 			"delete.archivedConfirm": "全部删除",
 			"delete.archivedPending": "正在删除…",
 			"delete.archivedPartial": "已删除 {done} 个，{failed} 个失败。",
+			"delete.partial": "会话已删除，但有 {failed} 个子会话未能删除。",
 			"delete.unavailable": "删除服务未就绪，请刷新界面后重试。",
 			"delete.failedWith": "删除失败：{message}",
 			"open.failed": "打开失败",
 			"open.failedWith": "打开失败：{message}",
 			"open.unavailable": "打开服务未就绪，请刷新界面后重试。",
+			"export.empty": "这个会话还没有可导出的消息",
+			"export.copiedTitle": "已复制为 Markdown",
+			"export.copiedDesc": "已复制 {messages} 条消息（{characters} 字）到剪贴板。",
+			"export.doneTitle": "会话已导出",
+			"export.doneDesc": "已写入 {path}（{messages} 条消息）。",
+			"export.failedWith": "导出失败：{message}",
+			"export.unavailable": "导出服务未就绪，请刷新界面后重试。",
+			"export.metaSession": "会话",
+			"export.metaCwd": "工作目录",
+			"export.metaExported": "导出时间",
+			"export.metaMessages": "消息条数",
+			"export.roleUser": "我",
+			"export.roleAssistant": "助手",
+			"export.roleTool": "工具调用",
 			"host.sessionIdRequired": "没有拿到会话 ID",
 			"host.sessionIdsRequired": "没有拿到要删除的会话列表",
 			"host.pathUnverified": "这个目录在宿主文件系统里对不上（路径没过校验）",
 			"host.applicationRequired": "没有指定要用哪个应用打开",
 			"host.batchFailed": "一个会话都没删掉",
 			"host.removeFailed": "删不掉：日志目录还在磁盘上",
+			"host.exportNameInvalid": "这个文件名不能用",
+			"host.exportWriteFailed": "写不进导出目录",
+			"host.revealFailed": "没能在文件管理器里选中它",
 			"app.finder": "访达",
 			"app.terminal": "终端",
 			"settings.title": "会话菜单",
@@ -73,6 +98,8 @@ window.__ModuleLoader__.load({
 			"settings.markUnread.hint": "标成未读后行首亮蓝点，重新打开会话就消失",
 			"settings.copy.label": "复制",
 			"settings.copy.hint": "把会话 ID 或工作目录复制到剪贴板",
+			"settings.export.label": "导出会话",
+			"settings.export.hint": "把整段对话存成 Markdown / HTML，或打印成 PDF",
 			"settings.reveal.label": "在文件管理器中显示",
 			"settings.reveal.hint": "在文件管理器里打开会话目录并选中它",
 			"settings.openWith.label": "打开方式",
@@ -98,6 +125,11 @@ window.__ModuleLoader__.load({
 			"menu.markRead": "Mark as read",
 			"menu.copyId": "Copy session ID",
 			"menu.copyPath": "Copy working directory",
+			"menu.exportGroup": "Export session",
+			"menu.exportCopyMarkdown": "Copy as Markdown",
+			"menu.exportMarkdown": "Export .md",
+			"menu.exportHtml": "Export HTML",
+			"menu.exportPrint": "Print (save as PDF)",
 			"menu.reveal": "Show in File Manager",
 			"menu.revealFinder": "Reveal in Finder",
 			"menu.revealExplorer": "Show in File Explorer",
@@ -108,6 +140,8 @@ window.__ModuleLoader__.load({
 			"menu.deleteArchived": "Delete all archived sessions",
 			"menu.deleteArchivedCount": "Delete all archived sessions ({n})",
 			"hover.unread": "Marked as unread",
+			"hover.copyError": "Copy error",
+			"hover.copied": "Copied",
 			"status.unread": "Unread",
 			"status.error": "Last run failed",
 			"status.errorWith": "Last run failed: {message}",
@@ -121,17 +155,35 @@ window.__ModuleLoader__.load({
 			"delete.archivedConfirm": "Delete all",
 			"delete.archivedPending": "Deleting…",
 			"delete.archivedPartial": "Deleted {done}, {failed} failed.",
+			"delete.partial": "Session deleted, but {failed} sub-session(s) could not be deleted.",
 			"delete.unavailable": "The delete service is not ready yet; refresh and try again.",
 			"delete.failedWith": "Delete failed: {message}",
 			"open.failed": "Could not open",
 			"open.failedWith": "Could not open: {message}",
 			"open.unavailable": "The open service is not ready yet; refresh and try again.",
+			"export.empty": "This session has no messages to export yet.",
+			"export.copiedTitle": "Copied as Markdown",
+			"export.copiedDesc": "Copied {messages} messages ({characters} characters) to the clipboard.",
+			"export.doneTitle": "Session exported",
+			"export.doneDesc": "Written to {path} ({messages} messages).",
+			"export.failedWith": "Export failed: {message}",
+			"export.unavailable": "The export service is not ready yet; refresh and try again.",
+			"export.metaSession": "Session",
+			"export.metaCwd": "Working directory",
+			"export.metaExported": "Exported",
+			"export.metaMessages": "Messages",
+			"export.roleUser": "User",
+			"export.roleAssistant": "Assistant",
+			"export.roleTool": "Tool call",
 			"host.sessionIdRequired": "No session id was given.",
 			"host.sessionIdsRequired": "No session list was given.",
 			"host.pathUnverified": "The host could not resolve that directory.",
 			"host.applicationRequired": "No application was specified.",
 			"host.batchFailed": "No sessions could be deleted.",
 			"host.removeFailed": "Could not delete: the log directory is still on disk.",
+			"host.exportNameInvalid": "That file name cannot be used.",
+			"host.exportWriteFailed": "The export directory could not be written.",
+			"host.revealFailed": "Could not select it in the file manager.",
 			"app.finder": "Finder",
 			"app.terminal": "Terminal",
 			"settings.title": "Session menu",
@@ -139,6 +191,8 @@ window.__ModuleLoader__.load({
 			"settings.markUnread.hint": "Adds a blue dot until you reopen the session",
 			"settings.copy.label": "Copy",
 			"settings.copy.hint": "Copies the session ID or working directory",
+			"settings.export.label": "Export session",
+			"settings.export.hint": "Saves the whole conversation as Markdown or HTML, or prints it to PDF",
 			"settings.reveal.label": "Show in file manager",
 			"settings.reveal.hint": "Reveals the session folder in your file manager",
 			"settings.openWith.label": "Open with",
@@ -193,6 +247,8 @@ window.__ModuleLoader__.load({
 			'.dsm-hover-path{overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:16px;white-space:nowrap}',
 			'.dsm-hover-status{display:flex;align-items:center;gap:8px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:20px}',
 			'.dsm-hover-status svg{flex:none;margin:0 -4px}',
+			'.dsm-hover-copy{margin-left:auto;color:inherit;opacity:.7}',
+			'.dsm-hover-copy:hover{opacity:1}',
 			// Settings section: the rows reuse the official label palette, and only the first row skips its top border.
 			'.dsm-settings{box-sizing:border-box;display:flex;flex-direction:column;width:100%;max-width:820px;min-width:0;margin:0 auto;padding:2px 0 36px;color:var(--dsw-alias-label-primary)}',
 			'.dsm-settings-title{margin:0;font-size:16px;line-height:24px;font-weight:650}',
@@ -340,7 +396,7 @@ window.__ModuleLoader__.load({
 		const ITEMS_KEY = "dsh.session-menu.items.v1";
 
 		/** Every switch key, in the order the settings page lists them. */
-		const ITEM_KEYS = ["markUnread", "copy", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"];
+		const ITEM_KEYS = ["markUnread", "copy", "export", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"];
 
 		/**
 		 * Read the stored switches: every switch defaults to on, so an untouched install behaves exactly as before.
@@ -650,8 +706,28 @@ window.__ModuleLoader__.load({
 		// #endregion
 
 		// #region Open with
-		/** Open-with targets available per working directory, cached for good (the host is asked once per cwd). */
+		/**
+		 * Open-with targets available per working directory, cached until the plugin unmounts (the host is asked
+		 * once per cwd). Bounded: one entry carries the base64 icons of every application.
+		 */
 		const applicationCache = new Map();
+
+		/** How many working directories keep their open-with list; the menu itself never shows more than `APPLICATION_LIMIT`. */
+		const APPLICATION_CACHE_LIMIT = 32;
+
+		/**
+		 * Store one directory's application list, dropping the oldest directories first (Map keeps insertion order).
+		 * @param path - working directory.
+		 * @param pending - the in-flight or settled application list.
+		 */
+		function applicationCacheSet(path, pending) {
+			applicationCache.set(path, pending);
+			while (applicationCache.size > APPLICATION_CACHE_LIMIT) {
+				const oldest = applicationCache.keys().next().value;
+				if (oldest === void 0) return;
+				applicationCache.delete(oldest);
+			}
+		}
 
 		/** Host platform (`darwin` / `win32` / …); asked once after the plugin mounts the Remote service, then kept. */
 		let hostPlatform = "";
@@ -732,7 +808,7 @@ window.__ModuleLoader__.load({
 				if (merged.length === 0) applicationCache.delete(path);
 				return merged;
 			})();
-			applicationCache.set(path, pending);
+			applicationCacheSet(path, pending);
 			return pending;
 		}
 
@@ -986,6 +1062,7 @@ window.__ModuleLoader__.load({
 		const SETTINGS_ROWS = [
 			["markUnread", "settings.markUnread"],
 			["copy", "settings.copy"],
+			["export", "settings.export"],
 			["reveal", "settings.reveal"],
 			["openWith", "settings.openWith"],
 			["delete", "settings.delete"],
@@ -1425,7 +1502,10 @@ window.__ModuleLoader__.load({
 			"path-unverified": "host.pathUnverified",
 			"application-required": "host.applicationRequired",
 			"batch-failed": "host.batchFailed",
-			"remove-failed": "host.removeFailed"
+			"remove-failed": "host.removeFailed",
+			"export-name-invalid": "host.exportNameInvalid",
+			"export-write-failed": "host.exportWriteFailed",
+			"reveal-failed": "host.revealFailed"
 		};
 
 		/**
@@ -1606,16 +1686,54 @@ window.__ModuleLoader__.load({
 				className: "dsm-hover-status",
 				title: cwd
 			}, h(primitives.IconFolderOpenRegular, { size: 14 }), h("span", { className: "dsm-hover-path" }, cwd)));
-			if (status?.phase === "error") lines.push(h("div", {
+			if (status?.phase === "error") lines.push(h(HoverErrorLine, {
 				key: "error",
-				className: "dsm-hover-status"
-			}, h(primitives.StateDot, { state: "error" }), h("span", null, message === void 0 ? t("status.error") : t("status.errorWith", { message }))));
+				message,
+				t
+			}));
 			if (unread.has(sessionId)) lines.push(h("div", {
 				key: "unread",
 				className: "dsm-hover-status"
 			}, h("span", { className: "dsm-dot" }), h("span", null, t("hover.unread"))));
 			if (lines.length === 0) return null;
 			return h("div", { className: "dsm-hover-lines" }, lines);
+		}
+
+		/**
+		 * The hover card's error row: the last error plus a button that copies the **whole** message.
+		 *
+		 * The card truncates what it shows, so the copy is the only way to get the real text out — and that text is
+		 * what a user pastes into a bug report. Feedback lives in the button's own tooltip instead of the overlay
+		 * notice: the card is gone the moment the pointer leaves the row, so a toast would outlive its cause.
+		 *
+		 * @param props - `{ message, t }`; `message` is undefined when the failure carried no text.
+		 */
+		function HoverErrorLine({ message, t }) {
+			const [copied, setCopied] = React.useState(false);
+			React.useEffect(() => {
+				if (!copied) return void 0;
+				const timer = setTimeout(() => setCopied(false), 1500);
+				return () => clearTimeout(timer);
+			}, [copied]);
+			const full = message === void 0 ? t("status.error") : message;
+			return h("div", { className: "dsm-hover-status" },
+				h(primitives.StateDot, { state: "error" }),
+				h("span", null, message === void 0 ? t("status.error") : t("status.errorWith", { message })),
+				h(primitives.Tooltip, {
+					label: copied ? t("hover.copied") : t("hover.copyError"),
+					side: "bottom",
+					align: "end",
+					delayMs: 300
+				}, h("button", {
+					type: "button",
+					className: "dsm-icon-button dsm-hover-copy",
+					"aria-label": t("hover.copyError"),
+					onClick: (event) => {
+						event.stopPropagation();
+						void primitives.writeClipboard(full);
+						setCopied(true);
+					}
+				}, h(primitives.IconCopyOutlineRegular, { size: 12 }))));
 		}
 
 		/**
@@ -1735,10 +1853,27 @@ window.__ModuleLoader__.load({
 				event.stopPropagation();
 				openDeleteDialog({ mode: "all", sessionIds: [...archivedSnapshot()] });
 			});
-			/** The current anchor (the header row); `sync` refreshes it every time. */
+			/**
+			 * The workspace header row, told apart from the identically named header class of other panels
+			 * (`dsh-client-ui-jobs` uses the same CSS-module local name) by requiring a session row inside it.
+			 * @returns the header element to mount into, or null when the workspace header is not on screen.
+			 */
+			const findHeaderAnchor = () => {
+				if (typeof document.querySelectorAll !== "function") return null;
+				const candidates = document.querySelectorAll(HEADER_ANCHOR);
+				for (const candidate of candidates) {
+					/* The header itself is a 36px title row; the session rows live next to it in the same section
+					   container, which is what tells the workspace header apart from jobs' identically named one. */
+					const scope = candidate.parentElement ?? candidate.parentNode ?? candidate;
+					if (typeof scope.querySelector !== "function") continue;
+					if (scope.querySelector('[data-row-key^="session:"]') !== null) return candidate;
+				}
+				return null;
+			};
+			/** The current anchor (the header row that actually holds session rows); `sync` refreshes it every time. */
 			let anchorNode = null;
 			const sync = () => {
-				const anchor = typeof document.querySelector === "function" ? document.querySelector(HEADER_ANCHOR) : null;
+				const anchor = findHeaderAnchor();
 				anchorNode = anchor;
 				/* Switched off: the button leaves the DOM entirely (a hidden node would still be a rendered shell). */
 				if (readItems().deleteArchived === false || anchor === null) {
@@ -1852,6 +1987,11 @@ window.__ModuleLoader__.load({
 						if (value === null || typeof value !== "object" || value.ok !== true) throw new Error(reasonOf(businessFailure(value, t)));
 						setMarked(request.sessionId, false);
 						if (wasMainView) clearMainView();
+						/* The parent session is gone either way; when a few sub-sessions survived, report the count. */
+						if ((value.failed ?? 0) > 0) {
+							setPartial({ done: 1, failed: value.failed });
+							return;
+						}
 						closeDeleteDialog();
 					} catch (reason) {
 						setError(reason instanceof Error ? reason.message : String(reason));
@@ -1873,7 +2013,7 @@ window.__ModuleLoader__.load({
 				children: [
 					busy && h("div", { className: "dsm-status-text", role: "status", key: "busy" }, bulk ? t("delete.archivedPending") : t("delete.pending")),
 					partial !== null && h("div", { className: "dsm-status-text", role: "status", key: "partial" },
-						t("delete.archivedPartial", { done: partial.done, failed: partial.failed })),
+						t(bulk ? "delete.archivedPartial" : "delete.partial", { done: partial.done, failed: partial.failed })),
 					error !== null && h("div", { className: "dsm-error-text", role: "alert", key: "error" }, t("delete.failedWith", { message: error }))
 				]
 			});
@@ -1899,6 +2039,488 @@ window.__ModuleLoader__.load({
 			const request = React.useSyncExternalStore(subscribeDelete, readDeleteRequest, readDeleteRequest);
 			if (request === null) return null;
 			return h(DeleteConfirmForm, { key: request.mode === "all" ? "all" : request.sessionId, request, t });
+		}
+		// #endregion
+
+		// #region Export
+		/**
+		 * How many message events one `session/page` request may return, and how many pages one export may read.
+		 * The bound exists so a pathological log cannot turn a menu click into an unbounded read: 40 × 200 covers
+		 * every session this plugin has met so far and stops there.
+		 */
+		const EXPORT_PAGE_MESSAGES = 200;
+		const EXPORT_MAX_PAGES = 40;
+
+		/** Role → string key, for the two renderers. */
+		const EXPORT_ROLE_KEYS = {
+			user: "export.roleUser",
+			assistant: "export.roleAssistant",
+			tool: "export.roleTool"
+		};
+
+		/** Self-contained print stylesheet for the HTML export: no external font, no external anything. */
+		const EXPORT_PRINT_CSS = "body{font:14px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;margin:32px;color:#1c1c1e}" +
+			"h1{font-size:22px;margin:0 0 4px}dl{color:#6b6b70;font-size:12px;margin:0 0 24px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}" +
+			"dt{font-weight:600}dd{margin:0;word-break:break-all}" +
+			"section{margin:0 0 18px;padding:0 0 18px;border-bottom:1px solid #e5e5ea}" +
+			"h2{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#6b6b70;margin:0 0 6px}" +
+			"pre{white-space:pre-wrap;word-break:break-word;font:inherit;margin:0}" +
+			"code{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}" +
+			"@media print{body{margin:12mm}section{break-inside:avoid}}";
+
+		/**
+		 * The most recent export outcome: `{ seq, kind, messages, characters, path }`, null when there is none.
+		 * The increasing `seq` keys the dialog so two exports in a row never reuse one instance.
+		 */
+		let exportResult = null;
+		let exportResultSeq = 0;
+		const exportResultListeners = new Set();
+
+		function subscribeExportResult(listener) {
+			exportResultListeners.add(listener);
+			return () => {
+				exportResultListeners.delete(listener);
+			};
+		}
+
+		function readExportResult() {
+			return exportResult;
+		}
+
+		/** Report the outcome on the overlay: the menu that started the export is closed by the time it lands. */
+		function publishExportResult(result) {
+			exportResultSeq += 1;
+			exportResult = { seq: exportResultSeq, ...result };
+			for (const listener of [...exportResultListeners]) listener();
+		}
+
+		function dismissExportResult() {
+			if (exportResult === null) return;
+			exportResult = null;
+			for (const listener of [...exportResultListeners]) listener();
+		}
+
+		/**
+		 * Flatten one content-block array into plain text.
+		 *
+		 * Block shapes belong to the kernel and grow over time, so every field is probed and an unknown block
+		 * contributes nothing rather than throwing: an export degrades to fewer lines, never to a failed read.
+		 *
+		 * @param content - a message's `content` (an array of blocks, or a plain string on older events).
+		 * @returns the concatenated text.
+		 */
+		function blocksToText(content) {
+			if (typeof content === "string") return content;
+			if (!Array.isArray(content)) return "";
+			const parts = [];
+			for (const block of content) {
+				if (typeof block === "string") {
+					parts.push(block);
+					continue;
+				}
+				if (block === null || typeof block !== "object") continue;
+				if (typeof block.text === "string") {
+					parts.push(block.text);
+					continue;
+				}
+				if (typeof block.content === "string") parts.push(block.content);
+			}
+			return parts.join("\n\n");
+		}
+
+		/**
+		 * One durable event as an exportable message.
+		 *
+		 * Only the conversation is exported. A tool *call* stays as its name alone — the call's input and result are
+		 * routinely megabytes of file contents and would bury the dialogue — and every non-conversation event
+		 * (approvals, jobs, todos, compaction, hooks) is dropped.
+		 *
+		 * @param event - `{ type, seq, time, data }`.
+		 * @returns `{ role, text }`, or `undefined` when the event carries no conversation text.
+		 */
+		function eventToExportMessage(event) {
+			if (event === null || typeof event !== "object") return void 0;
+			const data = event.data ?? {};
+			if (event.type === "user/message") {
+				const text = blocksToText(data.content);
+				return text === "" ? void 0 : { role: "user", text };
+			}
+			if (event.type === "assistant/message") {
+				const text = blocksToText(data.content);
+				return text === "" ? void 0 : { role: "assistant", text };
+			}
+			if (event.type === "tool/call") {
+				const name = typeof data.name === "string" ? data.name : typeof data.toolName === "string" ? data.toolName : "";
+				return name === "" ? void 0 : { role: "tool", text: name };
+			}
+			return void 0;
+		}
+
+		/**
+		 * Fold one session's paged records into conversation messages, in log order.
+		 * @param records - `{ type: "event", event }` entries as `session/page` returns them.
+		 * @returns the messages, each with `{ role, text, time? }`.
+		 */
+		function recordsToMessages(records) {
+			const messages = [];
+			let lastSeq = -1;
+			for (const record of records) {
+				if (record === null || typeof record !== "object" || record.type !== "event") continue;
+				const event = record.event;
+				if (event === null || typeof event !== "object") continue;
+				const seq = typeof event.seq === "number" ? event.seq : void 0;
+				/* A page boundary can repeat the event it cut on; the durable seq is the identity. */
+				if (seq !== void 0) {
+					if (seq <= lastSeq) continue;
+					lastSeq = seq;
+				}
+				const message = eventToExportMessage(event);
+				if (message === void 0) continue;
+				messages.push(typeof event.time === "number" ? { ...message, time: event.time } : message);
+			}
+			return messages;
+		}
+
+		/** One timestamp as `YYYY-MM-DD HH:MM` in the reader's own time zone; "" when there is none. */
+		function formatTime(time) {
+			if (typeof time !== "number") return "";
+			const date = new Date(time);
+			if (Number.isNaN(date.getTime())) return "";
+			const pad = (value) => String(value).padStart(2, "0");
+			return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+		}
+
+		/** `YYYYMMDD-HHmm`, so two exports of the same session never collide. */
+		function formatStamp(now) {
+			const date = new Date(now);
+			const pad = (value) => String(value).padStart(2, "0");
+			return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}`;
+		}
+
+		/**
+		 * Base file name for one export: the session title, made safe for the file systems the app runs on, plus a
+		 * timestamp. The result is still only a *suggestion* — the host is what turns it into a path, and it is the
+		 * host that refuses a name it cannot use.
+		 *
+		 * @param title - the session's display title (may be empty).
+		 * @param sessionId - fallback when there is no usable title.
+		 * @param now - epoch milliseconds.
+		 * @returns a name without an extension.
+		 */
+		function exportBaseName(title, sessionId, now) {
+			const raw = typeof title === "string" && title.trim() !== "" ? title.trim() : sessionId;
+			/* `/` and `\` split paths, `:` is illegal on Windows and drawn as `/` by Finder; control characters are never printable. */
+			const safe = raw
+				.replace(/[\\/:*?"<>|]/g, "-")
+				.replace(/[\u0000-\u001f\u007f]/g, "")
+				.replace(/\s+/g, " ")
+				.replace(/^[.\s]+/, "")
+				.trim()
+				.slice(0, 60)
+				.trim();
+			const base = safe === "" || safe === "." || safe === ".." ? sessionId : safe;
+			return `${base}-${formatStamp(now)}`;
+		}
+
+		/** Escape one string for HTML text and attribute positions. */
+		function escapeHtml(value) {
+			return String(value).replace(/[&<>"']/g, (character) => ({
+				"&": "&amp;",
+				"<": "&lt;",
+				">": "&gt;",
+				"\"": "&quot;",
+				"'": "&#39;"
+			}[character]));
+		}
+
+		/**
+		 * Render the whole conversation as Markdown.
+		 * @param messages - from `recordsToMessages`.
+		 * @param meta - `{ title, sessionId, cwd, exportedAt }`.
+		 * @param t - string function.
+		 * @returns the document, ending in one newline.
+		 */
+		function historyToMarkdown(messages, meta, t) {
+			const lines = [`# ${meta.title}`, ""];
+			lines.push(`- ${t("export.metaSession")}: \`${meta.sessionId}\``);
+			if (typeof meta.cwd === "string" && meta.cwd !== "") lines.push(`- ${t("export.metaCwd")}: \`${meta.cwd}\``);
+			lines.push(`- ${t("export.metaExported")}: ${meta.exportedAt}`);
+			lines.push(`- ${t("export.metaMessages")}: ${messages.length}`, "");
+			for (const message of messages) {
+				const time = formatTime(message.time);
+				lines.push(`## ${t(EXPORT_ROLE_KEYS[message.role] ?? "export.roleAssistant")}${time === "" ? "" : ` · ${time}`}`, "");
+				lines.push(message.role === "tool" ? `\`${message.text}\`` : message.text, "");
+			}
+			return `${lines.join("\n").trimEnd()}\n`;
+		}
+
+		/**
+		 * Render the whole conversation as a self-contained HTML document (printable, no external asset).
+		 * @param messages - from `recordsToMessages`.
+		 * @param meta - `{ title, sessionId, cwd, exportedAt }`.
+		 * @param t - string function.
+		 * @returns the document.
+		 */
+		function historyToHtml(messages, meta, t) {
+			const rows = [
+				`<dt>${escapeHtml(t("export.metaSession"))}</dt><dd>${escapeHtml(meta.sessionId)}</dd>`
+			];
+			if (typeof meta.cwd === "string" && meta.cwd !== "") rows.push(`<dt>${escapeHtml(t("export.metaCwd"))}</dt><dd>${escapeHtml(meta.cwd)}</dd>`);
+			rows.push(`<dt>${escapeHtml(t("export.metaExported"))}</dt><dd>${escapeHtml(meta.exportedAt)}</dd>`);
+			rows.push(`<dt>${escapeHtml(t("export.metaMessages"))}</dt><dd>${messages.length}</dd>`);
+			const sections = messages.map((message) => {
+				const time = formatTime(message.time);
+				const role = t(EXPORT_ROLE_KEYS[message.role] ?? "export.roleAssistant");
+				const body = message.role === "tool" ? `<code>${escapeHtml(message.text)}</code>` : `<pre>${escapeHtml(message.text)}</pre>`;
+				return `<section><h2>${escapeHtml(role)}${time === "" ? "" : ` · ${escapeHtml(time)}`}</h2>${body}</section>`;
+			});
+			return [
+				"<!doctype html>",
+				'<html lang="en">',
+				"<head>",
+				'<meta charset="utf-8">',
+				`<title>${escapeHtml(meta.title)}</title>`,
+				`<style>${EXPORT_PRINT_CSS}</style>`,
+				"</head>",
+				"<body>",
+				`<h1>${escapeHtml(meta.title)}</h1>`,
+				`<dl>${rows.join("")}</dl>`,
+				sections.join("\n"),
+				"</body>",
+				"</html>",
+				""
+			].join("\n");
+		}
+
+		/**
+		 * Print one exported document through the browser's own print dialog — the only PDF route a client-side
+		 * plugin has, because the platform seed package list holds no PDF library.
+		 *
+		 * A hidden same-origin iframe is used instead of `window.open`: a popup gets blocked, and printing a dialog
+		 * the user never sees looks like a no-op.
+		 *
+		 * @param html - the document to print.
+		 */
+		function printHtml(html) {
+			const frame = document.createElement("iframe");
+			frame.setAttribute("aria-hidden", "true");
+			frame.style.position = "fixed";
+			frame.style.right = "0";
+			frame.style.bottom = "0";
+			frame.style.width = "0";
+			frame.style.height = "0";
+			frame.style.border = "0";
+			document.body.appendChild(frame);
+			const view = frame.contentWindow;
+			if (view === null || view === void 0) {
+				frame.remove();
+				return;
+			}
+			view.document.open();
+			view.document.write(html);
+			view.document.close();
+			const cleanup = () => frame.remove();
+			/* The frame must outlive the dialog: removing it earlier cancels the print on some engines. */
+			view.addEventListener("afterprint", cleanup, { once: true });
+			setTimeout(cleanup, 60000);
+			view.focus();
+			view.print();
+		}
+
+		/**
+		 * Read every durable event of one session through the kernel Remote.
+		 *
+		 * `session/page` needs a cut (`throughSeq`) and refuses to guess one, so the cut comes from
+		 * `session/projections` — the same sequence space, so the value is usable as-is. Pages are read backwards
+		 * from the cut and put back in log order; a repeated boundary event is dropped by `seq`.
+		 *
+		 * @param sessionId - the session to read.
+		 * @returns `{ ok, records, message }`.
+		 */
+		async function readSessionHistory(sessionId) {
+			if (sessionRemote === void 0) return { ok: false, records: [], message: "" };
+			const cut = await callHost(() => sessionRemote.projections({ sessionId }));
+			if (!cut.ok) return { ok: false, records: [], message: cut.message };
+			const asOfSeq = cut.value?.asOfSeq;
+			if (typeof asOfSeq !== "number") return { ok: false, records: [], message: "" };
+			const pages = [];
+			let beforeSeq;
+			for (let index = 0; index < EXPORT_MAX_PAGES; index += 1) {
+				const request = {
+					address: { kind: "session", sessionId },
+					throughSeq: asOfSeq,
+					maxMessages: EXPORT_PAGE_MESSAGES
+				};
+				if (beforeSeq !== void 0) request.beforeSeq = beforeSeq;
+				const page = await callHost(() => sessionRemote.page(request));
+				if (!page.ok) return { ok: false, records: [], message: page.message };
+				const records = Array.isArray(page.value?.records) ? page.value.records : [];
+				if (records.length === 0) break;
+				pages.push(records);
+				if (page.value?.hasMore !== true) break;
+				const first = records.find((record) => typeof record?.event?.seq === "number");
+				if (first === void 0) break;
+				beforeSeq = first.event.seq;
+			}
+			const records = pages.reverse().flat();
+			records.sort((left, right) => (left?.event?.seq ?? 0) - (right?.event?.seq ?? 0));
+			return { ok: true, records, message: "" };
+		}
+
+		/** Failure reason: reuse what the host reported, otherwise fall back to the "service is not ready" string. */
+		function reasonOfExport(message, t) {
+			return message === "" ? t("export.unavailable") : message;
+		}
+
+		/**
+		 * Export one session: read the history, render it, and hand it to the asked-for outlet.
+		 *
+		 * Every failure ends in the overlay notice — the menu is gone by then, and a click that does nothing is
+		 * indistinguishable from a broken plugin.
+		 *
+		 * @param outlet - `copy` (Markdown to the clipboard), `md`, `html`, or `print`.
+		 * @param sessionId - the session to export.
+		 * @param title - its display title.
+		 * @param t - string function.
+		 */
+		async function runExport(outlet, sessionId, title, t) {
+			try {
+				/* The mount is asynchronous and its handles are cleared on unmount, so a click that arrives after a
+				   teardown has to put the Remote back before it can be read through. */
+				if ((sessionRemote === void 0 || sessionMenuRemote === void 0) && pluginCtx !== void 0) {
+					await mountRemote(pluginCtx);
+					/* The platform cache is cleared with the handles, and the result dialog words its reveal button after it. */
+					await loadHostPlatform();
+				}
+				const history = await readSessionHistory(sessionId);
+				if (!history.ok) throw new Error(history.message === "" ? t("export.unavailable") : history.message);
+				const messages = recordsToMessages(history.records);
+				if (messages.length === 0) throw new Error(t("export.empty"));
+				const meta = {
+					title: typeof title === "string" && title.trim() !== "" ? title.trim() : sessionId,
+					sessionId,
+					cwd: sessionRowValue(sessionId, "cwd"),
+					exportedAt: formatTime(Date.now())
+				};
+				const markdown = historyToMarkdown(messages, meta, t);
+				if (outlet === "copy") {
+					await primitives.writeClipboard(markdown);
+					publishExportResult({ kind: "copy", messages: messages.length, characters: markdown.length, path: "" });
+					return;
+				}
+				if (outlet === "print") {
+					printHtml(historyToHtml(messages, meta, t));
+					return;
+				}
+				const content = outlet === "html" ? historyToHtml(messages, meta, t) : markdown;
+				const fileName = `${exportBaseName(meta.title, sessionId, Date.now())}.${outlet === "html" ? "html" : "md"}`;
+				const written = await callHost(() => sessionMenuRemote.writeExportFile(fileName, content));
+				if (!written.ok) throw new Error(reasonOfExport(written.message, t));
+				const value = written.value;
+				if (value === null || typeof value !== "object" || value.ok !== true) throw new Error(reasonOfExport(businessFailure(value, t), t));
+				publishExportResult({
+					kind: "file",
+					messages: messages.length,
+					characters: content.length,
+					path: typeof value.path === "string" ? value.path : ""
+				});
+			} catch (reason) {
+				showOpenFailure(t("export.failedWith", { message: reason instanceof Error ? reason.message : String(reason) }));
+			}
+		}
+
+		/**
+		 * Read one field of a session row outside React (the export document lists the working directory, and the
+		 * export runs from a click handler, not from a render).
+		 *
+		 * @param sessionId - the session.
+		 * @param field - the row field to read.
+		 * @returns the value, or `undefined` when the row or the field is absent.
+		 */
+		function sessionRowValue(sessionId, field) {
+			const row = sessionsList?.getSnapshot()?.byId?.[sessionId];
+			return row === void 0 || row === null ? void 0 : row[field];
+		}
+
+		/** Menu item: export (submenu: copy as Markdown / export .md / export HTML / print). */
+		function ExportSubmenuMenuItem({ sessionId, displayTitle, useMenuOpenState, t }) {
+			const enabled = useItems().export !== false;
+			if (!enabled) return null;
+			const title = typeof displayTitle === "string" && displayTitle.trim() !== "" ? displayTitle : sessionId;
+			const items = [{
+				key: "copy",
+				label: t("menu.exportCopyMarkdown"),
+				icon: h(primitives.IconCopyOutlineRegular),
+				run: () => {
+					void runExport("copy", sessionId, title, t);
+				}
+			}, {
+				key: "md",
+				label: t("menu.exportMarkdown"),
+				icon: h(primitives.IconBrowseOutlineRegular),
+				run: () => {
+					void runExport("md", sessionId, title, t);
+				}
+			}, {
+				key: "html",
+				label: t("menu.exportHtml"),
+				icon: h(primitives.IconBrowseOutlineRegular),
+				run: () => {
+					void runExport("html", sessionId, title, t);
+				}
+			}, {
+				key: "print",
+				label: t("menu.exportPrint"),
+				icon: h(primitives.IconRightUpOutlineRegular),
+				run: () => {
+					void runExport("print", sessionId, title, t);
+				}
+			}];
+			return h(Fragment, null,
+				h(MenuSeparator),
+				h(SubmenuMenuItem, {
+					icon: h(primitives.IconBrowseOutlineRegular),
+					label: t("menu.exportGroup"),
+					items,
+					useMenuOpenState
+				}));
+		}
+
+		/**
+		 * Overlay dialog reporting one export: the path for a written file (with "Reveal in file manager"), or the
+		 * message count for a clipboard copy. Mounted on `shell.overlay` because the menu that started it is closed.
+		 */
+		function SessionExportDialog({ t }) {
+			const result = React.useSyncExternalStore(subscribeExportResult, readExportResult, readExportResult);
+			if (result === null) return null;
+			const reveal = result.path === "" ? null : () => {
+				const path = result.path;
+				void (async () => {
+					if (sessionMenuRemote === void 0 && pluginCtx !== void 0) await mountRemote(pluginCtx);
+					const call = await callHost(() => sessionMenuRemote.revealPath(path));
+					const failure = call.ok ? businessFailure(call.value, t) : reasonOfExport(call.message, t);
+					if (failure !== "") showOpenFailure(t("export.failedWith", { message: failure }));
+					dismissExportResult();
+				})();
+			};
+			return h(primitives.Modal, {
+				open: true,
+				onClose: dismissExportResult,
+				closeLabel: t("close"),
+				title: result.kind === "copy" ? t("export.copiedTitle") : t("export.doneTitle"),
+				description: result.kind === "copy"
+					? t("export.copiedDesc", { messages: result.messages, characters: result.characters })
+					: t("export.doneDesc", { path: result.path, messages: result.messages }),
+				footer: h(Fragment, null,
+					reveal === null ? null : h(primitives.Button, {
+						variant: "outline",
+						onClick: reveal
+					}, t(REVEAL_LABEL_KEYS[hostPlatform] ?? "menu.reveal")),
+					h(primitives.Button, {
+						variant: "outline",
+						onClick: dismissExportResult
+					}, t("close")))
+			});
 		}
 		// #endregion
 
@@ -1978,6 +2600,39 @@ window.__ModuleLoader__.load({
 					codec: strictCodec(`${PKG}#${REMOTE_NS}/openWorkspaceWith:param:application`)
 				}],
 				result: strictCodec(`${PKG}#${REMOTE_NS}/openWorkspaceWith:result`)
+			}, {
+				/* Write one exported document; the parameter names match index.js's `writeExportFile(fileName, content)` verbatim. */
+				id: `${PKG}#${REMOTE_NS}/writeExportFile`,
+				service: REMOTE_NS,
+				namespace: REMOTE_NS,
+				method: "writeExportFile",
+				invocation: { kind: "direct" },
+				parameters: [{
+					name: "fileName",
+					wire: "fileName",
+					source: "json",
+					codec: strictCodec(`${PKG}#${REMOTE_NS}/writeExportFile:param:fileName`)
+				}, {
+					name: "content",
+					wire: "content",
+					source: "json",
+					codec: strictCodec(`${PKG}#${REMOTE_NS}/writeExportFile:param:content`)
+				}],
+				result: strictCodec(`${PKG}#${REMOTE_NS}/writeExportFile:result`)
+			}, {
+				/* Reveal one already exported file in the file manager; the parameter name matches index.js's `revealPath(path)`. */
+				id: `${PKG}#${REMOTE_NS}/revealPath`,
+				service: REMOTE_NS,
+				namespace: REMOTE_NS,
+				method: "revealPath",
+				invocation: { kind: "direct" },
+				parameters: [{
+					name: "path",
+					wire: "path",
+					source: "json",
+					codec: strictCodec(`${PKG}#${REMOTE_NS}/revealPath:param:path`)
+				}],
+				result: strictCodec(`${PKG}#${REMOTE_NS}/revealPath:result`)
 			}]
 		};
 
@@ -2054,6 +2709,8 @@ window.__ModuleLoader__.load({
 					sessionMenuRemote = void 0;
 					sessionRemote = void 0;
 					hostPlatform = "";
+					/* The lists name host applications; a remount may face another host, so nothing is worth keeping. */
+					applicationCache.clear();
 				};
 			}, `${PKG}: remote`);
 
@@ -2070,6 +2727,12 @@ window.__ModuleLoader__.load({
 					order: 61,
 					locale: NS
 				}, OpenFailureToast);
+				yield ctx.slots.register({
+					name: "shell.overlay",
+					id: "session-menu-export-dialog",
+					order: 62,
+					locale: NS
+				}, SessionExportDialog);
 			});
 
 			ctx.slots.inject("sidebar.workspaces.session.menu.item", function* () {
@@ -2085,6 +2748,12 @@ window.__ModuleLoader__.load({
 					order: 500,
 					locale: NS
 				}, CopySubmenuMenuItem);
+				yield ctx.slots.register({
+					name: "sidebar.workspaces.session.menu.item",
+					id: "session-menu-export",
+					order: 510,
+					locale: NS
+				}, ExportSubmenuMenuItem);
 				yield ctx.slots.register({
 					name: "sidebar.workspaces.session.menu.item",
 					id: "session-menu-reveal",

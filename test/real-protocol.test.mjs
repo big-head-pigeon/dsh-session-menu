@@ -127,7 +127,9 @@ await check("手写的 Remote 标记被真协议读成 direct 端点", async () 
 		{ method: "deleteSession", invocation: { kind: "direct" } },
 		{ method: "deleteSessions", invocation: { kind: "direct" } },
 		{ method: "workspaceApplications", invocation: { kind: "direct" } },
-		{ method: "openWorkspaceWith", invocation: { kind: "direct" } }
+		{ method: "openWorkspaceWith", invocation: { kind: "direct" } },
+		{ method: "writeExportFile", invocation: { kind: "direct" } },
+		{ method: "revealPath", invocation: { kind: "direct" } }
 	]);
 });
 
@@ -137,6 +139,18 @@ await check("真实调用走通（幂等 + 空 id 拦截）", async () => {
 	assert.deepEqual(await raw.deleteSession(""), { ok: false, removed: false, code: "session-id-required", error: "session id is required" });
 	assert.deepEqual(await raw.deleteSessions(["sid"]), { ok: true, deleted: 0, failed: 0, error: "" });
 	assert.deepEqual(await raw.deleteSessions(undefined), { ok: false, deleted: 0, failed: 0, code: "session-ids-required", error: "session ids are required" });
+});
+
+/* 导出写入与「在访达中显示」：只跑拒绝分支，绝不真的落盘或弹 Finder。 */
+await check("导出入口在真协议下也拒得干净（不写盘、不起 open）", async () => {
+	const invalidName = { ok: false, code: "export-name-invalid", error: "file name must be a plain file name without a directory part" };
+	for (const name of ["../evil.md", "a/b.md", "/tmp/x.md", "", ".hidden.md"]) {
+		assert.deepEqual(await raw.writeExportFile(name, "x"), invalidName, `${JSON.stringify(name)} 必须被拒绝`);
+	}
+	const unverified = { ok: false, code: "path-unverified", error: "path has no existing absolute host path" };
+	assert.deepEqual(await raw.revealPath(""), unverified);
+	assert.deepEqual(await raw.revealPath("relative/file.md"), unverified);
+	assert.deepEqual(await raw.revealPath("/definitely/not/here.md"), unverified);
 });
 
 await check("打开方式的入口在真协议下也拒得干净（不真的起 open）", async () => {

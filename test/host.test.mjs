@@ -9,9 +9,10 @@
  * 运行：node test/host.test.mjs
  */
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, rm, writeFile, stat } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { apply, inject } from "../index.js";
@@ -118,6 +119,46 @@ async function exists(path) {
 	}
 }
 
+
+/** `node:child_process` 的 ESM 具名导出是活绑定，运行期替换属性对 index.js 里 import 的名字可见（已单独实测）。 */
+const require = createRequire(import.meta.url);
+const childProcess = require("node:child_process");
+
+/**
+ * 把 execFile 换成间谍：既能断言「一次都没起进程」，又能在真被调用时立刻失败而不是挂住。
+ * @param fn - 收到调用记录数组的回调。
+ */
+async function withSpawnSpy(fn) {
+	const calls = [];
+	const original = childProcess.execFile;
+	childProcess.execFile = (command, args, _options, callback) => {
+		calls.push({ command, args });
+		if (typeof callback === "function") callback(new Error("spawn blocked by test"), "", "");
+	};
+	try {
+		return await fn(calls);
+	} finally {
+		childProcess.execFile = original;
+	}
+}
+
+/**
+ * HOME 指向临时目录（POSIX 上 homedir() 读 $HOME），跑完还原并删干净 —— 测试绝不碰真的 ~/Downloads。
+ * @param fn - 收到 (home, downloads) 的回调。
+ */
+async function withFakeHome(fn) {
+	const home = await mkdtemp(join(tmpdir(), "dsm-home-"));
+	const previous = process.env.HOME;
+	process.env.HOME = home;
+	try {
+		return await fn(home, join(home, "Downloads"));
+	} finally {
+		if (previous === void 0) delete process.env.HOME;
+		else process.env.HOME = previous;
+		await rm(home, { recursive: true, force: true });
+	}
+}
+
 console.log("# 1. 投影 sessionMenuStatus");
 await check("注册定义与 wire 形状", async () => {
 	const ctx = makeCtx({ root: "/nonexistent" });
@@ -166,7 +207,7 @@ await check("schema.parse 只接受合法形状", async () => {
 });
 
 console.log("# 2. Remote 标记与绑定");
-await check("原型标记等价于 @Remote：五个方法逐个 direct 端点", async () => {
+await check("原型标记等价于 @Remote：七个方法逐个 direct 端点", async () => {
 	const ctx = makeCtx({ root: "/nonexistent" });
 	apply(ctx);
 	const marker = Object.getPrototypeOf(ctx.service)[REMOTE_METHODS_KEY];
@@ -176,7 +217,9 @@ await check("原型标记等价于 @Remote：五个方法逐个 direct 端点", 
 		"deleteSession",
 		"deleteSessions",
 		"workspaceApplications",
-		"openWorkspaceWith"
+		"openWorkspaceWith",
+		"writeExportFile",
+		"revealPath"
 	]);
 	for (const entry of marker.methods) assert.deepEqual(entry.invocation, { kind: "direct" });
 });
@@ -197,6 +240,9 @@ await check("服务键 / 绑定 / 形参名与客户端描述符逐字一致", a
 	assert.match(ctx.service.deleteSessions.toString(), /^async deleteSessions\(sessionIds\)/);
 	assert.match(ctx.service.workspaceApplications.toString(), /^async workspaceApplications\(\)/);
 	assert.match(ctx.service.openWorkspaceWith.toString(), /^async openWorkspaceWith\(path, application\)/);
+	// 导出与「在访达中显示」：形参名就是线上名
+	assert.match(ctx.service.writeExportFile.toString(), /^async writeExportFile\(fileName, content\)/);
+	assert.match(ctx.service.revealPath.toString(), /^async revealPath\(path\)/);
 });
 
 console.log("# 3. 删除流程");
@@ -518,6 +564,133 @@ await check("没传配置时照旧可用（cordis 不保证一定给 config）",
 	apply(ctx, void 0);
 	assert.equal(Array.isArray(ctx.service.developerApps), true);
 	assert.ok(ctx.service.developerApps.length > 0);
+});
+
+console.log("# 8. 导出写入：只进 Downloads，且名字必须是纯文件名（这一节不会真的起 open）");
+await check("写进 ~/Downloads：返回真正落盘的绝对路径，内容原样", async () => {
+	await withFakeHome(async (_home, downloads) => {
+		const ctx = makeCtx({ root: "/nonexistent" });
+		apply(ctx);
+		const outcome = await ctx.service.writeExportFile("session-abc.md", "# hi\n");
+		assert.deepEqual(outcome, { ok: true, path: join(downloads, "session-abc.md") });
+		assert.equal(await readFile(outcome.path, "utf8"), "# hi\n");
+	});
+});
+await check("重名不覆盖：第二次落成 -2，第一次的内容不动", async () => {
+	await withFakeHome(async (_home, downloads) => {
+		const ctx = makeCtx({ root: "/nonexistent" });
+		apply(ctx);
+		const first = await ctx.service.writeExportFile("session.md", "one");
+		const second = await ctx.service.writeExportFile("session.md", "two");
+		assert.deepEqual(first, { ok: true, path: join(downloads, "session.md") });
+		assert.deepEqual(second, { ok: true, path: join(downloads, "session-2.md") });
+		assert.equal(await readFile(first.path, "utf8"), "one", "第一次导出的内容不能被覆盖");
+		assert.equal(await readFile(second.path, "utf8"), "two");
+		/* 连 -2 也占掉时继续往后排，绝不挑一个已存在的名字覆盖 */
+		await writeFile(join(downloads, "session-3.md"), "taken");
+		const third = await ctx.service.writeExportFile("session.md", "three");
+		assert.deepEqual(third, { ok: true, path: join(downloads, "session-4.md") });
+		assert.equal(await readFile(join(downloads, "session-3.md"), "utf8"), "taken");
+	});
+});
+await check("名字守卫：目录部分 / 穿越 / 绝对路径 / 空串 / 隐藏名 / NUL 一律拒绝，且什么都不落", async () => {
+	await withFakeHome(async (home, downloads) => {
+		const ctx = makeCtx({ root: "/nonexistent" });
+		apply(ctx);
+		const absolute = join(tmpdir(), `dsm-export-guard-${process.pid}.md`);
+		const rejected = [
+			["../evil.md", join(home, "evil.md")],
+			["a/b.md", join(home, "a", "b.md")],
+			[absolute, absolute],
+			["", ""],
+			[".hidden.md", join(downloads, ".hidden.md")],
+			["a\u0000b.md", ""]
+		];
+		const expected = { ok: false, code: "export-name-invalid", error: "file name must be a plain file name without a directory part" };
+		for (const [name, outside] of rejected) {
+			assert.deepEqual(await ctx.service.writeExportFile(name, "x"), expected, `${JSON.stringify(name)} 必须被拒绝`);
+			if (outside !== "") assert.equal(await exists(outside), false, `${JSON.stringify(name)} 不该写出 ${outside}`);
+		}
+		assert.equal(await exists(downloads), false, "全部被拒时连 Downloads 目录都不该建");
+	});
+});
+await check("内容不是字符串 → 报写失败，不落盘", async () => {
+	await withFakeHome(async (_home, downloads) => {
+		const ctx = makeCtx({ root: "/nonexistent" });
+		apply(ctx);
+		const outcome = await ctx.service.writeExportFile("session.md", Buffer.from("x"));
+		assert.equal(outcome.ok, false);
+		assert.equal(outcome.code, "export-write-failed");
+		assert.equal(await exists(downloads), false);
+	});
+});
+await check("revealPath：空串 / 相对路径 / 不存在的路径一律拒绝，且不真起 open", async () => {
+	const ctx = makeCtx({ root: "/nonexistent" });
+	apply(ctx);
+	await withSpawnSpy(async (calls) => {
+		const rejected = { ok: false, code: "path-unverified", error: "path has no existing absolute host path" };
+		assert.deepEqual(await ctx.service.revealPath(""), rejected);
+		assert.deepEqual(await ctx.service.revealPath("relative/file.md"), rejected);
+		assert.deepEqual(await ctx.service.revealPath("/definitely/not/here.md"), rejected);
+		assert.deepEqual(await ctx.service.revealPath(undefined), rejected);
+		assert.deepEqual(calls, [], "校验没通过就不该 spawn 任何进程（真起 open 会弹 Finder）");
+	});
+});
+
+console.log("# 9. 批量删除的语料缓存（债 6：listSessions 在批量路径上每会话全量读一次）");
+/**
+ * 数一数语料被读了几次。
+ * @returns 带 reads 计数器的对象。
+ */
+function countCorpusReads(ctx) {
+	const state = { reads: 0 };
+	const original = ctx.sessionQuery.listSessions.bind(ctx.sessionQuery);
+	ctx.sessionQuery.listSessions = async () => {
+		state.reads += 1;
+		return await original();
+	};
+	return state;
+}
+await check("整批删除只读一次语料（不再每个会话全量读一遍）", async () => {
+	const root = await mkdtemp(join(tmpdir(), "dsm-"));
+	const ids = ["c-1", "c-2", "c-3", "c-4"];
+	for (const id of ids) await makeSessionDir(root, id);
+	const ctx = makeCtx({ root, records: ids.map((id) => ({ header: { id, cwd: CWD } })) });
+	const state = countCorpusReads(ctx);
+	apply(ctx);
+	assert.deepEqual(await ctx.service.deleteSessions(ids), { ok: true, deleted: 4, failed: 0, error: "" });
+	assert.equal(state.reads, 1, "一个批次只该读一次语料");
+	await rm(root, { recursive: true, force: true });
+});
+await check("删掉之后缓存失效：下一次删除重新读语料，不吃过期数据", async () => {
+	const root = await mkdtemp(join(tmpdir(), "dsm-"));
+	await makeSessionDir(root, "d-1");
+	const ctx = makeCtx({ root, records: [] });
+	let records = [{ header: { id: "d-1", cwd: CWD } }];
+	let reads = 0;
+	/* 每次返回新数组，跟真实现一样：缓存必须靠失效而不是靠数组被就地改写来保持正确 */
+	ctx.sessionQuery.listSessions = async () => {
+		reads += 1;
+		return records.slice();
+	};
+	apply(ctx);
+	assert.deepEqual(await ctx.service.deleteSession("d-1"), { ok: true, removed: true, error: "" });
+	const afterDelete = reads;
+	/* 别处把会话删了：语料变了就必须重新读，否则会拿旧缓存当「它还活着」并报一次假的删除成功 */
+	records = [];
+	assert.deepEqual(await ctx.service.deleteSession("d-1"), { ok: true, removed: false, error: "" });
+	assert.ok(reads > afterDelete, "删除后缓存必须失效");
+	await rm(root, { recursive: true, force: true });
+});
+await check("语料超过上限就不缓存（有界），不会把超大语料常驻内存", async () => {
+	const root = await mkdtemp(join(tmpdir(), "dsm-"));
+	const oversized = Array.from({ length: 1001 }, (_value, index) => ({ header: { id: `big-${index}`, cwd: CWD } }));
+	const ctx = makeCtx({ root, records: oversized });
+	const state = countCorpusReads(ctx);
+	apply(ctx);
+	assert.deepEqual(await ctx.service.deleteSessions(["ghost-a", "ghost-b"]), { ok: true, deleted: 0, failed: 0, error: "" });
+	assert.equal(state.reads, 2, "超长语料不该进缓存（上限生效）");
+	await rm(root, { recursive: true, force: true });
 });
 
 console.log(`\n${passes} passed, ${failures} failed`);

@@ -4,9 +4,9 @@
  * register with Launch Services, so the official list does not carry them).
  */
 import { execFile } from "node:child_process";
-import { access, readdir, rm, stat } from "node:fs/promises";
+import { access, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { TypertRemoteService } from "@deepseek-ai/dsh-typert-protocol";
 
 /** Protocol key of the remote method markers; the `@Remote` decorator also just writes the same descriptor onto the service prototype, so the handwritten equivalent marker needs no decorator syntax. */
@@ -17,6 +17,18 @@ const BATCH_LIMIT = 500;
 
 /** Cache lifetime of the developer application list: installing a new editor should not require an app restart, but the disk should not be probed on every menu open either. */
 const APPLICATION_CACHE_MS = 10 * 60 * 1000;
+
+/** How many `-2`, `-3`, … suffixes a colliding export name may try before the write gives up instead of probing forever. */
+const EXPORT_NAME_ATTEMPTS = 1000;
+
+/**
+ * Lifetime of the cached session corpus: one deletion burst (up to `BATCH_LIMIT` sessions) reuses a single
+ * read of the whole corpus instead of one read per session, while a later menu action still sees fresh data.
+ */
+const SESSION_LIST_CACHE_MS = 5 * 1000;
+
+/** Corpus size above which nothing is cached: holding a huge list in memory costs more than re-reading it. */
+const SESSION_LIST_CACHE_LIMIT = 1000;
 
 /**
  * The developer application list for "Open with" (defaults); the order is the menu order: editors / IDEs →
@@ -186,6 +198,67 @@ function openWithApplication(application, target) {
   });
 }
 
+/**
+ * Reduce an untrusted client-supplied name to a plain file name, or undefined when it is not one.
+ *
+ * The client half is the only caller and it is not trusted with a path: a directory part (`/`, `\`), a
+ * traversal (`..`), a hidden name (leading dot), a NUL byte and an empty name are all rejected here, and
+ * the caller re-checks the resolved target afterwards.
+ *
+ * @param value - the `fileName` argument sent by the client.
+ * @returns the trimmed plain file name, or undefined when it must be rejected.
+ */
+function sanitizeExportName(value) {
+  if (typeof value !== "string") return void 0;
+  const name = value.trim();
+  if (name === "" || name === "." || name === "..") return void 0;
+  if (name.startsWith(".")) return void 0;
+  if (/[/\\\u0000]/.test(name)) return void 0;
+  /* `basename` is the same check the delete flow uses: the result must be the input, byte for byte. */
+  if (basename(name) !== name) return void 0;
+  return name;
+}
+
+/**
+ * The OS Downloads directory of the current user, resolved on every call so tests and fresh homes work.
+ * @returns the absolute path, or undefined when no home directory can be determined.
+ */
+function downloadsDirectory() {
+  const home = homedir();
+  return typeof home === "string" && home !== "" ? join(home, "Downloads") : void 0;
+}
+
+/**
+ * Whether a resolved target is strictly inside a directory; `..` in the relative part means it escaped.
+ * @param directory - the directory that must contain the target.
+ * @param target - the resolved absolute candidate path.
+ * @returns whether the target is inside the directory.
+ */
+function isInsideDirectory(directory, target) {
+  const relativePath = relative(directory, target);
+  return relativePath !== "" && !relativePath.startsWith("..") && !isAbsolute(relativePath);
+}
+
+/**
+ * Reveal a path in the platform file manager (`open -R` selects the file itself on macOS).
+ * @param target - an already verified absolute path.
+ * @returns an empty string on success, otherwise the error text shown to the client.
+ */
+function revealInFileManager(target) {
+  const [command, args] =
+    process.platform === "darwin"
+      ? ["/usr/bin/open", ["-R", target]]
+      : process.platform === "win32"
+        ? ["explorer", [`/select,${target}`]]
+        : ["/usr/bin/xdg-open", [dirname(target)]];
+  return new Promise((done) => {
+    execFile(command, args, { timeout: 8000 }, (error, _stdout, stderr) => {
+      if (error === null) return done("");
+      return done(String(stderr ?? "").trim() || String(error?.message ?? error));
+    });
+  });
+}
+
 /** The projection state for "this turn had no error". */
 function idleStatus() {
   return { phase: "idle", message: "" };
@@ -251,7 +324,8 @@ function markRemoteMethod(prototype, method) {
  * `ctx.remote.sessionMenu.*`).
  *
  * **Every failure carries a translatable `code`** (`session-id-required` / `session-ids-required` /
- * `batch-failed` / `path-unverified` / `application-required` / `open-failed`); the English sentence in
+ * `batch-failed` / `path-unverified` / `application-required` / `open-failed` / `export-name-invalid` /
+ * `export-write-failed` / `reveal-failed`); the English sentence in
  * `error` is only a fallback, and a successful return value has no `code`.
  */
 class SessionMenuService extends TypertRemoteService {
@@ -290,10 +364,36 @@ class SessionMenuService extends TypertRemoteService {
     const outcome = await this.removeSession(id);
     if (!outcome.ok || !outcome.removed) return outcome;
     const children = (await this.collectSubtree(id)).slice(1);
+    /* `collectSubtree` primes the corpus cache; this deletion is not finished yet, so that read must not outlive it. */
+    this.invalidateSessionRecords();
     if (children.length === 0) return outcome;
     const batch = await this.deleteSessions(children);
     /* The parent session is already gone, so the main goal is met; when a few child sessions survive, only the count is recorded and `ok` stays unchanged. */
     return batch.failed === 0 ? outcome : { ...outcome, failed: batch.failed };
+  }
+
+  /**
+   * The session corpus, cached for the duration of one deletion burst.
+   *
+   * Bulk delete walks the corpus once per session (`coldHeader`) and once more for the subagent tree
+   * (`collectSubtree`), so a 500-session batch would re-read the whole corpus hundreds of times. The cache is
+   * bounded twice: by `SESSION_LIST_CACHE_MS` and by `SESSION_LIST_CACHE_LIMIT` (a corpus above the limit is
+   * never retained), and it is dropped as soon as a session is really deleted.
+   *
+   * @returns the record list; an unreadable corpus still throws and the caller keeps its own fallback.
+   */
+  async listSessionRecords() {
+    const cached = this.sessionRecords;
+    if (cached !== void 0 && Date.now() - cached.at < SESSION_LIST_CACHE_MS) return cached.records;
+    const records = await this.ctx.sessionQuery.listSessions();
+    const list = Array.isArray(records) ? records : [];
+    this.sessionRecords = list.length <= SESSION_LIST_CACHE_LIMIT ? { at: Date.now(), records: list } : void 0;
+    return list;
+  }
+
+  /** Drop the cached corpus: the next reader must see what is actually on disk. */
+  invalidateSessionRecords() {
+    this.sessionRecords = void 0;
   }
 
   /**
@@ -309,7 +409,7 @@ class SessionMenuService extends TypertRemoteService {
   async collectSubtree(id) {
     const ids = [id];
     try {
-      const records = await this.ctx.sessionQuery.listSessions();
+      const records = await this.listSessionRecords();
       const childrenOf = new Map();
       for (const record of records ?? []) {
         const header = record?.header;
@@ -334,7 +434,7 @@ class SessionMenuService extends TypertRemoteService {
    * Permanently delete sessions in bulk (used by "Delete all archived sessions"); the same flow runs serially for
    * each one — detaching runtimes and deleting directories concurrently could collide with a flush of the same
    * session, and being slow does not matter. A single failure only counts towards `failed` and does not affect
-   * the other sessions.
+   * the other sessions. The whole batch shares one corpus read (see `listSessionRecords`).
    *
    * @param sessionIds - array of session ids.
    * @returns `{ ok, deleted, failed, error }`; on failure there is an extra translatable `code`; a truthy `ok`
@@ -346,11 +446,13 @@ class SessionMenuService extends TypertRemoteService {
       .filter((value) => typeof value === "string" && value.trim() !== "")
       .map((value) => value.trim())
       .slice(0, BATCH_LIMIT);
+    /* One corpus read serves the whole batch: drop anything cached before it, then keep the fresh one until the loop ends. */
+    this.invalidateSessionRecords();
     let deleted = 0;
     let failed = 0;
     for (const id of ids) {
       try {
-        const outcome = await this.removeSession(id);
+        const outcome = await this.removeSession(id, true);
         /* `removed=false` means this id was already gone (idempotent) and should not count towards "deleted". */
         if (!outcome.ok) failed += 1;
         else if (outcome.removed) deleted += 1;
@@ -358,6 +460,7 @@ class SessionMenuService extends TypertRemoteService {
         failed += 1;
       }
     }
+    this.invalidateSessionRecords();
     if (failed > 0) return { ok: false, deleted, failed, code: "batch-failed", error: `${failed} session(s) could not be deleted` };
     return { ok: true, deleted, failed, error: "" };
   }
@@ -442,6 +545,88 @@ class SessionMenuService extends TypertRemoteService {
   }
 
   /**
+   * Write one exported file into the OS Downloads directory (remote entry).
+   *
+   * Deliberately dumb: it only writes the bytes it is given, so the client owns every format decision
+   * (hand-rolled Markdown / HTML — the client half may not require a formatting library).
+   *
+   * @param fileName - desired plain file name (no directory part; the client sends e.g. `session-abc.md`).
+   * @param content - the whole file content, UTF-8.
+   * @returns `{ ok: true, path }` with the absolute path actually written (a colliding name gets `-2`, `-3`, …
+   *          before its extension, so an export never overwrites an earlier one), or `{ ok: false, code, error }`
+   *          with a translatable `code` (`export-name-invalid` / `export-write-failed`).
+   */
+  async writeExportFile(fileName, content) {
+    const name = sanitizeExportName(fileName);
+    if (name === void 0) {
+      return { ok: false, code: "export-name-invalid", error: "file name must be a plain file name without a directory part" };
+    }
+    if (typeof content !== "string") {
+      return { ok: false, code: "export-write-failed", error: "export content must be a string" };
+    }
+    const directory = downloadsDirectory();
+    if (directory === void 0) {
+      return { ok: false, code: "export-write-failed", error: "no Downloads directory for the current user" };
+    }
+    /* Second gate after sanitizing: the resolved path must still sit inside Downloads. */
+    if (!isInsideDirectory(directory, resolve(directory, name))) {
+      return { ok: false, code: "export-name-invalid", error: `file name "${name}" does not resolve inside the Downloads directory` };
+    }
+    try {
+      await mkdir(directory, { recursive: true });
+    } catch (error) {
+      return { ok: false, code: "export-write-failed", error: String(error) };
+    }
+    const target = await this.freeExportPath(directory, name);
+    if (target === void 0) {
+      return { ok: false, code: "export-write-failed", error: `no free file name for "${name}" in "${directory}"` };
+    }
+    try {
+      await writeFile(target, content, "utf8");
+    } catch (error) {
+      return { ok: false, code: "export-write-failed", error: String(error) };
+    }
+    return { ok: true, path: target };
+  }
+
+  /**
+   * The first free path for a name inside the export directory.
+   * @param directory - an already verified directory.
+   * @param name - an already sanitized plain file name.
+   * @returns the absolute path to write to, or undefined when every candidate is taken.
+   */
+  async freeExportPath(directory, name) {
+    const dot = name.lastIndexOf(".");
+    const stem = dot > 0 ? name.slice(0, dot) : name;
+    const extension = dot > 0 ? name.slice(dot) : "";
+    for (let index = 1; index <= EXPORT_NAME_ATTEMPTS; index += 1) {
+      const candidate = index === 1 ? name : `${stem}-${index}${extension}`;
+      const target = resolve(directory, candidate);
+      if (!isInsideDirectory(directory, target)) return void 0;
+      if (!(await pathExists(target))) return target;
+    }
+    return void 0;
+  }
+
+  /**
+   * Reveal a path in the platform file manager (remote entry); used by the export menu to show the file it
+   * just wrote. Unlike `openWorkspaceWith` the target may be a **file**, so the check is "absolute and
+   * existing", not "existing directory".
+   *
+   * @param path - absolute path of the exported file.
+   * @returns `{ ok: true }`, or `{ ok: false, code, error }` with a translatable `code`
+   *          (`path-unverified` / `reveal-failed`).
+   */
+  async revealPath(path) {
+    const target = typeof path === "string" ? path.trim() : "";
+    if (target === "" || !isAbsolute(target) || !(await pathExists(target))) {
+      return { ok: false, code: "path-unverified", error: "path has no existing absolute host path" };
+    }
+    const failure = await revealInFileManager(target);
+    return failure === "" ? { ok: true } : { ok: false, code: "reveal-failed", error: failure };
+  }
+
+  /**
    * The full flow for deleting one session: stop activity → detach the runtime → delete the on-disk log → clear
    * the workspace ledger → notify the client.
    *
@@ -449,10 +634,12 @@ class SessionMenuService extends TypertRemoteService {
    * deletion.
    *
    * @param id - session id.
+   * @param deferInvalidate - keep the cached corpus alive for the rest of a batch (see `deleteSessions`); a
+   *                          single delete drops it immediately.
    * @returns `{ ok, removed, error }`; on failure it carries a translatable `code` (`path-unverified` /
    *          `remove-failed`); `removed=false` means the session did not exist in the first place (idempotent).
    */
-  async removeSession(id) {
+  async removeSession(id, deferInvalidate = false) {
     const live = this.ctx.sessions.get(id);
     const header = live?.header ?? (await this.coldHeader(id));
     if (header === void 0) {
@@ -467,6 +654,7 @@ class SessionMenuService extends TypertRemoteService {
       /* Report the failure honestly when it cannot be deleted: neither the ledger nor the runtime is touched, so the user can retry. */
       return { ok: false, removed: false, code: removed.code, error: removed.error };
     }
+    if (deferInvalidate !== true) this.invalidateSessionRecords();
     await this.forget(id);
     try {
       this.ctx.emit("api-session/removed", id);
@@ -483,7 +671,7 @@ class SessionMenuService extends TypertRemoteService {
    */
   async coldHeader(id) {
     try {
-      const records = await this.ctx.sessionQuery.listSessions();
+      const records = await this.listSessionRecords();
       for (const record of records ?? []) {
         if (record?.header?.id === id) return record.header;
       }
@@ -619,6 +807,8 @@ markRemoteMethod(SessionMenuService.prototype, "deleteSession");
 markRemoteMethod(SessionMenuService.prototype, "deleteSessions");
 markRemoteMethod(SessionMenuService.prototype, "workspaceApplications");
 markRemoteMethod(SessionMenuService.prototype, "openWorkspaceWith");
+markRemoteMethod(SessionMenuService.prototype, "writeExportFile");
+markRemoteMethod(SessionMenuService.prototype, "revealPath");
 
 /** The host services this plugin needs. */
 export const inject = ["sessionProjections"];
