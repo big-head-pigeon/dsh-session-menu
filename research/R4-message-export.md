@@ -260,7 +260,9 @@ const selectedMessageIds = new Set();    // assistant-actions 座位给的真 me
   // node → { id, kind, anchorSeq, location, data:{content|blocks|finalNode:{messageId}} }
   ```
 
-  **未证实点**：`ctx.get("uiConversation")` 对第三方客户端插件是否可解析（Cordis 服务隔离/是否公开），以及 `nodes.get(key)` 是否在服务的公开面里。**必须先在真机 GUI 里探一次**（或 `cordis_inspect_query` 查 client 侧服务）。
+  **取 seq 要用哪个字段（实现期实测修正，2026-10-19）**：`anchorSeq` 只对 `user` / `steering`（= `user/message` 的 event.seq，CHAT:9890 一带）与 tool-call（= `tool/call` 的 event.seq，CHAT:10441）等于 durable seq；**assistant-step 的 `anchorSeq` 是 `firstVisibleSeq`，指向 `assistant/live-chunk`**（CHAT:7995-7996 / 8076 / 8155），拿它过滤 records 会把整条助手消息丢掉。assistant 行要取 `node.data.finalNode.seq`（finalNode 来自 `assistant/message`，其 seq 就是 event.seq，CHAT:8022-8025），取不到再交回 R2 兜底；其余 kind 才用 `anchorSeq`。
+
+  **未证实点**：`ctx.get("uiConversation")` 对第三方客户端插件是否可解析（Cordis 服务隔离/是否公开），以及 `nodes.get(key)` 是否在服务的公开面里。**必须先在真机 GUI 里探一次**（或 `cordis_inspect_query` 查 client 侧服务）。静态层已证实：`uiConversation` 是 `super(ctx, "uiConversation")` 注册的 Cordis Service，包内无 `isolate(`，且同包的另一个服务就用 `ctx.get("uiConversation")` 取它（`/tmp/ui-conv.js:4041`、`:4976`）。
 - **R2（兜底，纯 DOM + page）**：DOM 顺序即日志顺序。按 `[data-chat-turn]` 分组，用 `readSessionHistory(sessionId)`（client.js:2252-2280）拿到 `records`，在客户端把 `turn/start` → `user/message` → `assistant/message` 与行序对齐，得到每行对应的 `event.seq`。**只在 R1 不可用时使用**，且必须在取得行序时把 `visibility === "hidden"` 的行排除（上游会保留隐藏行的 key，CHAT:8150；可见性判定见 CHAT:8200-8202 `isVisibleChatNode`）。
 
 ### A4.3 复用第 2 项的渲染器（关键：不要另写一套）
