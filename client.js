@@ -106,6 +106,8 @@ window.__ModuleLoader__.load({
 			"settings.copy.hint": "把会话 ID 或工作目录复制到剪贴板",
 			"settings.export.label": "导出会话",
 			"settings.export.hint": "把整段对话存成 Markdown / HTML，或打印成 PDF",
+			"settings.select.label": "导出勾选框",
+			"settings.select.hint": "在每条消息左侧加勾选框，可以只导出选中的几条",
 			"settings.reveal.label": "在文件管理器中显示",
 			"settings.reveal.hint": "在文件管理器里打开会话目录并选中它",
 			"settings.openWith.label": "打开方式",
@@ -205,6 +207,8 @@ window.__ModuleLoader__.load({
 			"settings.copy.hint": "Copies the session ID or working directory",
 			"settings.export.label": "Export session",
 			"settings.export.hint": "Saves the whole conversation as Markdown or HTML, or prints it to PDF",
+			"settings.select.label": "Export checkboxes",
+			"settings.select.hint": "Adds a checkbox to every message so only the selected ones are exported",
 			"settings.reveal.label": "Show in file manager",
 			"settings.reveal.hint": "Reveals the session folder in your file manager",
 			"settings.openWith.label": "Open with",
@@ -417,7 +421,7 @@ window.__ModuleLoader__.load({
 		const ITEMS_KEY = "dsh.session-menu.items.v1";
 
 		/** Every switch key, in the order the settings page lists them. */
-		const ITEM_KEYS = ["markUnread", "copy", "export", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"];
+		const ITEM_KEYS = ["markUnread", "copy", "export", "select", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"];
 
 		/**
 		 * Read the stored switches: every switch defaults to on, so an untouched install behaves exactly as before.
@@ -1084,6 +1088,7 @@ window.__ModuleLoader__.load({
 			["markUnread", "settings.markUnread"],
 			["copy", "settings.copy"],
 			["export", "settings.export"],
+			["select", "settings.select"],
 			["reveal", "settings.reveal"],
 			["openWith", "settings.openWith"],
 			["delete", "settings.delete"],
@@ -2742,7 +2747,15 @@ window.__ModuleLoader__.load({
 			};
 			const sync = () => {
 				const sessionId = currentMainSessionId();
-				/* Ownership first: the transcript on screen belongs to one session, so a switch invalidates every
+				/* The switch comes first: with it off the transcript gets no checkbox at all, and a selection left
+				   over from before is dropped here — a tick nobody can see, change or un-tick must not survive
+				   behind a bar that will not come back. */
+				if (readItems().select !== true) {
+					clearSelection();
+					unmountAll();
+					return;
+				}
+				/* Ownership next: the transcript on screen belongs to one session, so a switch invalidates every
 				   tick — and every checkbox, which may only tick into the session it was mounted for. */
 				if (ownSelection(sessionId)) unmountAll();
 				if (sessionId === void 0) {
@@ -2800,11 +2813,15 @@ window.__ModuleLoader__.load({
 			/* The session list pushes on every change, a main view switch included, which is the one case the
 			   transcript's own mutations can miss (nothing is removed if the rows happen to be reused). */
 			const unsubscribeSessions = sessionsList !== void 0 && typeof sessionsList.subscribe === "function" ? sessionsList.subscribe(schedule) : null;
+			/* The settings switch is the other way this function must react without a DOM change: turning the
+			   checkboxes off has to take effect on a transcript that is standing still. */
+			const unsubscribeItems = subscribeItems(schedule);
 			const unsubscribeSelection = subscribeSelection(schedule);
 			sync();
 			return () => {
 				if (observer !== null) observer.disconnect();
 				if (typeof unsubscribeSessions === "function") unsubscribeSessions();
+				unsubscribeItems();
 				unsubscribeSelection();
 				if (frame !== 0 && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
 				unmountAll();

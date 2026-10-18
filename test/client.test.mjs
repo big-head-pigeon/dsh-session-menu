@@ -607,7 +607,7 @@ await check("中英文案键完全对齐", async () => {
 	assert.equal(zh["menu.markUnread"], "标记为未读");
 	assert.match(en["delete.title"], /Delete .*session\?/i);
 });
-await check("设置面板文案就是定好的那张表：九项标签 + 九条说明，删掉的键一个都不留", async () => {
+await check("设置面板文案就是定好的那张表：十项标签 + 十条说明，删掉的键一个都不留", async () => {
 	const { zh, en } = dictionaries[0].dicts;
 	/** `[键, 中文, 英文]` —— 与需求里那张表逐条对应，改文案必须先改这里。 */
 	const expected = [
@@ -618,6 +618,8 @@ await check("设置面板文案就是定好的那张表：九项标签 + 九条�
 		["settings.copy.hint", "把会话 ID 或工作目录复制到剪贴板", "Copies the session ID or working directory"],
 		["settings.export.label", "导出会话", "Export session"],
 		["settings.export.hint", "把整段对话存成 Markdown / HTML，或打印成 PDF", "Saves the whole conversation as Markdown or HTML, or prints it to PDF"],
+		["settings.select.label", "导出勾选框", "Export checkboxes"],
+		["settings.select.hint", "在每条消息左侧加勾选框，可以只导出选中的几条", "Adds a checkbox to every message so only the selected ones are exported"],
 		["settings.reveal.label", "在文件管理器中显示", "Show in file manager"],
 		["settings.reveal.hint", "在文件管理器里打开会话目录并选中它", "Reveals the session folder in your file manager"],
 		["settings.openWith.label", "打开方式", "Open with"],
@@ -642,10 +644,10 @@ await check("设置面板文案就是定好的那张表：九项标签 + 九条�
 	assert.deepEqual(
 		Object.keys(zh).filter((key) => key.startsWith("settings.")).sort(),
 		expected.map(([key]) => key).sort(),
-		"设置项就是这 21 个键，不多不少"
+		"设置项就是这 23 个键，不多不少"
 	);
-	/* 八个开关每一个都得有说明，一条都不能少。 */
-	for (const key of ["markUnread", "copy", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"]) {
+	/* Every one of the ten switches needs a hint line, not one missing. */
+	for (const key of ["markUnread", "copy", "select", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"]) {
 		assert.equal(typeof zh[`settings.${key}.hint`], "string", `${key} 缺中文说明`);
 		assert.equal(typeof en[`settings.${key}.hint`], "string", `${key} 缺英文说明`);
 		assert.notEqual(zh[`settings.${key}.hint`].trim(), "", `${key} 的说明不能是空串`);
@@ -1132,7 +1134,7 @@ console.log("# 6. 设置区块（settings.section）与逐项开关");
  * 键名同时是 `client.js` 里 `ITEM_KEYS` 的契约：少一个就意味着有一项功能永远关不掉。
  */
 const SETTINGS_ID = "session-menu";
-const SWITCH_KEYS = ["markUnread", "copy", "export", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"];
+const SWITCH_KEYS = ["markUnread", "copy", "export", "select", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"];
 /** 开关的存储键：测试直接读它验持久化。 */
 const ITEMS_KEY = "dsh.session-menu.items.v1";
 /**
@@ -1325,7 +1327,7 @@ await check("设置区块按技能那套契约注册：name / id / order / label
 	assert.equal(entry.label(), "settings.title", "导航标题必须走当前语言的字典，而不是写死的字符串");
 	assert.equal(typeof entry.Component, "function");
 });
-await check("没有存储记录时九项全开（默认行为与加设置之前一致）", async () => {
+await check("没有存储记录时十项全开（默认行为与加设置之前一致）", async () => {
 	const switchRows = readSettings(render);
 	assert.deepEqual(switchRows.map((entry) => entry.key), SWITCH_KEYS);
 	for (const { key, control } of switchRows) assert.equal(control.props.checked, true, `${key} 默认应为开`);
@@ -1362,7 +1364,7 @@ await check("关掉 markUnread：未读项不渲染，其它项不受影响，�
 		assert.ok(render("session-menu-mark-unread", menuProps) !== null, "改回开后立即恢复");
 		const persisted = JSON.parse(storage.raw(ITEMS_KEY));
 		assert.equal(persisted.markUnread, true);
-		assert.deepEqual(Object.keys(persisted).sort(), [...SWITCH_KEYS].sort(), "八个键都要落盘");
+		assert.deepEqual(Object.keys(persisted).sort(), [...SWITCH_KEYS].sort(), "十个键都要落盘");
 	} finally {
 		restore();
 	}
@@ -1451,7 +1453,7 @@ await check("脏数据（不是 JSON / 值类型不对 / 读存储抛错）→ �
 	assert.ok(stored.render("session-menu-copy", menuProps) !== null);
 	stored.unmount();
 });
-await check("九项全关：插件所有入口都不渲染，设置区块本身还在（否则再也开不回来）", async () => {
+await check("十项全关：插件所有入口都不渲染，设置区块本身还在（否则再也开不回来）", async () => {
 	for (const key of SWITCH_KEYS) toggleSetting(key, false);
 	for (const id of [
 		"session-menu-mark-unread",
@@ -1467,16 +1469,16 @@ await check("九项全关：插件所有入口都不渲染，设置区块本身�
 		assert.equal(render(id, menuProps), null, `${id} 应完全不渲染`);
 	}
 	const rows = readSettings(render);
-	assert.equal(rows.every((entry) => entry.control.props.checked === false), true, "八个开关都应显示为关");
+	assert.equal(rows.every((entry) => entry.control.props.checked === false), true, "十个开关都应显示为关");
 	for (const key of SWITCH_KEYS) toggleSetting(key, true);
 	assert.equal(readSettings(render).every((entry) => entry.control.props.checked === true), true, "全部改回开后设置区块应跟着更新");
 });
-await check("九项全都长了一行说明，一行不少；整页不再有顶部说明段", async () => {
+await check("十项全都长了一行说明，一行不少；整页不再有顶部说明段", async () => {
 	const section = render(SETTINGS_ID, { t });
 	assert.equal(findByAttr(section, "className", "dsm-settings-title").props.children, "settings.title");
 	assert.equal(findByAttr(section, "className", "dsm-settings-desc"), void 0, "顶部那行说明应整段删掉");
 	const rows = readSettings(render);
-	assert.equal(rows.length, 9, "九项都要渲染出来");
+	assert.equal(rows.length, 10, "十项都要渲染出来");
 	for (const { key, row } of rows) {
 		const column = childNodes(row.props.children[0]);
 		const hint = findByAttr(row, "className", "dsm-settings-hint");
@@ -2573,6 +2575,50 @@ await check("卸载：勾选框与行标记从 DOM 摘掉，观察器断开", as
 	assert.equal(row.getAttribute("data-session-menu-selectable"), null, "行上的标记也要摘掉");
 	assert.equal(observers.slice(before).every((observer) => observer.disconnected), true, "卸载后观察器必须断开");
 	transcriptRows = [];
+});
+
+/** Flip one switch of an isolated instance: each module instance keeps its own switch map. */
+const toggleInstanceSetting = (instance, key, enabled) => {
+	const section = instance.render(SETTINGS_ID, { t });
+	const row = findByAttr(section, "data-session-menu-setting", key);
+	assert.ok(row !== void 0, `设置区块里缺 ${key} 这一行`);
+	row.props.children[1].props.onChange(enabled);
+};
+
+await check("关掉导出勾选框：不再注入且选择集清空，重开后按当前主视图会话恢复", async () => {
+	unmountLiveInstances();
+	resetExportStubs();
+	conversationMode = "ready";
+	conversationNodes = new Map([["k1", { kind: "user", anchorSeq: 1 }]]);
+	setMainView("s1");
+	const instance = await bootInstance();
+	const userRow = chatRow("k1", "user");
+	transcriptRows = [userRow];
+	publishSessions();
+	assert.equal(rowBoxes(userRow).length, 1, "默认（开）时应有勾选框");
+	clickBox(rowBoxes(userRow)[0]);
+	assert.equal(
+		instance.render("session-menu-selection-bar", { t }).props.children[0].props.children,
+		`select.title|${JSON.stringify({ n: 1 })}`,
+		"先勾上一条，浮条里有一条"
+	);
+	/* Off: the checkboxes and the row marks come off, and the selection empties out until the bar goes with it. */
+	toggleInstanceSetting(instance, "select", false);
+	assert.equal(rowBoxes(userRow).length, 0, "关掉后行上不该再有勾选框");
+	assert.equal(userRow.getAttribute("data-session-menu-selectable"), null, "行标记也要摘掉");
+	assert.equal(instance.render("session-menu-selection-bar", { t }), null, "关掉必须清空选择集，浮条跟着消失");
+	/* While it is off, a row that shows up later is not injected either. */
+	const lateRow = chatRow("k3", "tool-call");
+	transcriptRows = [userRow, lateRow];
+	pokeObservers(lateRow);
+	assert.equal(rowBoxes(lateRow).length, 0, "关掉后新来的行也不该被注入");
+	assert.equal(rowBoxes(userRow).length, 0);
+	/* Back on: injection resumes for the current main-view session, and the old ticks do not come back with it. */
+	toggleInstanceSetting(instance, "select", true);
+	assert.equal(rowBoxes(userRow).length, 1, "重开后应恢复注入");
+	assert.equal(instance.render("session-menu-selection-bar", { t }), null, "重开不该把旧选择带回来");
+	transcriptRows = [];
+	instance.unmount();
 });
 
 console.log(`\n${passes} passed, ${failures} failed`);
