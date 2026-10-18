@@ -6,9 +6,11 @@
 
 **English** | [简体中文](README.zh.md) | [繁體中文](README.zh-TW.md)
 
-Adds mark-unread, copy session info, reveal in Finder or open with your IDE, and permanent delete
-to the DSH (DeepSeek Harness) sidebar session menu — plus status dots, hover-card details and
-one-click delete for archived rows.
+Adds mark-unread, copy session info, export a session (Markdown / HTML / print to PDF), reveal in Finder or
+open with your IDE, and permanent delete to the DSH (DeepSeek Harness) sidebar session menu — plus status
+dots, hover-card details and one-click delete for archived rows.
+
+The interface ships in **English and Chinese** and follows the language you set in DSH.
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
@@ -75,9 +77,9 @@ are the common ones). Either way, **restart the DSH app** afterwards.
 
 ## Settings
 
-Once installed, the plugin adds a **Session menu** section under Settings with 8 switches:
+Once installed, the plugin adds a **Session menu** section under Settings with 9 switches:
 
-Mark as unread · Copy · Show in file manager · Open with · Delete session · Delete all archived sessions · Status dots · Hover card
+Mark as unread · Copy · Export session · Show in file manager · Open with · Delete session · Delete all archived sessions · Status dots · Hover card
 
 Turning one off hides it from the context menu and the session rows **immediately** — no restart. The
 switches live in this browser.
@@ -87,6 +89,15 @@ own; turning a parent off greys its children out.
 
 **Copy Session ID** is newer than this plugin in the kernel itself: when the kernel already ships that row, our
 identical sub-item starts switched off and **Copy** collapses into a single row. Switch it back on to keep both.
+
+**Export session** writes the whole conversation as Markdown or as a self-contained HTML file, or prints it
+straight to PDF (through the system print dialog — the client half may not bundle a PDF library). Files land in
+`~/Downloads`, and the dialog that follows shows the exact path with a **Reveal in Finder** button. Only the
+conversation is exported: a tool call is kept as its name alone, because its input and result are usually
+megabytes of file contents.
+
+The error row of the hover card carries a copy button: it copies the **whole** message, not the part the card
+truncated — that text is what you paste into a bug report.
 
 > Running a community build that already ships some of these? Turn the duplicates off here.
 

@@ -4,8 +4,10 @@
 
 # dsh-session-menu
 
-给 DSH（DeepSeek Harness）侧边栏的会话右键菜单补上标记未读、复制会话信息、在访达中显示或换 IDE 打开、
-永久删除会话；每行会话还加了状态点、悬浮卡信息和归档后的一键删除。
+给 DSH（DeepSeek Harness）侧边栏的会话右键菜单补上标记未读、复制会话信息、导出会话（Markdown / HTML / 打印成 PDF）、
+在访达中显示或换 IDE 打开、永久删除会话；每行会话还加了状态点、悬浮卡信息和归档后的一键删除。
+
+插件界面提供**中英文**两套文案，跟随你在 DSH 里选的界面语言。
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
@@ -73,9 +75,9 @@ dsh plugin --profile desktop add dsh-session-menu
 
 ## 设置
 
-装好之后，插件在设置里多一块 **会话菜单**（`Settings → 会话菜单`），里面是 8 个开关：
+装好之后，插件在设置里多一块 **会话菜单**（`Settings → 会话菜单`），里面是 9 个开关：
 
-标记未读 · 复制 · 在文件管理器中显示 · 打开方式 · 永久删除会话 · 删除所有已归档会话 · 状态点 · 悬浮卡
+标记未读 · 复制 · 导出会话 · 在文件管理器中显示 · 打开方式 · 永久删除会话 · 删除所有已归档会话 · 状态点 · 悬浮卡
 
 关掉哪一项，它就**立刻**从右键菜单和会话行上消失（不用重启）。开关存在浏览器本地。
 
@@ -83,6 +85,13 @@ dsh plugin --profile desktop add dsh-session-menu
 
 「**复制会话 ID**」是内核后来才有的：内核已经有了这条时，我们那条同名子项默认是关的，「复制」也跟着
 只剩一条；想两条都要，在设置里把它打开即可。
+
+「**导出会话**」把整段对话存成 Markdown，或存成一份自包含的 HTML，也可以直接打印成 PDF（走系统打印
+对话框——客户端半边能 require 的平台包里没有 PDF 库）。文件默认落在 `~/Downloads`，完成后弹窗给出确切
+路径，并带一个「在访达中显示」。导出的只有对话本身：工具调用只留名字，因为它的输入和结果常常是几 MB 的
+文件内容。
+
+悬浮卡上的报错行右边有一个复制按钮：拷的是**完整**原文，不是卡片上截断的那句——那才是贴进 issue 的内容。
 
 > 如果你的 DSH 是自带同名功能的社区版，在这里把重复的几项关掉就行。
 

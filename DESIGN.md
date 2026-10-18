@@ -88,7 +88,7 @@ DSH 的颜色源自 `--dsw-alias-state-*`：绿 `success-primary`、橙 `warn-pr
 
 | 扩展点 | 内容 |
 |---|---|
-| `sidebar.workspaces.session.menu.item` | **已实现**：标记为未读 / 标记为已读（order 150）、复制（order 500，自绘二级菜单）、在访达中显示（520）、打开方式（530，自绘二级菜单，来源见 §4.2）、永久删除会话（order 600，`danger` + `separatorBefore`） |
+| `sidebar.workspaces.session.menu.item` | **已实现**：标记为未读 / 标记为已读（order 150）、复制（order 500，自绘二级菜单）、导出会话（order 510，自绘二级菜单，见 §4.2.2）、在访达中显示（520）、打开方式（530，自绘二级菜单，来源见 §4.2）、永久删除会话（order 600，`danger` + `separatorBefore`） |
 「复制」那一组的重复处理：内核自己也会往这个插槽里注册一行 `id: "session-id"`、`order: 450` 的「复制 Session ID」
 （`dsh-client-ui-workspace/lib/client.js`），内核文档也写明这一行的 `id` 是稳定的公开约定（“Use a package-namespaced `id`”）。
 所以插件的做法是**问注册表**而不是查版本表：`ctx.slots.entriesOfSlot("sidebar.workspaces.session.menu.item")` 里出现
@@ -96,7 +96,7 @@ DSH 的颜色源自 `--dsw-alias-state-*`：绿 `success-primary`、橙 `warn-pr
 （少一次点击）。探测失败一律按「没有原生行」处理：宁可重复一条，也不能把功能弄丢。
 | `sidebar.workspaces.session.row.action` | **已实现**：归档行的一键删除按钮（order 300，仅 `archivedSessionIds` 命中时渲染） |
 | `sidebar.session.row.leading` | **已实现**：报错红点优先，其次未读蓝点 |
-| `sidebar.session.row.hover` | **已实现**：悬浮卡补三行——工作目录 / 上次运行出错 / 已标记为未读（order 20，三行皆空时不渲染） |
+| `sidebar.session.row.hover` | **已实现**：悬浮卡补三行——工作目录 / 上次运行出错（行尾带「复制报错」按钮，拷的是未截断的完整 message）/ 已标记为未读（order 20，三行皆空时不渲染） |
 | `shell.overlay` | **已实现**：删除二次确认弹窗（order 60，单删/批量共用） |
 | （无插槽）工作区标题行 | **已实现（DOM 注入）**：「删除所有已归档会话（N 个）」红色垃圾桶挂在 `div.sectionHeader` 末尾；仅当可见会话行全是归档行时显示，找不到锚点或行宽 < 150px 时隐身；`ctx.effect` 卸载时移除节点并断开 observer |
 
@@ -116,6 +116,8 @@ DSH 的颜色源自 `--dsw-alias-state-*`：绿 `success-primary`、橙 `warn-pr
 | 打开方式（应用名） | 客户端 `appName()`：`.app` 文件名去后缀、转小写查 `APP_NAME_KEYS`（目前只有 `finder` / `terminal` 真的中英不同），命中就走 locale 字典；其余用 **`.app` 文件名**（应用自称的名字）；只有拿不到路径的条目才退回宿主给的 `name`。**为什么不能直接用宿主那句**：它是 macOS `displayNameAtPath()` 的结果，跟随**系统语言**而不是 DSH 界面语言 —— 界面切英文了它还是「访达 / 终端」。官方 `dsh-client-ui-open-in-app` 同样是字典方案（`APP_LABEL_KEY`） |
 | 打开方式（执行） | `openWorkspaceWith(path, application)`：先走与官方同一套路径校验（`fs.processPathFromHostPath` → `resolve` → 往返一致），再 `/usr/bin/open -a <应用> <目录>`。**故意不校验注册表** —— 官方 `openWorkspacePath` 会拒绝未注册的终端 / Xcode；路径不过关或应用名为空时返回 `{ok:false, opened:false, error}`，客户端弹出带原因的提示 |
 | 未读 | 不做宿主侧（见限制 4） |
+| 导出文件 | `writeExportFile(fileName, content)`：文件名先过 `sanitizeExportName()`（只收纯文件名），再过一道「resolve 之后必须仍在 Downloads 里」；同名不覆盖，`freeExportPath()` 依次试 `name`、`name-2`…（`EXPORT_NAME_ATTEMPTS`）。返回**实际写入的绝对路径**，前端拿它显示与「在访达中显示」。写盘放在宿主侧是因为客户端半边既没有文件系统、也 require 不到 PDF 库 |
+| 打开导出物 | `revealPath(path)`：与 `openWorkspaceWith` 不同，**允许目标是一个文件**，所以校验是「绝对路径且存在」而不是「存在的目录」；失败返回 `{ok:false, code}`（`path-unverified` / `reveal-failed`） |
 
 ### 4.2.1 客户端读 Remote 结果的正确姿势（踩过的坑）
 
@@ -133,9 +135,30 @@ return { ok: false, error: rebuiltFailure(result.error) };
 （删除弹窗会把失败当成功关掉；打开方式是整个失败都被吞掉）。现在统一走 `client.js` 的
 `callHost()` / `readRemoteResult()` / `businessFailure()` 三个小函数：外层看 `ok`，内层看 `value.ok`，两层都过才算办成。
 
-### 4.3 未读状态
+### 4.2.2 会话导出（第 2 项）
+
+- **历史只从内核 Remote 读，不解析 zstd 日志**：先 `session/projections({ sessionId })` 拿一个切点
+  （结果里的 `asOfSeq`；`kind:"sequenced"` 才是与同一连接可比的活快照），再从这个 seq 往回翻
+  `session/page({ address, throughSeq, beforeSeq, maxMessages })`：每页取页内最小 seq 作为下一页的
+  `beforeSeq`，直到 `hasMore === false`，最后按 seq 正序去重。翻页有上限（40 页 × 200 条），
+  病态日志不会把一次菜单点击变成无界读取。
+  - 为什么不用官方 `@deepseek-ai/dsh-session-log-export`：它下载的是**整份日志**（含工具输入输出与
+    全部内部事件），而插件只要「对话」；它的客户端半边还带 fflate，而客户端只能 require 平台 seed
+    表里的 9 个包。
+- **渲染在客户端**（`client.js` 的 Export 区）：Markdown 与 HTML 都是本地拼字符串，HTML 自包含
+  （内联 `<style>`、无外部资源），所以「导出 HTML」出来的是单文件、双击即看。
+- **打印走浏览器**：文档写进一个隐藏的同源 `iframe` 再 `print()` —— `window.open()` 会被弹窗拦截器
+  挡下；帧要等 `afterprint` 再摘掉，提前摘会取消打印。
+- **文档里只有对话**：工具调用只留名字（输入与结果常是 MB 级文件内容），审批 / 任务 / 压缩 / hook
+  这类事件不进正文；角色名走 locale 字典（`User` / `Assistant` 的中英两版）。
+- **成功与否都必须可见**：成功弹结果弹窗（实际路径 + 消息条数 + 文件类的「在访达中显示」），
+  失败走覆盖层 `Toast` —— 菜单在动作开始的那一刻就已经关了，静默失败等于没做。
+
+
 
 - 存储：客户端本地存储，键 `dsh.session-menu.unread.v1`（`ui-schedule` 的 `dsh.schedule.task-tab.v1.<id>` 为同类先例），写入 `localStorage`，读失败静默降级为纯内存。
+### 4.3 未读状态
+
 - 写入：菜单「标记为未读」加入；「标记为已读」移除。
 - 自动清除：会话被打开成为主视图时自动移除（订阅客户端 `sessions` 控制器的列表快照，取 `retainedBy.mainView > 0` 的那一行；订阅不可用则退化为纯手动切换）。
 - **「正在查看」守卫**：在当前会话上点「标记为未读」时，自动清除会立刻把它抹掉（看上去没反应）。
@@ -187,6 +210,8 @@ P2/P3 要用的三份契约已按**运行中的宿主**核对过一遍（`cordis
 | 宿主无删除 API | `R2-host-api.md`（三处反证）；archive-manager 自造 | 
 | 删除九步实现 | `@michengai/dsh-archive-manager/lib/workspace.js:915-961` |
 | `turn/end` 的 `reason.kind==="error"` | `@deepseek-ai/dsh-agent-loop/lib/index.js:1018-1029` |
+| `session/projections` 给出切点（`asOfSeq` / `kind:"sequenced"`） | `@deepseek-ai/dsh-api-session-controller/lib/typert.remote-client.js:1749` |
+| `session/page` 的请求/结果形状（`throughSeq` / `beforeSeq` / `maxMessages` → `records` + `hasMore`） | 同文件 `:1716` |
 | typert FACE 描述符形状 | `@michengai/dsh-archive-manager/lib/workspace.js:188-208` |
 | 客户端 bundle 形态与 9 个可 require 基线 | `@deepseek-ai/dsh-client-modules/lib/client.js:122`、`dsh-web-frontend/dist/assets/index-5SrrfWpU.js:126` |
 | 手写 Remote 标记真被协议接受（非替身推断） | `test/real-protocol.test.mjs`（真 cordis 4.0.4 + 真 `dsh-typert-protocol` 0.2.0-rc.2 实跑，见 `test/README.md`） |
