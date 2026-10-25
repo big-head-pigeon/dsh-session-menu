@@ -148,8 +148,8 @@ return { ok: false, error: rebuiltFailure(result.error) };
 - **渲染在客户端**（`client.js` 的 Export 区）：Markdown 与 HTML 都是本地拼字符串。
   HTML 是**对话式**的自包含文档：消息按 `role` 分左右两列、带头像、时间与一个内联脚本的「复制」按钮
   （`navigator.clipboard` 不可用时退回 `execCommand`），样式全部内联，双击即看，打印样式一并带上。
-- **三段式弹窗**（`shell.overlay` 的 `session-menu-export-dialog`，order 62）：菜单那四条只是预选出口，
-  点任意一条都开同一个弹窗 —— 先读历史（弹窗先出「正在读取会话记录…」），再把整段对话按消息列出来逐条勾选，
+- **三段式弹窗**（`shell.overlay` 的 `session-menu-export-dialog`，order 62）：菜单四条出口是预选出口，
+  点任意一条都开同一个弹窗（第一条 `在面板中选择消息…` 不走这个弹窗，它 arm 4.2.3 的选择模式） —— 先读历史（弹窗先出「正在读取会话记录…」），再把整段对话按消息列出来逐条勾选，
   默认全选，快捷键 `全选 / 最近 10 · 30 · 50 / 全不选`；然后是保存位置（落盘的出口才有）与格式行。
   列表与渲染器共用 `recordsToMessages`，**预览里看得见的就是文件里有的**。
 - **保存位置走内核原生的 `remote.directoryPicker.pick()`**（`@deepseek-ai/dsh-api-workspace-controller` 的
@@ -167,20 +167,30 @@ return { ok: false, error: rebuiltFailure(result.error) };
 
 
 - 存储：客户端本地存储，键 `dsh.session-menu.unread.v1`（`ui-schedule` 的 `dsh.schedule.task-tab.v1.<id>` 为同类先例），写入 `localStorage`，读失败静默降级为纯内存。
-#### 4.2.3 第 4 项：从「消息列表勾选框」改成「导出弹窗里勾选」
+#### 4.2.3 第 4 项：面板内选择模式（勾选框只在这个模式里出现）
 
-第一版按研究结论把勾选框注进消息列表（DOM 注入 + 内核行键 `data-chat-node-key` + 底部浮条 + `select` 开关），
-真机验收时被否掉：阅读区常驻一排复选框是干扰，而「选范围」本来就该是导出流程的第一步。
-现在勾选搬进 3.2 节那个导出弹窗的预览列表，第 4 项与第 2 项合成一条流程：
+形态换过三次：（1）常驻勾选框 —— 真机验收被否，阅读区不能变成表单；（2）只放在导出弹窗的预览列表里 ——
+能用，但要先把历史读完、再把屏幕上那段对话在弹窗里重列一遍；（3）**当前**：菜单 `在面板中选择消息…`
+arm 一个选择模式，勾选框只在模式里出现，关掉不留痕迹。
 
-- **删掉的东西**：行观察器（`installRowCheckboxes`）、选择存储、底部浮条（`session-menu-selection-bar`）、
-  `select` 设置开关与它对应的 6 条文案。设置面板回到 9 个开关，注册表少一个 overlay。
-- **因此也不再依赖 `uiConversation`**：勾选状态按消息的**持久 seq**（`recordsToMessages` 给每条消息带的
-  `seq`）记录，列表与导出器共用同一份消息数组 —— 不需要把 DOM 行映射回内核节点。
-  研究记录里那条运行时前提（`ctx.get("uiConversation")`）随之变成「备用方案」，记录保留在
-  `research/R4-message-export.md`。
-- **代价**：预览要先读完历史才能显示，所以弹窗一开就出加载态；补齐办法是默认全选 + 范围快捷键 ——
-  想导整段直接确认即可。
+- **行注入**（`installSelectionControls`）：`MutationObserver` + `requestAnimationFrame` 的节流同步，按行自己
+  的 `data-chat-flow-key` 记账，同一行重复同步不会重复挂框；行被重渲染（折叠、翻页、显示模式）时框跟着新
+  元素走。只在 `selectionMode.active` 时观察与挂框，退出即 `disconnect` + 全部摘除。
+- **挂在哪一行**：`data-chat-flow-kind` 是 `user` / `assistant-step` 的行才有勾选框（只有它们能进文件）；
+  其余行（`tool-call`、`steering`、`turn-process`、`turn-tail`、`model-retry`、`turn-error`、…）只打
+  `data-session-menu-selectable` 槽位，气泡左边线因此仍然对齐。
+- **底部浮条**（`shell.overlay` 的 `session-menu-selection-bar`，order 63）：计数、`全选` / `全不选` /
+  `选到此处`、四个格式按钮、落盘才出现的目录行、`导出 N 条`、`退出选择`，失败原因就地显示。
+  `选到此处` 用最近一个 `overflow-y: auto|scroll` 的祖先当滚动容器量折叠线；找不到容器就退化成「全选已加载」。
+- **勾选 → 记录**：两条路。先问内核 `ctx.get("uiConversation")` → `binding(sessionId).target("chat")
+  .getSnapshot().nodes`，取 `node.data.finalNode.seq`（`assistant-step` 的 `anchorSeq` 是首个可见
+  `assistant/live-chunk`，不是持久 seq，见 R4 §A4.2）；服务拿不到时按「每个 family 的第 n 行对第 n 条事件」
+  做 DOM 顺序对齐（`alignRowsToSeqs`）。两条路都解不出来的勾选直接不导 —— 只可能少一行，不会串到别人的话。
+- **为什么不再依赖 `seq` 列表**：勾选状态按行键（`data-chat-node-key`，同类行按 `data-chat-flow-key` 区分）
+  记录，导出时才映射到持久 seq，所以模式本身不需要先读完历史；没勾的行根本不会进 `filterRecordsToSelection`。
+- **设置面板仍是 9 个开关**：模式跟着「导出会话」开关走，关掉就整条二级菜单一起消失。
+- 研究记录里那条运行时前提（`ctx.get("uiConversation")`、行属性、未虚拟化、`finalNode.seq`）保留在
+  `research/R4-message-export.md` §A1–§A4。
 
 ## 4.3 未读状态
 

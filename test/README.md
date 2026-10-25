@@ -6,13 +6,13 @@
 ```bash
 cd 01_Projects/dsh-session-menu
 
-# 宿主半边：投影折叠 + 永久删除 / 批量删除 + 打开方式的路径边界与应用清单（31 项）
+# 宿主半边：投影折叠 + 永久删除 / 批量删除 + 打开方式的路径边界与应用清单 + 导出写盘与路径校验（41 项）
 node --import ./test/register.mjs test/host.test.mjs
 
-# 客户端半边：bundle 加载 + 插槽注册表 + 二级菜单/悬浮卡/批量入口/失败提示 + 设置面板开关 + 复制去重（64 项）
+# 客户端半边：bundle 加载 + 插槽注册表 + 二级菜单/悬浮卡/批量入口/失败提示 + 设置面板开关 + 复制去重 + 导出弹窗与面板内选择模式（92 项）
 node test/client.test.mjs
 
-# 真协议：用真 cordis + 真 @deepseek-ai/dsh-typert-protocol 启动宿主半并验证 config 透传（7 项，缺包时自动跳过）
+# 真协议：用真 cordis + 真 @deepseek-ai/dsh-typert-protocol 启动宿主半并验证 config 透传（8 项，缺包时自动跳过）
 python3 test/extract-asar-pkgs.py            # 只需在 /tmp 被清理、或内核更新后重建
 node test/real-protocol.test.mjs             # 快照内核与当前内核不一致时直接失败，不会拿旧包跑出绿的
 

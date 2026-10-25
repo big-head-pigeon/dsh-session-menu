@@ -90,11 +90,21 @@ own; turning a parent off greys its children out.
 **Copy Session ID** is newer than this plugin in the kernel itself: when the kernel already ships that row, our
 identical sub-item starts switched off and **Copy** collapses into a single row. Switch it back on to keep both.
 
-**Export session** opens a preview dialog first, and the file only ever holds what is ticked there: the whole
-conversation is listed as one row per message, with **All · Last 10 · 30 · 50 · None** shortcuts and a checkbox on
-every row. Below the list you pick where it goes (**Choose folder…**; the default is `~/Downloads`) and the format —
-**Copy as Markdown**, **Markdown**, **HTML** or **Print**. If writing fails the dialog stays open with the reason,
-so a selection you spent time on is never thrown away.
+**Export session** has two ways in:
+
+- **Select messages in the conversation…** arms selection mode: every message row in the chat pane grows a checkbox
+  on its left, and a bar floats at the bottom — `2 / 12 selected · Select all · Select none · Select to here ·
+  Copy as Markdown / Markdown / HTML / Print · Choose folder · Export 2 · Exit selection`. The file holds exactly
+  the ticked rows. It covers what is loaded: rows you scrolled past and paged in are there, deeper history is not.
+  A successful export closes the mode and reports the outcome (a clipboard toast, or the exact path with
+  **Reveal in Finder**); a failure keeps the bar and the ticks. Escape, or switching sessions, leaves the mode.
+- The four entries (**Copy as Markdown**, **Markdown**, **HTML**, **Print**) open the preview dialog: the whole
+  conversation as one row per message with **All · Last 10 · 30 · 50 · None** shortcuts, a destination
+  (**Choose folder…**; the default is `~/Downloads`) and the format. If writing fails the dialog stays open with
+  the reason, so a selection you spent time on is never thrown away.
+
+Rows with no text (tool calls) keep the left gutter but get no checkbox, so the bubbles stay on one left edge and a
+tick can never promise a line that would not appear.
 
 What ends up in the file is the conversation itself: what you wrote and what the agent answered. Tool calls,
 thinking blocks, job and todo rows, and the context the platform injects into a turn are dropped — the preview
