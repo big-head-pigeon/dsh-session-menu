@@ -254,9 +254,15 @@ globalThis.requestAnimationFrame = (callback) => {
 	return 0;
 };
 globalThis.cancelAnimationFrame = () => {};
+/** 窗口级监听（选择模式的 Esc）：替身只记最后一个，够断言「退出」与「摘干净」。 */
+const windowListeners = new Map();
 globalThis.window = {
-	addEventListener() {},
-	removeEventListener() {},
+	addEventListener(type, listener) {
+		windowListeners.set(type, listener);
+	},
+	removeEventListener(type) {
+		windowListeners.delete(type);
+	},
 	__ModuleLoader__: {
 		load(spec) {
 			globalThis.window.__loaded = spec;
@@ -636,6 +642,7 @@ await check("插槽 / id / order 与设计一致", async () => {
 		"shell.overlay#session-menu-export-dialog@62",
 		"shell.overlay#session-menu-export-result@63",
 		"shell.overlay#session-menu-open-toast@61",
+		"shell.overlay#session-menu-selection-bar@64",
 		"sidebar.session.row.hover#session-menu-hover-info@20",
 		"sidebar.session.row.leading#session-menu-unread-mark@20",
 		"sidebar.workspaces.session.menu.item#session-menu-copy@500",
@@ -709,7 +716,7 @@ await check("设置面板文案就是定好的那张表：十项标签 + 十条�
 		assert.equal(en[dropped], void 0, `${dropped} 不该再留在英文包里`);
 	}
 });
-await check("effect 覆盖样式 / 文案 / 插槽 / 已读 / remote / 标题行按钮 / 设置导航图标", async () => {
+await check("effect 覆盖样式 / 文案 / 插槽 / 已读 / remote / 标题行按钮 / 消息选择 / 设置导航图标", async () => {
 	assert.deepEqual(effects, [
 		`${PKG}: style`,
 		`${PKG}: dictionaries`,
@@ -717,6 +724,7 @@ await check("effect 覆盖样式 / 文案 / 插槽 / 已读 / remote / 标题行
 		`${PKG}: mark opened session as read`,
 		`${PKG}: remote`,
 		`${PKG}: header button`,
+		`${PKG}: message selection`,
 		`${PKG}: settings nav icon`
 	]);
 	assert.equal(calls.mounted, 1);
@@ -2053,7 +2061,7 @@ await check("探测不到原生那条（没有 / 形状不对 / 抛错）时，�
 
 console.log("# 9. 导出会话（导出会话 › 二级菜单 → 预览勾选 → 选位置 → 复制 / 落盘 / 打印）");
 
-/** 导出子菜单的四行（渲染后的 MenuItemButton 元素）。 */
+/** 导出子菜单里那几行（渲染后的 MenuItemButton 元素）：先是面板内选择，再是四条出口。 */
 const exportRows = (renderHere = render) => openSubmenu("session-menu-export", renderHere).items;
 /** 同 openSubmenu，但允许换 props —— 文件名用例要拿恶意标题去试。 */
 const openExportSubmenu = (props) => {
@@ -2065,10 +2073,12 @@ const openExportSubmenu = (props) => {
 	const [, panel] = opened.props.children[1].props.children;
 	return panel.props.children;
 };
-/** 点第 index 行：它只把弹窗打开并开始读历史，真正落盘要等弹窗里再确认一次。 */
-const openPicker = async (index, props = null) => {
+/** 按出口名点一行（`panel` / `copy` / `md` / `html` / `print`）：它只把弹窗打开并开始读历史，真正落盘要等弹窗里再确认一次。 */
+const openPicker = async (outlet, props = null) => {
 	const rows = props === null ? exportRows() : openExportSubmenu(props);
-	rows[index].props.onSelect();
+	const row = rows.find((entry) => entry.props.key === outlet);
+	assert.ok(row !== undefined, `导出子菜单里没有 ${outlet} 这一行`);
+	row.props.onSelect();
 	await flush();
 	return render("session-menu-export-dialog", { t });
 };
@@ -2114,7 +2124,7 @@ const userRecord = (seq, text) => ({
 	event: { type: "user/message", seq, time: 1700000000000 + seq, data: { source: { kind: "user" }, content: [{ type: "text", text }] } }
 });
 
-await check("导出回合排在复制之后、显示在之前，二级菜单就是四条，且自带分隔线", async () => {
+await check("导出回合排在复制之后、显示在之前，二级菜单就是五行，且自带分隔线", async () => {
 	resetExportStubs();
 	const entry = byId("session-menu-export");
 	assert.equal(entry.name, "sidebar.workspaces.session.menu.item");
@@ -2124,13 +2134,13 @@ await check("导出回合排在复制之后、显示在之前，二级菜单就�
 	const { separator, trigger, items } = openSubmenu("session-menu-export");
 	assert.ok(separator !== null, "导出组前面要有自绘分隔线");
 	assert.equal(trigger.props.children[1].props.children, "menu.exportGroup");
-	assert.deepEqual(items.map((row) => row.props.key), ["copy", "md", "html", "print"]);
-	assert.deepEqual(items.map((row) => row.props.children), ["menu.exportCopyMarkdown", "menu.exportMarkdown", "menu.exportHtml", "menu.exportPrint"]);
+	assert.deepEqual(items.map((row) => row.props.key), ["panel", "copy", "md", "html", "print"]);
+	assert.deepEqual(items.map((row) => row.props.children), ["menu.exportPanel", "menu.exportCopyMarkdown", "menu.exportMarkdown", "menu.exportHtml", "menu.exportPrint"]);
 });
 
 await check("点导出先开预览弹窗：读历史、逐条可勾选、默认全选，工具调用不进列表", async () => {
 	resetExportStubs();
-	const dialog = await openPicker(1);
+	const dialog = await openPicker("md");
 	assert.equal(calls.projections, 1, "先用投影拿切点");
 	assert.deepEqual(lastProjectionsRequest, { sessionId: "s1" });
 	assert.equal(calls.pages, 1);
@@ -2159,7 +2169,7 @@ await check("点导出先开预览弹窗：读历史、逐条可勾选、默认�
 await check("范围快捷键：全不选 / 最近 10 条 / 全选，只改勾选不改预览列表", async () => {
 	resetExportStubs();
 	pageFixture = () => ({ ok: true, value: { records: Array.from({ length: 12 }, (_, index) => userRecord(index + 1, `第 ${index + 1} 条`)), hasMore: false } });
-	let dialog = await openPicker(0);
+	let dialog = await openPicker("copy");
 	assert.equal(dialog.props.description, `export.selected|${JSON.stringify({ selected: 12, total: 12 })}`);
 	assert.equal(pickerParts(dialog).list.props.children.length, 12, "预览始终是整段对话");
 	dialog = await clickPicker(pickerParts(dialog).range.props.children[1]);
@@ -2179,7 +2189,7 @@ await check("范围快捷键：全不选 / 最近 10 条 / 全选，只改勾选
 await check("复制为 Markdown：确认后只把勾选的消息写进剪贴板，文档里只有对话", async () => {
 	resetExportStubs();
 	const before = clipboardWrites.length;
-	let dialog = await openPicker(0);
+	let dialog = await openPicker("copy");
 	assert.equal(pickerParts(dialog).dest, false, "复制不落盘，就不给保存位置那一行");
 	dialog = await togglePickerRow(dialog, 0);
 	assert.equal(dialog.props.description, `export.selected|${JSON.stringify({ selected: 1, total: 2 })}`);
@@ -2204,7 +2214,7 @@ await check("复制为 Markdown：确认后只把勾选的消息写进剪贴板�
 
 await check("导出 .md：带上目录参数交给宿主，弹窗报路径并能「在访达中显示」", async () => {
 	resetExportStubs();
-	const dialog = await openPicker(1);
+	const dialog = await openPicker("md");
 	confirmButton(dialog).props.onClick();
 	await flush();
 	assert.equal(calls.exportFiles.length, 1);
@@ -2229,7 +2239,7 @@ await check("导出 .md：带上目录参数交给宿主，弹窗报路径并能
 await check("选择文件夹：走内核的 directoryPicker，取消则保持原样", async () => {
 	resetExportStubs();
 	directoryPickerValue = "/Users/leon/Documents/导出";
-	let dialog = await openPicker(1);
+	let dialog = await openPicker("md");
 	dialog = await clickPicker(pickerParts(dialog).dest.props.children[2]);
 	assert.equal(calls.picked, 1, "选目录要用内核原生的选择器，而不是自己拼路径");
 	assert.equal(pickerParts(dialog).dest.props.children[1].props.children, "/Users/leon/Documents/导出", "选完要显示真实路径");
@@ -2245,7 +2255,7 @@ await check("选择文件夹：走内核的 directoryPicker，取消则保持原
 
 await check("恶意标题不会变成路径：只留 basename，分隔符与控制字符都被替掉", async () => {
 	resetExportStubs();
-	let dialog = await openPicker(1, { ...submenuProps, displayTitle: "a/b\\c:d*e?f\"g<h>i|j\u0007k" });
+	let dialog = await openPicker("md", { ...submenuProps, displayTitle: "a/b\\c:d*e?f\"g<h>i|j\u0007k" });
 	confirmButton(dialog).props.onClick();
 	await flush();
 	const hostile = calls.exportFiles[0].fileName;
@@ -2253,7 +2263,7 @@ await check("恶意标题不会变成路径：只留 basename，分隔符与控�
 	assert.doesNotMatch(hostile, /[\u0000-\u001f\u007f]/, `文件名里不能出现控制字符：${hostile}`);
 	assert.match(hostile, /^a-b-c-d-e-f-g-h-i-jk-\d{8}-\d{4}\.md$/, `实际是 ${hostile}`);
 	resetExportStubs();
-	dialog = await openPicker(1, { ...submenuProps, displayTitle: "   " });
+	dialog = await openPicker("md", { ...submenuProps, displayTitle: "   " });
 	confirmButton(dialog).props.onClick();
 	await flush();
 	assert.match(calls.exportFiles[0].fileName, /^s1-\d{8}-\d{4}\.md$/, "没有可用标题时退回会话 ID");
@@ -2271,7 +2281,7 @@ await check("导出 HTML：一左一右的对话式文档，带时间与复制�
 			hasMore: false
 		}
 	});
-	const dialog = await openPicker(2);
+	const dialog = await openPicker("html");
 	confirmButton(dialog).props.onClick();
 	await flush();
 	const { fileName, content } = calls.exportFiles[0];
@@ -2302,7 +2312,7 @@ await check("只导出用户与助手的正文：system-reminder、thinking 块�
 			hasMore: false
 		}
 	});
-	const dialog = await openPicker(0);
+	const dialog = await openPicker("copy");
 	assert.equal(pickerParts(dialog).list.props.children.length, 2, "只有注入内容的那条整条消失");
 	assert.equal(pickerText(dialog, 0), "帮我看看这个 bug", "注入的前缀要被剥掉");
 	assert.equal(pickerText(dialog, 1), "看好了。");
@@ -2323,7 +2333,7 @@ await check("长会话倒着翻页读完再拼回正序，边界上重复的事�
 		{ ok: true, value: { records: [userRecord(1, "第一段"), userRecord(7, "第三段")], hasMore: false } }
 	];
 	pageFixture = () => pages.shift() ?? { ok: true, value: { records: [], hasMore: false } };
-	const dialog = await openPicker(0);
+	const dialog = await openPicker("copy");
 	assert.equal(calls.pages, 2, "hasMore 时要接着往回翻");
 	assert.equal(pageRequests[0].beforeSeq, void 0, "第一页从切点开始，不带游标");
 	assert.equal(pageRequests[1].beforeSeq, 7, "第二页拿上一页最小的 seq 当游标");
@@ -2365,7 +2375,7 @@ await check("打印：写进隐藏 iframe 再调 print()，不弹新窗口也不
 		return node;
 	};
 	try {
-		const dialog = await openPicker(3);
+		const dialog = await openPicker("print");
 		assert.equal(confirmButton(dialog).props.children, "export.actionPrint", "打印这一档的按钮就叫打印");
 		confirmButton(dialog).props.onClick();
 		await flush();
@@ -2386,26 +2396,26 @@ await check("读不到切点 / 空会话 / 写盘失败 / 目录被拒 / 协议�
 	resetExportStubs();
 	/* 1) 投影为空（会话正在迁移，切点拿不到）：弹窗自己报错，而不是只弹个 toast */
 	projectionsValue = null;
-	let dialog = await openPicker(0);
+	let dialog = await openPicker("copy");
 	assert.equal(pickerParts(dialog).list, false, "读不到历史就不该有预览");
 	assert.equal(pickerError(dialog), "export.unavailable");
 	render("session-menu-export-dialog", { t }).props.onClose();
 	/* 2) 协议层失败：宿主自己的原话照传 */
 	resetExportStubs();
 	projectionsFailure = { ok: false, error: new Error("remote down") };
-	dialog = await openPicker(0);
+	dialog = await openPicker("copy");
 	assert.equal(pickerError(dialog), "remote down");
 	render("session-menu-export-dialog", { t }).props.onClose();
 	/* 3) 会话里没有可导出的消息 */
 	resetExportStubs();
 	pageFixture = () => ({ ok: true, value: { records: [], hasMore: false } });
-	dialog = await openPicker(0);
+	dialog = await openPicker("copy");
 	assert.equal(pickerError(dialog), "export.empty");
 	render("session-menu-export-dialog", { t }).props.onClose();
 	/* 4) 宿主写盘失败：错误码翻成人话，弹窗不关（勾选是花时间挑出来的，不能丢） */
 	resetExportStubs();
 	writeExportFailure = { ok: true, value: { ok: false, code: "export-write-failed", error: "ENOSPC" } };
-	dialog = await openPicker(1);
+	dialog = await openPicker("md");
 	confirmButton(dialog).props.onClick();
 	await flush();
 	assert.equal(calls.exportFiles.length, 1);
@@ -2415,7 +2425,7 @@ await check("读不到切点 / 空会话 / 写盘失败 / 目录被拒 / 协议�
 	/* 5) 目录被宿主拒了：同样翻成人话 */
 	resetExportStubs();
 	writeExportFailure = { ok: true, value: { ok: false, code: "export-path-invalid", error: "directory must be an existing absolute directory path" } };
-	dialog = await openPicker(1);
+	dialog = await openPicker("md");
 	confirmButton(dialog).props.onClick();
 	await flush();
 	assert.equal(calls.exportFiles.length, 1);
@@ -2528,5 +2538,262 @@ await check("债 8：缓存最多留 32 个目录，先淘汰最旧的；卸载�
 	rows.s1.cwd = originalCwd;
 });
 
+console.log("# 12. 面板内选择模式（在对话面板里勾选消息，再从浮条导出）");
+
+/*
+ * 这一段单独起一个实例：前面的用例在收尾时把主实例的每个 effect 清理函数都跑过一遍，
+ * 勾选框的观察者那时就摘掉了，只有新实例才带着活着的安装器。
+ */
+unmountLiveInstances();
+const selectionInstance = await bootInstance();
+const inPanel = (id, props) => selectionInstance.render(id, props);
+const panelRows = () => openSubmenu("session-menu-export", inPanel).items;
+const panelEntry = () => panelRows().find((row) => row.props.key === "panel");
+const selectionBar = () => inPanel("session-menu-selection-bar", { t });
+const resultDialog = () => inPanel("session-menu-export-result", { t });
+
+/** 一行对话：只带 ui-chat 真的写在 DOM 上的那几个属性，类名（CSS 模块本地名）一概不用。 */
+const makeRow = (nodeId, kind, options = {}) => {
+	const row = new FakeNode("div");
+	row.setAttribute("data-chat-flow-kind", kind);
+	row.setAttribute("data-chat-node-key", nodeId);
+	row.setAttribute("data-chat-flow-key", `flow-${nodeId}`);
+	if (options.hidden === true) row.setAttribute("data-turn-process-hidden", "");
+	if (typeof options.top === "number") row.getBoundingClientRect = () => ({ top: options.top, bottom: options.top + 80 });
+	return row;
+};
+/** 当前 DOM 里的对话行（`data-chat-flow-kind`）—— 换掉它等于换了一屏对话。 */
+const setTranscript = (list) => {
+	transcriptRows = list;
+};
+const boxAttrs = "data-session-menu-checkbox";
+const boxesOf = (row) => row.children.filter((child) => child.attributes[boxAttrs] !== undefined);
+const boxOf = (row) => boxesOf(row)[0];
+/** 点一下行上的勾选框：替身直接调 click 处理器，`stopPropagation` 记到事件对象上供断言。 */
+const clickBox = (box) => {
+	const stopped = [];
+	box.listeners.click({ stopPropagation: () => stopped.push(true) });
+	return stopped;
+};
+/** 元素树里所有 React 元素（字符串标签与组件都算），按深度优先顺序。 */
+const elementsOf = (element, out = []) => {
+	if (element === null || element === void 0 || typeof element !== "object") return out;
+	if (Array.isArray(element)) {
+		for (const child of element) elementsOf(child, out);
+		return out;
+	}
+	if (element.type !== undefined) out.push(element);
+	if (element.props?.children !== undefined) elementsOf(element.props.children, out);
+	return out;
+};
+const byClass = (element, className) => elementsOf(element).filter((node) => typeof node.props?.className === "string" && node.props.className.split(" ").includes(className));
+const selectionCount = (bar) => byClass(bar, "dsm-selection-count")[0].props.children;
+const rangeChip = (bar, label) => byClass(bar, "dsm-export-range").find((node) => node.props.children === label);
+const formatChip = (bar, label) => byClass(bar, "dsm-export-format").find((node) => node.props.children === label);
+/** 浮条右端那两个按钮：先导出、再取消（顺序即设计）。 */
+const barButtons = (bar) => elementsOf(bar).filter((node) => node.props?.variant === "outline");
+/** 进模式：主视图必须是这个会话，行也必须是这一屏的。 */
+const enterMode = async () => {
+	rows.s1.retainedBy = { mainView: 1 };
+	panelEntry().props.onSelect();
+	await flush(2);
+	return selectionBar();
+};
+/** 退出模式；留下活着的模式会让下一条用例从半路开始。 */
+const leaveMode = () => {
+	const bar = selectionBar();
+	if (bar !== null) barButtons(bar)[1].props.onClick();
+	rows.s1.retainedBy = { mainView: 0 };
+};
+
+await check("菜单里那一行把模式打开：左右两行长出勾选框，工具行只留左侧槽位，浮条报「已选 0 / 2 条」，栈里没有第二份", async () => {
+	resetExportStubs();
+	conversationMode = "ready";
+	conversationNodes = new Map([
+		["n1", { kind: "user", anchorSeq: 1 }],
+		["n2", { kind: "assistant-step", anchorSeq: 99, data: { finalNode: { seq: 4 } } }],
+		["n3", { kind: "tool-call", anchorSeq: 5 }]
+	]);
+	setTranscript([makeRow("n1", "user"), makeRow("n2", "assistant-step"), makeRow("n3", "tool-call")]);
+	const bar = await enterMode();
+	assert.ok(bar !== null, "进模式后浮条要出现");
+	assert.equal(selectionCount(bar), t("select.count", { n: 0, total: 2 }), "只有正文行算数：工具行不进总数");
+	for (const row of transcriptRows.slice(0, 2)) {
+		assert.equal(boxesOf(row).length, 1, "正文行恰好一个勾选框");
+	}
+	/* 工具调用不进文档，所以那行只留左边槽位、不长勾选框（槽位仍要靠它保持气泡同一条左边线）。 */
+	assert.equal(boxesOf(transcriptRows[2]).length, 0, "工具行不该有勾选框");
+	for (const row of transcriptRows) {
+		assert.equal(row.getAttribute("data-session-menu-selectable") !== null, true, "每行都要打上记号，气泡才对得齐");
+	}
+	/* 同一屏里只该有一个浮条：它挂在 shell.overlay 上，重复注册会让计数出现两份。 */
+	assert.equal(selectionInstance.registrations.filter((entry) => entry.id === "session-menu-selection-bar").length, 1);
+});
+
+await check("勾选框只改勾选：不触发行自己的点击；重复同步不会重复挂框，勾选状态跟着共享状态走", async () => {
+	const bar = selectionBar();
+	assert.equal(selectionCount(bar), t("select.count", { n: 0, total: 2 }));
+	const first = transcriptRows[0];
+	const stopped = clickBox(boxOf(first));
+	assert.equal(stopped.length, 1, "勾选框的点击必须 stopPropagation，否则会顺带打开会话");
+	assert.equal(selectionCount(selectionBar()), t("select.count", { n: 1, total: 2 }));
+	/* 行被重新渲染（同一节点、同一身份）：框不该再挂一个，勾选状态从共享状态读回来。 */
+	const observer = observers.find((entry) => entry.disconnected !== true);
+	observer.callback([{ target: document.body, addedNodes: [first], removedNodes: [] }]);
+	assert.equal(boxesOf(first).length, 1, "同一行第二次同步仍然是那个框");
+	assert.equal(boxOf(first).checked, true, "同步后框的 checked 要反映已勾选");
+	clickBox(boxOf(first));
+	assert.equal(selectionCount(selectionBar()), t("select.count", { n: 0, total: 2 }));
+	leaveMode();
+	assert.equal(selectionBar(), null, "取消后浮条应消失");
+	for (const row of transcriptRows) assert.equal(boxesOf(row).length, 0, "退出后行上不留勾选框");
+});
+
+await check("全选 / 全不选 / 截止到当前位置：都只覆盖已经加载的那几行", async () => {
+	const loaded = transcriptRows;
+	const bar = await enterMode();
+	rangeChip(bar, t("select.all")).props.onClick();
+	assert.equal(selectionCount(selectionBar()), t("select.count", { n: 2, total: 2 }), "全选只覆盖能进文档的正文行");
+	rangeChip(selectionBar(), t("select.none")).props.onClick();
+	assert.equal(selectionCount(selectionBar()), t("select.count", { n: 0, total: 2 }));
+	/* 视口：用一个滚动容器把第 3 行挡在可视区外，截止到当前位置应只勾前两行。 */
+	const scroller = new FakeNode("div");
+	scroller.style.overflowY = "auto";
+	scroller.getBoundingClientRect = () => ({ top: 100, bottom: 500 });
+	const boxes = [makeRow("n1", "user", { top: 120 }), makeRow("n2", "assistant-step", { top: 700 }), makeRow("n3", "tool-call", { top: 720 })];
+	for (const row of boxes) scroller.appendChild(row);
+	const previousStyle = globalThis.getComputedStyle;
+	globalThis.getComputedStyle = (node) => ({ overflowY: node?.style?.overflowY ?? "visible" });
+	try {
+		leaveMode();
+		setTranscript(boxes);
+		const next = await enterMode();
+		assert.equal(selectionCount(next), t("select.count", { n: 0, total: 2 }));
+		rangeChip(next, t("select.through")).props.onClick();
+		assert.equal(selectionCount(selectionBar()), t("select.count", { n: 1, total: 2 }), "折叠线以下的助手行不该被勾上");
+		leaveMode();
+	} finally {
+		globalThis.getComputedStyle = previousStyle;
+		setTranscript(loaded);
+	}
+});
+
+await check("导出 Markdown：只喂勾选的那几条，带上面板里选的目录，完事儿退出模式并出结果弹窗", async () => {
+	resetExportStubs();
+	const bar = await enterMode();
+	/* 勾前两行：用户消息 + 助手消息；工具调用那行不勾。 */
+	clickBox(boxOf(transcriptRows[0]));
+	clickBox(boxOf(transcriptRows[1]));
+	assert.equal(selectionCount(selectionBar()), t("select.count", { n: 2, total: 2 }));
+	formatChip(bar, t("menu.exportMarkdown")).props.onClick();
+	assert.equal(formatChip(selectionBar(), t("menu.exportMarkdown")).props.className.includes("dsm-export-format-on"), true, "选中的格式要亮起来");
+	/* 选目录：走内核的目录选择器。 */
+	rangeChip(selectionBar(), t("export.chooseFolder")).props.onClick();
+	await flush(2);
+	assert.equal(calls.picked, 1);
+	const withDirectory = selectionBar();
+	assert.ok(rangeChip(withDirectory, "/Users/leon/Documents/导出") !== void 0, "选完目录后浮条上要显示它");
+	barButtons(withDirectory)[0].props.onClick();
+	await flush();
+	assert.equal(calls.exportFiles.length, 1, "落盘只发一次");
+	assert.equal(calls.exportFiles[0].directory, "/Users/leon/Documents/导出");
+	assert.match(calls.exportFiles[0].fileName, /\.md$/);
+	const documentText = calls.exportFiles[0].content;
+	assert.match(documentText, /帮我看看这个 bug/);
+	assert.match(documentText, /看好了/);
+	assert.doesNotMatch(documentText, /bash/, "没勾的工具调用不该进文档");
+	assert.equal(selectionBar(), null, "导出成功后模式应退出");
+	const result = resultDialog();
+	assert.ok(result !== null, "成功后要给结果弹窗（路径 + 在访达中显示）");
+	result.props.onClose();
+	rows.s1.retainedBy = { mainView: 0 };
+});
+
+await check("复制为 Markdown：剪贴板里只有勾选的消息，一条没勾时导出按钮点不动", async () => {
+	resetExportStubs();
+	clipboardWrites.length = 0;
+	const bar = await enterMode();
+	assert.equal(barButtons(bar)[0].props.disabled, true, "一条没勾时导出按钮应禁用");
+	clickBox(boxOf(transcriptRows[0]));
+	barButtons(selectionBar())[0].props.onClick();
+	await flush();
+	assert.equal(clipboardWrites.length, 1);
+	assert.match(clipboardWrites[0], /帮我看看这个 bug/);
+	assert.doesNotMatch(clipboardWrites[0], /看好了/);
+	assert.equal(selectionBar(), null, "复制成功后模式应退出");
+	rows.s1.retainedBy = { mainView: 0 };
+});
+
+await check("内核对话服务拿不到节点时退回 DOM 顺序对齐：勾中的正文行各自对上自己的事件", async () => {
+	resetExportStubs();
+	clipboardWrites.length = 0;
+	conversationMode = "missing";
+	try {
+		/* 只勾助手那一行：对齐落到了别的事件上，用户消息就会被一起带出来。 */
+		const bar = await enterMode();
+		clickBox(boxOf(transcriptRows[1]));
+		barButtons(selectionBar())[0].props.onClick();
+		await flush();
+		assert.equal(clipboardWrites.length, 1);
+		assert.match(clipboardWrites[0], /看好了/);
+		assert.doesNotMatch(clipboardWrites[0], /帮我看看这个 bug/, "顺序对齐要落在助手那条事件上");
+		/* 全选：两行正文都进文档，工具行既不勾也不导出。 */
+		const second = await enterMode();
+		rangeChip(second, t("select.all")).props.onClick();
+		assert.equal(selectionCount(selectionBar()), t("select.count", { n: 2, total: 2 }));
+		barButtons(selectionBar())[0].props.onClick();
+		await flush();
+		assert.equal(clipboardWrites.length, 2);
+		assert.match(clipboardWrites[1], /帮我看看这个 bug/);
+		assert.match(clipboardWrites[1], /看好了/);
+		assert.doesNotMatch(clipboardWrites[1], /bash/, "工具调用不进文档");
+	} finally {
+		conversationMode = "ready";
+		rows.s1.retainedBy = { mainView: 0 };
+	}
+});
+
+await check("读历史失败：浮条里报错，模式与勾选都留着（重勾一遍才是真的贵）", async () => {
+	resetExportStubs();
+	projectionsFailure = { ok: false, error: new Error("session/page: projections unavailable") };
+	const bar = await enterMode();
+	clickBox(boxOf(transcriptRows[0]));
+	barButtons(selectionBar())[0].props.onClick();
+	await flush();
+	const failed = selectionBar();
+	assert.ok(failed !== null, "失败不该把浮条收掉");
+	const error = byClass(failed, "dsm-selection-error")[0];
+	assert.ok(error !== void 0, "错因要显示在浮条里");
+	assert.match(String(error.props.children), /projections unavailable/);
+	assert.equal(selectionCount(failed), t("select.count", { n: 1, total: 2 }), "勾选不能丢");
+	assert.equal(calls.exportFiles.length, 0);
+	leaveMode();
+});
+
+await check("主视图换了会话：模式自动退出、行上勾选框一并摘掉", async () => {
+	resetExportStubs();
+	const bar = await enterMode();
+	clickBox(boxOf(transcriptRows[0]));
+	assert.equal(selectionCount(selectionBar()), t("select.count", { n: 1, total: 2 }));
+	rows.s1.retainedBy = { mainView: 0 };
+	publishSessions();
+	await flush(2);
+	assert.equal(selectionBar(), null, "换了会话就该退出");
+	for (const row of transcriptRows) assert.equal(boxesOf(row).length, 0);
+});
+
+await check("Esc 退出；主视图不是这个会话时拒绝进入，也不留勾选框", async () => {
+	resetExportStubs();
+	await enterMode();
+	assert.equal(typeof windowListeners.get("keydown"), "function", "进模式后要挂 Esc 监听");
+	windowListeners.get("keydown")({ key: "Escape" });
+	assert.equal(selectionBar(), null);
+	/* 拒绝进入：这条会话不在主视图上时，勾选框无处可挂。 */
+	rows.s1.retainedBy = { mainView: 0 };
+	panelEntry().props.onSelect();
+	await flush(2);
+	assert.equal(selectionBar(), null, "没打开该会话就不该进模式");
+	for (const row of transcriptRows) assert.equal(boxesOf(row).length, 0);
+});
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures === 0 ? 0 : 1);

@@ -102,6 +102,20 @@ window.__ModuleLoader__.load({
 			"export.metaMessages": "消息条数",
 			"export.roleUser": "我",
 			"export.roleAssistant": "助手",
+			"menu.exportPanel": "在面板中选择消息…",
+			"select.mode": "选择模式",
+			"select.count": "已选 {n} / {total} 条",
+			"select.all": "全选",
+			"select.allHint": "只覆盖已经加载的消息",
+			"select.none": "全不选",
+			"select.through": "选到此处",
+			"select.throughHint": "选中从顶部到当前滚动位置的全部消息",
+			"select.export": "导出 {n} 条",
+			"select.cancel": "退出选择",
+			"select.toggle": "选择这条消息",
+			"select.nothing": "先勾选要导出的消息",
+			"select.unresolved": "勾选的消息没能对上会话记录，退出选择后重试",
+			"select.notOpen": "先打开这个会话，再进入选择模式",
 			"host.sessionIdRequired": "没有拿到会话 ID",
 			"host.sessionIdsRequired": "没有拿到要删除的会话列表",
 			"host.pathUnverified": "这个目录在宿主文件系统里对不上（路径没过校验）",
@@ -216,6 +230,20 @@ window.__ModuleLoader__.load({
 			"export.metaMessages": "Messages",
 			"export.roleUser": "User",
 			"export.roleAssistant": "Assistant",
+			"menu.exportPanel": "Select messages in the conversation…",
+			"select.mode": "Selection mode",
+			"select.count": "{n} / {total} selected",
+			"select.all": "Select all",
+			"select.allHint": "Covers the messages already loaded",
+			"select.none": "Select none",
+			"select.through": "Select to here",
+			"select.throughHint": "Select every message from the top down to the current scroll position",
+			"select.export": "Export {n}",
+			"select.cancel": "Exit selection",
+			"select.toggle": "Select this message",
+			"select.nothing": "Tick the messages to export first",
+			"select.unresolved": "The ticked messages did not line up with the session log; leave selection mode and try again",
+			"select.notOpen": "Open this session first, then enter selection mode",
 			"host.sessionIdRequired": "No session id was given.",
 			"host.sessionIdsRequired": "No session list was given.",
 			"host.pathUnverified": "The host could not resolve that directory.",
@@ -325,11 +353,15 @@ window.__ModuleLoader__.load({
 			'.dsm-sep{height:1px;margin:3px 2px;background:var(--dsw-alias-border-l2)}',
 			'.dsm-app-icon{width:14px;height:14px;border-radius:3px;display:block}',
 			// Export dialog: the conversation is the body, one tickable row per message, above the folder and format lines.
+			// The platform dialog is 380px wide and exposes no width prop, so the class it does take is used to widen it;
+			// the doubled selector outranks the dialog's own single-class rule whichever stylesheet lands last.
+			'.dsm-export-modal.dsm-export-modal{width:min(920px,100%);max-height:100%}',
+			'.dsm-export-content.dsm-export-content{min-height:0;overflow-y:auto;overscroll-behavior:contain}',
 			'.dsm-export-range-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}',
 			'.dsm-export-range{border:1px solid var(--dsw-alias-border-l2);background:transparent;color:inherit;font:inherit;font-size:12px;line-height:20px;padding:2px 8px;border-radius:6px;cursor:pointer}',
 			'.dsm-export-range:hover:not(:disabled){border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-state-business-primary)}',
 			'.dsm-export-range:disabled{opacity:.5;cursor:default}',
-			'.dsm-export-list{max-height:44vh;overflow:auto;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);padding:6px;display:flex;flex-direction:column;gap:6px}',
+			'.dsm-export-list{max-height:52vh;overflow:auto;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);padding:6px;display:flex;flex-direction:column;gap:6px}',
 			'.dsm-export-row{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:8px;cursor:pointer}',
 			'.dsm-export-row:hover{background:var(--dsw-alias-bg-l2,transparent)}',
 			'.dsm-export-row-off{opacity:.45}',
@@ -337,12 +369,23 @@ window.__ModuleLoader__.load({
 			'.dsm-export-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}',
 			'.dsm-export-meta{display:flex;gap:8px;font-size:11px;color:var(--dsw-alias-label-tertiary)}',
 			'.dsm-export-role{font-weight:600;color:var(--dsw-alias-label-secondary)}',
-			'.dsm-export-text{font-size:12px;line-height:18px;color:var(--dsw-alias-label-primary);white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}',
+			'.dsm-export-text{font-size:12px;line-height:18px;color:var(--dsw-alias-label-primary);white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}',
 			'.dsm-export-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:12px}',
 			'.dsm-export-line-label{flex:none;color:var(--dsw-alias-label-secondary)}',
 			'.dsm-export-path{flex:1;min-width:0;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
 			'.dsm-export-format{border:1px solid var(--dsw-alias-border-l2);background:transparent;color:inherit;font:inherit;font-size:12px;line-height:20px;padding:2px 8px;border-radius:6px;cursor:pointer}',
 			'.dsm-export-format-on{border-color:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-state-business-primary);font-weight:600}',
+			// Message selection mode: the checkbox lives inside the row it belongs to (see the "Message selection" region), and the
+			// gutter is padding instead of a negative offset so the transcript's own overflow cannot clip it. The attribute is
+			// spelled out here because the constants that name it are declared further down, after this stylesheet is built.
+			'[data-session-menu-selectable]{position:relative;padding-left:26px}',
+			'.dsm-row-check{position:absolute;left:4px;top:10px;width:15px;height:15px;margin:0;padding:0;cursor:pointer;accent-color:var(--dsw-alias-state-business-primary)}',
+			'.dsm-row-check:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}',
+			'.dsm-selection-bar{position:fixed;z-index:1102;left:50%;bottom:calc(var(--dsh-composer-height,152px) + 16px);transform:translateX(-50%);display:flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:min(780px,calc(100vw - 48px));padding:8px 10px;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);box-shadow:var(--dsw-elevation-panel);color:var(--dsw-alias-label-primary)}',
+			'.dsm-selection-count{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:20px;white-space:nowrap}',
+			'.dsm-selection-primary{color:var(--dsw-alias-state-business-primary);font-weight:600;white-space:nowrap}',
+			'.dsm-selection-rule{flex:none;width:1px;height:18px;background:var(--dsw-alias-border-l2)}',
+			'.dsm-selection-error{flex-basis:100%;color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px;overflow-wrap:anywhere}',
 			// The settings-nav glyph is picked upstream from a closed list of built-in section ids, so this plugin's own row is marked (see markSettingsNav) and the fallback gear is replaced here.
 			`[${SETTINGS_NAV_MARKER}]>svg{display:none}`,
 			`[${SETTINGS_NAV_MARKER}]::before{display:block;flex:none;width:16px;height:16px;background:currentColor;content:"";-webkit-mask:${SETTINGS_NAV_ICON} center/16px 16px no-repeat}`
@@ -2625,33 +2668,77 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * Ask the kernel's directory picker for the folder to write into.
+		 * Ask the kernel's directory picker for a folder.
 		 *
 		 * The picker is a first-party Remote namespace of its own, and a trimmed install may not mount it — then the
-		 * dialog says so instead of pretending. Cancelling is not a failure: it answers null, and the previous choice
-		 * stands.
+		 * caller says so instead of pretending. Cancelling is not a failure: it answers undefined, and the previous
+		 * choice stands.
+		 *
+		 * @param t - string function.
+		 * @returns the chosen folder, or undefined when the user cancelled.
 		 */
+		async function pickDirectory(t) {
+			if (directoryPickerRemote === void 0 && pluginCtx !== void 0) {
+				await mountRemote(pluginCtx);
+				directoryPickerRemote = pluginCtx.get("remote.directoryPicker");
+			}
+			if (directoryPickerRemote === void 0 || typeof directoryPickerRemote.pick !== "function") throw new Error(t("export.pickerUnavailable"));
+			const call = await callHost(() => directoryPickerRemote.pick());
+			if (!call.ok) throw new Error(reasonOfExport(call.message, t));
+			const picked = call.value;
+			return typeof picked === "string" && picked !== "" ? picked : void 0;
+		}
+
+		/** Fill the export dialog's destination from the picker. */
 		async function chooseExportDirectory() {
 			const request = exportRequest;
 			if (request === null || request.busy === true) return;
 			const t = request.t;
 			try {
-				if (directoryPickerRemote === void 0 && pluginCtx !== void 0) {
-					await mountRemote(pluginCtx);
-					directoryPickerRemote = pluginCtx.get("remote.directoryPicker");
-				}
-				if (directoryPickerRemote === void 0 || typeof directoryPickerRemote.pick !== "function") {
-					patchExportRequest({ error: t("export.pickerUnavailable") });
-					return;
-				}
-				const call = await callHost(() => directoryPickerRemote.pick());
-				if (!call.ok) throw new Error(reasonOfExport(call.message, t));
-				const picked = call.value;
-				if (typeof picked !== "string" || picked === "") return;
-				patchExportRequest({ directory: picked, error: "" });
+				const picked = await pickDirectory(t);
+				if (picked !== void 0) patchExportRequest({ directory: picked, error: "" });
 			} catch (reason) {
 				patchExportRequest({ error: reason instanceof Error ? reason.message : String(reason) });
 			}
+		}
+
+		/**
+		 * Render one set of messages and hand it to one outlet — the single implementation behind both surfaces
+		 * (the dialog and the in-panel selection mode).
+		 *
+		 * @param outlet - `copy`, `md`, `html`, or `print`.
+		 * @param sessionId - the session the messages came from.
+		 * @param title - the session title used for the document heading and the file name.
+		 * @param t - string function.
+		 * @param messages - the `{ seq, role, time, text }` messages to export.
+		 * @param directory - the folder for a written file (`""` means the host default).
+		 * @returns `{ kind, messages, characters, path }`, where kind is `copy`, `print`, or `file`.
+		 * @throws when the outlet failed (the caller decides where to show the reason).
+		 */
+		async function performExport(outlet, sessionId, title, t, messages, directory) {
+			const meta = {
+				title: typeof title === "string" && title.trim() !== "" ? title.trim() : sessionId,
+				sessionId,
+				cwd: sessionRowValue(sessionId, "cwd"),
+				exportedAt: formatTime(Date.now())
+			};
+			if (outlet === "copy") {
+				const markdown = historyToMarkdown(messages, meta, t);
+				await primitives.writeClipboard(markdown);
+				return { kind: "copy", messages: messages.length, characters: markdown.length, path: "" };
+			}
+			if (outlet === "print") {
+				printHtml(historyToHtml(messages, meta, t));
+				return { kind: "print", messages: messages.length, characters: 0, path: "" };
+			}
+			if (sessionMenuRemote === void 0 && pluginCtx !== void 0) await mountRemote(pluginCtx);
+			const content = outlet === "html" ? historyToHtml(messages, meta, t) : historyToMarkdown(messages, meta, t);
+			const fileName = `${exportBaseName(meta.title, sessionId, Date.now())}.${outlet === "html" ? "html" : "md"}`;
+			const written = await callHost(() => sessionMenuRemote.writeExportFile(directory, fileName, content));
+			if (!written.ok) throw new Error(reasonOfExport(written.message, t));
+			const value = written.value;
+			if (value === null || typeof value !== "object" || value.ok !== true) throw new Error(reasonOfExport(businessFailure(value, t), t));
+			return { kind: "file", messages: messages.length, characters: content.length, path: typeof value.path === "string" ? value.path : "" };
 		}
 
 		/**
@@ -2671,39 +2758,10 @@ window.__ModuleLoader__.load({
 				return;
 			}
 			patchExportRequest({ busy: true, error: "" });
-			const meta = {
-				title: typeof request.title === "string" && request.title.trim() !== "" ? request.title.trim() : request.sessionId,
-				sessionId: request.sessionId,
-				cwd: sessionRowValue(request.sessionId, "cwd"),
-				exportedAt: formatTime(Date.now())
-			};
 			try {
-				if (request.outlet === "copy") {
-					const markdown = historyToMarkdown(messages, meta, t);
-					await primitives.writeClipboard(markdown);
-					closeExportRequest();
-					publishExportResult({ kind: "copy", messages: messages.length, characters: markdown.length, path: "" });
-					return;
-				}
-				if (request.outlet === "print") {
-					printHtml(historyToHtml(messages, meta, t));
-					closeExportRequest();
-					return;
-				}
-				if (sessionMenuRemote === void 0 && pluginCtx !== void 0) await mountRemote(pluginCtx);
-				const content = request.outlet === "html" ? historyToHtml(messages, meta, t) : historyToMarkdown(messages, meta, t);
-				const fileName = `${exportBaseName(meta.title, request.sessionId, Date.now())}.${request.outlet === "html" ? "html" : "md"}`;
-				const written = await callHost(() => sessionMenuRemote.writeExportFile(request.directory, fileName, content));
-				if (!written.ok) throw new Error(reasonOfExport(written.message, t));
-				const value = written.value;
-				if (value === null || typeof value !== "object" || value.ok !== true) throw new Error(reasonOfExport(businessFailure(value, t), t));
+				const outcome = await performExport(request.outlet, request.sessionId, request.title, t, messages, request.directory);
 				closeExportRequest();
-				publishExportResult({
-					kind: "file",
-					messages: messages.length,
-					characters: content.length,
-					path: typeof value.path === "string" ? value.path : ""
-				});
+				if (outcome.kind !== "print") publishExportResult(outcome);
 			} catch (reason) {
 				patchExportRequest({ busy: false, error: reason instanceof Error ? reason.message : String(reason) });
 			}
@@ -2722,12 +2780,19 @@ window.__ModuleLoader__.load({
 			return row === void 0 || row === null ? void 0 : row[field];
 		}
 
-		/** Menu item: export (submenu: copy as Markdown / export .md / export HTML / print). */
+		/** Menu item: export (submenu: select in the conversation / copy as Markdown / export .md / export HTML / print). */
 		function ExportSubmenuMenuItem({ sessionId, displayTitle, useMenuOpenState, t }) {
 			const enabled = useItems().export !== false;
 			if (!enabled) return null;
 			const title = typeof displayTitle === "string" && displayTitle.trim() !== "" ? displayTitle : sessionId;
 			const items = [{
+				key: "panel",
+				label: t("menu.exportPanel"),
+				icon: h(primitives.IconCheckOutlineRegular),
+				run: () => {
+					enterSelectionMode(sessionId, t);
+				}
+			}, {
 				key: "copy",
 				label: t("menu.exportCopyMarkdown"),
 				icon: h(primitives.IconCopyOutlineRegular),
@@ -2857,6 +2922,8 @@ window.__ModuleLoader__.load({
 				open: true,
 				onClose: closeExportRequest,
 				closeLabel: t("close"),
+				className: "dsm-export-modal",
+				contentClassName: "dsm-export-content",
 				title: t("export.title"),
 				description: ready ? t("export.selected", { selected: request.selected.size, total: request.messages.length }) : t("export.loading"),
 				footer: h(Fragment, null,
@@ -2898,6 +2965,711 @@ window.__ModuleLoader__.load({
 					ready && request.error !== "" && h("div", { className: "dsm-error-text", role: "alert", key: "error" }, request.error)
 				]
 			});
+		}
+		// #endregion
+
+		// #region Message selection mode
+		/**
+		 * Selection mode turns the conversation itself into the picker: every message row grows a checkbox, a bar
+		 * floats over the transcript with the count, the range shortcuts and the four outlets, and Esc leaves.
+		 *
+		 * The chat flow has no per-message seat a checkbox could be registered into — `conversation.chat.node` is a
+		 * keyed seat with replacement semantics, so hosting a control there means redrawing the bubble (see
+		 * research/R4-message-export.md §A1/A4). The row element itself therefore carries the checkbox, anchored on
+		 * the attributes ui-chat renders explicitly instead of on a hashed CSS-module class name.
+		 *
+		 * The mode only exists while it is on: the observer, the checkboxes and the bar all come and go with
+		 * `selectionMode.active`, so the transcript a reader does not export from is the platform's own.
+		 */
+		const CHAT_ROW_SELECTOR = "[data-chat-flow-kind]";
+		const ROW_FLOW_KEY_ATTR = "data-chat-flow-key";
+		const ROW_NODE_KEY_ATTR = "data-chat-node-key";
+		const ROW_KIND_ATTR = "data-chat-flow-kind";
+		/** Present (as `true`) on a row the collapsed process group keeps out of sight. */
+		const ROW_HIDDEN_ATTR = "data-turn-process-hidden";
+		/** Set on a row this plugin has augmented; the stylesheet hangs the checkbox gutter off it. */
+		const ROW_MARK_ATTR = "data-session-menu-selectable";
+		const ROW_CHECKBOX_ATTR = "data-session-menu-checkbox";
+
+		/**
+		 * Row kind → export role family. Only the two kinds that carry正文 get a checkbox, because the document
+		 * holds the conversation and nothing else (see the export notes in DESIGN.md): a tick on a tool row would
+		 * promise a line that never appears.
+		 *
+		 * Every other conversation row (tool-call, steering, turn-process, turn-tail, model-retry, turn-error, …)
+		 * still gets the gutter mark, so the bubbles keep one left edge while the mode is on.
+		 */
+		const ROW_FLOW_FAMILIES = {
+			user: "user",
+			"assistant-step": "assistant"
+		};
+
+		/** Durable event type → the same families, for the DOM-order fallback below. */
+		const EVENT_FLOW_FAMILIES = {
+			"user/message": "user",
+			"assistant/message": "assistant"
+		};
+
+		/** The four outlets of one export, in the same order the session menu lists them. */
+		const SELECTION_OUTLETS = [
+			["copy", "menu.exportCopyMarkdown"],
+			["md", "menu.exportMarkdown"],
+			["html", "menu.exportHtml"],
+			["print", "menu.exportPrint"]
+		];
+
+		/**
+		 * Whether the picker is armed: `{ active, sessionId, total, outlet, directory, busy, error }`.
+		 *
+		 * `total` is how many tickable rows are on screen, published by the installer because it is the only place
+		 * that sees the transcript. Replaced wholesale rather than mutated, for `useSyncExternalStore`.
+		 */
+		let selectionMode = {
+			active: false,
+			sessionId: void 0,
+			total: 0,
+			outlet: "copy",
+			directory: "",
+			busy: false,
+			error: ""
+		};
+		const selectionModeListeners = new Set();
+
+		function subscribeSelectionMode(listener) {
+			selectionModeListeners.add(listener);
+			return () => {
+				selectionModeListeners.delete(listener);
+			};
+		}
+
+		function readSelectionMode() {
+			return selectionMode;
+		}
+
+		function publishSelectionMode() {
+			for (const listener of [...selectionModeListeners]) listener();
+		}
+
+		/** Replace part of the mode state; every listener wakes once. */
+		function patchSelectionMode(patch) {
+			selectionMode = { ...selectionMode, ...patch };
+			publishSelectionMode();
+		}
+
+		/** React subscription hook that reads the current mode state. */
+		function useSelectionMode() {
+			return React.useSyncExternalStore(subscribeSelectionMode, readSelectionMode, readSelectionMode);
+		}
+
+		/**
+		 * The ticked rows, owned by one session: `{ sessionId, keys }`.
+		 *
+		 * Keys are the engine-owned `data-chat-node-key` values, which survive re-renders, folds and paging, so a
+		 * tick comes back when its row is mounted again. The object is replaced rather than mutated because the bar
+		 * reads it through `useSyncExternalStore`, which compares snapshots by identity.
+		 */
+		let selection = { sessionId: void 0, keys: new Set() };
+		const selectionListeners = new Set();
+
+		function subscribeSelection(listener) {
+			selectionListeners.add(listener);
+			return () => {
+				selectionListeners.delete(listener);
+			};
+		}
+
+		function readSelection() {
+			return selection;
+		}
+
+		function publishSelection() {
+			for (const listener of [...selectionListeners]) listener();
+		}
+
+		/** React subscription hook that reads the current selection. */
+		function useSelection() {
+			return React.useSyncExternalStore(subscribeSelection, readSelection, readSelection);
+		}
+
+		/**
+		 * Point the selection at one session, dropping every tick when the main view moved to another one: a node
+		 * key means nothing outside the session it was ticked in, and the transcript on screen is that session's.
+		 *
+		 * @param sessionId - the main view session, undefined when no session is open.
+		 * @returns whether the owner changed (the caller drops the now-stale checkboxes on true).
+		 */
+		function ownSelection(sessionId) {
+			if (selection.sessionId === sessionId) return false;
+			selection = { sessionId, keys: new Set() };
+			publishSelection();
+			return true;
+		}
+
+		/**
+		 * Tick or untick one row.
+		 *
+		 * The session is the one the checkbox was mounted for, not the one on screen at click time: both are the
+		 * same in normal use, and where they differ (a click landing across a session switch) the tick belongs to
+		 * the transcript the user actually saw, never to the session that replaced it.
+		 *
+		 * @param sessionId - the session whose transcript the row belongs to.
+		 * @param key - the row's `data-chat-node-key`.
+		 */
+		function toggleSelectedKey(sessionId, key) {
+			if (typeof key !== "string" || key === "") return;
+			if (sessionId === void 0 || sessionId !== selection.sessionId) return;
+			const keys = new Set(selection.keys);
+			if (keys.has(key)) keys.delete(key);
+			else keys.add(key);
+			selection = { sessionId, keys };
+			publishSelection();
+		}
+
+		/** Drop every tick, keeping the owner (clearing is not a session switch). */
+		function clearSelection() {
+			if (selection.keys.size === 0) return;
+			selection = { sessionId: selection.sessionId, keys: new Set() };
+			publishSelection();
+		}
+
+		/** Replace the ticked set in one step (the range shortcuts); the owner is the mode's session. */
+		function setSelectedKeys(keys) {
+			const sessionId = selectionMode.sessionId ?? selection.sessionId;
+			if (sessionId === void 0) return;
+			selection = { sessionId, keys: new Set(keys) };
+			publishSelection();
+			if (selectionMode.error !== "") patchSelectionMode({ error: "" });
+		}
+
+		/** Read one attribute; a node that cannot answer reads as absent. */
+		function attrOf(node, name) {
+			return typeof node?.getAttribute === "function" ? node.getAttribute(name) : null;
+		}
+
+		/** Whether a row is collapsed out of sight (a folded process member, or an upstream `hidden` node). */
+		function rowIsHidden(row) {
+			if (attrOf(row, ROW_HIDDEN_ATTR) !== null) return true;
+			if (attrOf(row, "hidden") !== null) return true;
+			return row.hidden === true;
+		}
+
+		/** The export family of a row, or undefined when the row stands for no message. */
+		function rowFlowFamily(row) {
+			const kind = attrOf(row, ROW_KIND_ATTR);
+			return typeof kind === "string" && Object.hasOwn(ROW_FLOW_FAMILIES, kind) ? ROW_FLOW_FAMILIES[kind] : void 0;
+		}
+
+		/**
+		 * Every transcript row in the document, in DOM order — which is log order.
+		 *
+		 * Rows of other panels never carry `data-chat-flow-kind`, and the app renders one transcript (the main
+		 * view's), so this list is the main view session's rows.
+		 *
+		 * @returns the rows.
+		 */
+		function transcriptRows() {
+			if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return [];
+			try {
+				return [...document.querySelectorAll(CHAT_ROW_SELECTOR)];
+			} catch (_error) {
+				return [];
+			}
+		}
+
+		/** The rows a checkbox belongs on: they stand for one message and are not folded away. */
+		function tickableRows() {
+			const rows = [];
+			for (const row of transcriptRows()) {
+				const key = attrOf(row, ROW_NODE_KEY_ATTR);
+				if (typeof key !== "string" || key === "" || rowFlowFamily(row) === void 0 || rowIsHidden(row)) continue;
+				rows.push(row);
+			}
+			return rows;
+		}
+
+		/** Enter selection mode for one session; refuses when the transcript on screen is another session's. */
+		function enterSelectionMode(sessionId, t) {
+			if (typeof sessionId !== "string" || sessionId === "") return false;
+			if (currentMainSessionId() !== sessionId) {
+				showOpenFailure(t("select.notOpen"));
+				return false;
+			}
+			ownSelection(sessionId);
+			selectionMode = { ...selectionMode, active: true, sessionId, outlet: "copy", directory: "", busy: false, error: "" };
+			publishSelectionMode();
+			return true;
+		}
+
+		/** Leave selection mode, dropping every tick with it. */
+		function exitSelectionMode() {
+			if (selectionMode.active !== true) return;
+			selectionMode = { ...selectionMode, active: false, sessionId: void 0, total: 0, busy: false, error: "" };
+			publishSelectionMode();
+			clearSelection();
+		}
+
+		/** Select every message currently mounted (the loaded transcript; older pages were never rendered). */
+		function selectAllRows() {
+			setSelectedKeys(tickableRows().map((row) => attrOf(row, ROW_NODE_KEY_ATTR)));
+		}
+
+		/** Drop every tick without leaving the mode. */
+		function selectNoRows() {
+			setSelectedKeys([]);
+		}
+
+		/**
+		 * The transcript's scroll container: the nearest ancestor of a row that scrolls vertically.
+		 *
+		 * ui-chat carries no attribute that names the scroller on every kernel version, so this asks the computed
+		 * style instead of guessing a class name.
+		 *
+		 * @returns the element, or null when the rows or the styles are not available.
+		 */
+		function transcriptScroller() {
+			const rows = transcriptRows();
+			if (rows.length === 0) return null;
+			if (typeof getComputedStyle !== "function") return null;
+			let node = rows[0].parentElement ?? null;
+			while (node !== null && node !== void 0) {
+				let overflow = "";
+				try {
+					overflow = getComputedStyle(node)?.overflowY ?? "";
+				} catch (_error) {
+					overflow = "";
+				}
+				if (overflow === "auto" || overflow === "scroll" || overflow === "overlay") return node;
+				if (node === document.body) break;
+				node = node.parentElement ?? null;
+			}
+			return null;
+		}
+
+		/**
+		 * Select everything from the top of the transcript down to the bottom of the visible area.
+		 *
+		 * With no scroller to measure against it selects what is loaded, which is the same answer whenever nothing
+		 * is scrolled — and the mode's only other option would be refusing to do anything.
+		 */
+		function selectThroughViewport() {
+			const rows = tickableRows();
+			const scroller = transcriptScroller();
+			if (rows.length === 0) return;
+			const box = scroller === null || typeof scroller.getBoundingClientRect !== "function" ? null : scroller.getBoundingClientRect();
+			const bottom = box !== null && typeof box?.bottom === "number" ? box.bottom : Number.POSITIVE_INFINITY;
+			const keys = [];
+			for (const row of rows) {
+				const rect = typeof row.getBoundingClientRect === "function" ? row.getBoundingClientRect() : null;
+				const top = rect !== null && typeof rect?.top === "number" ? rect.top : Number.NEGATIVE_INFINITY;
+				if (top > bottom) break;
+				keys.push(attrOf(row, ROW_NODE_KEY_ATTR));
+			}
+			setSelectedKeys(keys);
+		}
+
+		/**
+		 * Mount one checkbox on every selectable row of the main view session, but only while the mode is armed.
+		 *
+		 * Same observer-and-rAF shape as `installHeaderButton`, with one difference that matters: rows are keyed by
+		 * their own node key, so a re-render, a fold or a page of new rows costs a check per row instead of a
+		 * re-scan of the transcript. Hidden rows and rows that stand for no message are skipped — a tick on a row
+		 * the user cannot see would export something they never chose.
+		 *
+		 * @param ctx - the client plugin context (used to read the row label).
+		 * @returns a cleanup function that removes every checkbox, drops the row marks and disconnects the observer.
+		 */
+		function installSelectionControls(ctx) {
+			if (typeof document === "undefined" || document.body === void 0 || document.body === null) return () => {};
+			const bound = typeof ctx.locale?.bind === "function" ? ctx.locale.bind(NS) : null;
+			const labelOf = () => (bound === null ? "Select message" : bound("select.toggle"));
+			/** Row identity → its checkbox. A node can be laid out as several group rows, so the key is the row's own flow key. */
+			const boxes = new Map();
+			/** Rows carrying the gutter mark, so the transcript keeps one left edge whether or not a row is tickable. */
+			const marked = new Set();
+			let observer = null;
+			let frame = 0;
+			let watching = false;
+
+			const unmount = (identity) => {
+				const box = boxes.get(identity);
+				if (box === void 0) return;
+				boxes.delete(identity);
+				box.remove();
+			};
+			const unmountAll = () => {
+				for (const identity of [...boxes.keys()]) unmount(identity);
+				for (const row of [...marked]) {
+					if (typeof row.removeAttribute === "function") row.removeAttribute(ROW_MARK_ATTR);
+					marked.delete(row);
+				}
+			};
+			const mount = (row, identity, key, sessionId) => {
+				const box = document.createElement("input");
+				box.type = "checkbox";
+				box.className = "dsm-row-check";
+				box.setAttribute(ROW_CHECKBOX_ATTR, "");
+				box.setAttribute("aria-label", labelOf());
+				box.checked = selection.keys.has(key);
+				box.addEventListener("click", (event) => {
+					/* The row may carry its own click handlers (open the session, fold the turn): a tick must not trigger them. */
+					event.stopPropagation();
+					toggleSelectedKey(sessionId, key);
+				});
+				row.appendChild(box);
+				boxes.set(identity, box);
+			};
+			const sync = () => {
+				const mode = selectionMode;
+				if (mode.active !== true) return;
+				const sessionId = currentMainSessionId();
+				if (sessionId === void 0 || sessionId !== mode.sessionId) {
+					/* The transcript on screen is no longer the one these checkboxes belong to. */
+					exitSelectionMode();
+					return;
+				}
+				const live = new Set();
+				const keys = new Set();
+				for (const row of tickableRows()) {
+					const key = attrOf(row, ROW_NODE_KEY_ATTR);
+					keys.add(key);
+					const identity = attrOf(row, ROW_FLOW_KEY_ATTR) ?? key;
+					live.add(identity);
+					const box = boxes.get(identity);
+					if (box === void 0 || box.parentNode !== row) {
+						/* A row that came back (fold, page, display mode) is a new element; the box follows it. */
+						unmount(identity);
+						mount(row, identity, key, mode.sessionId);
+						continue;
+					}
+					/* The shared selection can change under a row that stayed in place. */
+					box.checked = selection.keys.has(key);
+				}
+				for (const identity of [...boxes.keys()]) if (!live.has(identity)) unmount(identity);
+				/* The gutter belongs to every conversation row, tickable or not; prune the ones that left the DOM. */
+				const present = new Set(transcriptRows());
+				for (const row of [...marked]) {
+					if (present.has(row)) continue;
+					if (typeof row.removeAttribute === "function") row.removeAttribute(ROW_MARK_ATTR);
+					marked.delete(row);
+				}
+				for (const row of present) {
+					if (rowIsHidden(row) || marked.has(row)) continue;
+					row.setAttribute(ROW_MARK_ATTR, "");
+					marked.add(row);
+				}
+				if (mode.total !== keys.size) patchSelectionMode({ total: keys.size });
+			};
+			/** The transcript changes on every frame while output streams, so only changes that can affect a row are worth syncing. */
+			const relevant = (records) => {
+				for (const record of records) {
+					if (attrOf(record.target, ROW_CHECKBOX_ATTR) !== null) continue;
+					const nodes = [...(record.addedNodes ?? []), ...(record.removedNodes ?? [])];
+					for (const node of nodes) {
+						if (node === null || node === void 0 || node.nodeType !== 1) continue;
+						if (attrOf(node, ROW_CHECKBOX_ATTR) !== null) continue;
+						if (attrOf(node, ROW_NODE_KEY_ATTR) !== null) return true;
+						if (typeof node.querySelector === "function" && node.querySelector(CHAT_ROW_SELECTOR) !== null) return true;
+					}
+				}
+				return false;
+			};
+			const schedule = () => {
+				if (typeof requestAnimationFrame !== "function") {
+					sync();
+					return;
+				}
+				if (frame !== 0) return;
+				frame = requestAnimationFrame(() => {
+					frame = 0;
+					sync();
+				});
+			};
+			const start = () => {
+				if (watching) return;
+				watching = true;
+				if (typeof MutationObserver === "function") {
+					observer = new MutationObserver((records) => {
+						if (relevant(records)) schedule();
+					});
+					observer.observe(document.body, { childList: true, subtree: true });
+				}
+				sync();
+			};
+			const stop = () => {
+				watching = false;
+				if (observer !== null) {
+					observer.disconnect();
+					observer = null;
+				}
+				unmountAll();
+			};
+			const unsubscribeMode = subscribeSelectionMode(() => {
+				if (selectionMode.active === true) start();
+				else stop();
+				schedule();
+			});
+			const unsubscribeSelection = subscribeSelection(schedule);
+			/* The session list pushes on every change, a main view switch included, which is the one case the
+			   transcript's own mutations can miss (nothing is removed if the rows happen to be reused). */
+			const unsubscribeSessions = sessionsList !== void 0 && typeof sessionsList.subscribe === "function" ? sessionsList.subscribe(schedule) : null;
+			if (selectionMode.active === true) start();
+			return () => {
+				if (typeof unsubscribeSessions === "function") unsubscribeSessions();
+				unsubscribeSelection();
+				unsubscribeMode();
+				if (frame !== 0 && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+				stop();
+			};
+		}
+
+		/**
+		 * Keep only the records the user ticked.
+		 *
+		 * This is the whole of the selection-mode difference: the renderers and the outlets are handed the same
+		 * records the dialog path gets, just fewer of them.
+		 *
+		 * @param records - `session/page` records, as `readSessionHistory` returns them.
+		 * @param seqs - the durable seq values to keep.
+		 * @returns the kept records.
+		 */
+		function filterRecordsToSelection(records, seqs) {
+			if (seqs === void 0 || typeof seqs.has !== "function" || seqs.size === 0) return [];
+			return records.filter((record) => typeof record?.event?.seq === "number" && seqs.has(record.event.seq));
+		}
+
+		/**
+		 * Read the durable event seq off one resolved chat node.
+		 *
+		 * For the kinds whose node is created straight from an event, `anchorSeq` *is* that event's seq: `user` and
+		 * `steering` come from one `user/message`, `tool-call` from one `tool/call`.
+		 *
+		 * `assistant-step` is the exception, and it is why this is a function instead of a field read: that node is
+		 * assembled from a whole step, and its anchor is the first *visible stream chunk* (`assistant/live-chunk`),
+		 * which no export ever emits — filtering the log by it would drop the message instead of keeping it. The
+		 * settled assistant message carries its own durable seq at `data.finalNode.seq` (finalNode *is* the
+		 * `assistant/message` event), so that is what a ticked assistant row resolves to. A step that never settled
+		 * has no durable message at all: returning nothing hands that row to the DOM fallback rather than guessing.
+		 *
+		 * @param node - a Chat target node from the conversation snapshot.
+		 * @returns the durable seq, or undefined when the node does not stand for one.
+		 */
+		function nodeDurableSeq(node) {
+			const settled = node?.data?.finalNode?.seq;
+			if (node?.kind === "assistant-step") return typeof settled === "number" && Number.isFinite(settled) ? settled : void 0;
+			const anchor = node?.anchorSeq;
+			return typeof anchor === "number" && Number.isFinite(anchor) ? anchor : void 0;
+		}
+
+		/**
+		 * Key → seq, route 1: the kernel's own conversation service.
+		 *
+		 * `uiConversation` is a plain Cordis service (`super(ctx, "uiConversation")`, no isolate in that bundle),
+		 * `binding(sessionId)` hands back the session's conversation, and the `chat` target snapshot holds the very
+		 * nodes the transcript renders. Each of those nodes stands for one durable event (see `nodeDurableSeq`),
+		 * and that event seq is exactly what the export filters on.
+		 *
+		 * Everything is probed: the service is absent on an older kernel, `binding()` throws for a session that is
+		 * not active, and the snapshot is empty before the chat view is built. Any of those returns what could be
+		 * resolved — the caller falls back to the DOM route for the keys left over, instead of failing the export.
+		 *
+		 * @param sessionId - the session being exported.
+		 * @param keys - the ticked node keys.
+		 * @returns a key → seq map, possibly empty, never throwing.
+		 */
+		function resolveKeysViaService(sessionId, keys) {
+			const resolved = new Map();
+			try {
+				const service = pluginCtx?.get?.("uiConversation");
+				if (service === void 0 || service === null || typeof service.binding !== "function") return resolved;
+				const nodes = service.binding(sessionId)?.target?.("chat")?.getSnapshot?.()?.nodes;
+				if (nodes === void 0 || nodes === null) return resolved;
+				for (const key of keys) {
+					const node = typeof nodes.get === "function" ? nodes.get(key) : nodes.source?.(key)?.getSnapshot?.();
+					const seq = nodeDurableSeq(node);
+					if (seq !== void 0) resolved.set(key, seq);
+				}
+			} catch (_error) {
+				/* An unreachable service is the documented fallback, not an error the user should ever see. */
+			}
+			return resolved;
+		}
+
+		/**
+		 * Key → seq, route 2: pair rows with events by ordinal, per conversation family.
+		 *
+		 * DOM order is log order, and both sides skip what the other skips: a row exists for a node the kernel
+		 * materialized, and only events that produce an export message take part (which is also what makes the
+		 * hidden rows line up — a node with nothing to show is the one with no text to export). So the n-th
+		 * tickable `user` row is the n-th `user/message` event, and likewise for assistants and tool calls.
+		 *
+		 * Deliberately an approximation: rows and events only cover what is loaded, and this route is here for the
+		 * kernels where the service above cannot be reached. The export only ever drops records, so a drift shows
+		 * up as a missing line, never as someone else's message.
+		 *
+		 * @param rows - transcript rows, in DOM order.
+		 * @param records - the session history from `readSessionHistory`.
+		 * @returns a key → seq map.
+		 */
+		function alignRowsToSeqs(rows, records) {
+			const queues = { user: [], assistant: [] };
+			for (const record of records) {
+				if (record === null || typeof record !== "object" || record.type !== "event") continue;
+				const event = record.event;
+				if (event === null || typeof event !== "object" || typeof event.seq !== "number") continue;
+				const family = Object.hasOwn(EVENT_FLOW_FAMILIES, event.type) ? EVENT_FLOW_FAMILIES[event.type] : void 0;
+				if (family === void 0 || eventToExportMessage(event) === void 0) continue;
+				queues[family].push(event.seq);
+			}
+			const cursors = { user: 0, assistant: 0 };
+			const aligned = new Map();
+			for (const row of rows) {
+				if (rowIsHidden(row)) continue;
+				const family = rowFlowFamily(row);
+				const key = attrOf(row, ROW_NODE_KEY_ATTR);
+				if (family === void 0 || typeof key !== "string" || key === "") continue;
+				/* One node can be laid out as several group rows; it still stands for one event. */
+				if (aligned.has(key)) continue;
+				const seq = queues[family][cursors[family]];
+				if (seq === void 0) continue;
+				cursors[family] += 1;
+				aligned.set(key, seq);
+			}
+			return aligned;
+		}
+
+		/**
+		 * Resolve the ticked keys to durable seq values, preferring the service and falling back to the DOM.
+		 *
+		 * @param sessionId - the session being exported.
+		 * @param keys - the ticked node keys.
+		 * @param records - the history the caller already read, so the fallback does not read it a second time.
+		 * @returns the seq values; never throws.
+		 */
+		function resolveSelectionSeqs(sessionId, keys, records) {
+			const resolved = resolveKeysViaService(sessionId, keys);
+			if (resolved.size < keys.size) {
+				const aligned = alignRowsToSeqs(transcriptRows(), records);
+				for (const key of keys) {
+					if (resolved.has(key)) continue;
+					const seq = aligned.get(key);
+					if (seq !== void 0) resolved.set(key, seq);
+				}
+			}
+			return new Set(resolved.values());
+		}
+
+		/** Fill the mode's destination from the picker (only the two file outlets need one). */
+		async function chooseModeDirectory(t) {
+			if (selectionMode.active !== true || selectionMode.busy === true) return;
+			try {
+				const picked = await pickDirectory(t);
+				if (picked !== void 0) patchSelectionMode({ directory: picked, error: "" });
+			} catch (reason) {
+				patchSelectionMode({ error: reason instanceof Error ? reason.message : String(reason) });
+			}
+		}
+
+		/**
+		 * Export the ticked rows through the same four outlets the session menu offers.
+		 *
+		 * On success the mode closes first, so the outcome overlay is the only thing left on screen; on failure the
+		 * bar keeps the ticks and shows the reason, because re-ticking them would be the expensive part.
+		 *
+		 * @param t - string function.
+		 */
+		async function runModeExport(t) {
+			const mode = selectionMode;
+			if (mode.active !== true || mode.busy === true) return;
+			const sessionId = mode.sessionId;
+			const keys = new Set(selection.keys);
+			if (sessionId === void 0 || keys.size === 0) {
+				patchSelectionMode({ error: t("select.nothing") });
+				return;
+			}
+			patchSelectionMode({ busy: true, error: "" });
+			try {
+				const history = await readSessionHistory(sessionId);
+				if (!history.ok) throw new Error(reasonOfExport(history.message, t));
+				const seqs = resolveSelectionSeqs(sessionId, keys, history.records);
+				if (seqs.size === 0) throw new Error(t("select.unresolved"));
+				const messages = recordsToMessages(filterRecordsToSelection(history.records, seqs));
+				if (messages.length === 0) throw new Error(t("export.empty"));
+				const rowTitle = sessionRowValue(sessionId, "displayTitle");
+				const title = typeof rowTitle === "string" && rowTitle.trim() !== "" ? rowTitle : sessionId;
+				const outcome = await performExport(mode.outlet, sessionId, title, t, messages, mode.directory);
+				exitSelectionMode();
+				if (outcome.kind !== "print") publishExportResult(outcome);
+			} catch (reason) {
+				patchSelectionMode({ busy: false, error: reason instanceof Error ? reason.message : String(reason) });
+			}
+		}
+
+		/**
+		 * Floating bar for selection mode: what is ticked, the range shortcuts, the four outlets and the way out.
+		 *
+		 * Mounted on `shell.overlay` like the export result dialog — it has to outlive the menu that armed the mode,
+		 * and it sits above the composer so the transcript stays readable while ticking.
+		 */
+		function SessionSelectionBar({ t }) {
+			const mode = useSelectionMode();
+			const current = useSelection();
+			const active = mode.active === true;
+			React.useEffect(() => {
+				if (!active) return void 0;
+				if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
+				const onKey = (event) => {
+					if (event?.key === "Escape") exitSelectionMode();
+				};
+				window.addEventListener("keydown", onKey);
+				return () => {
+					if (typeof window.removeEventListener === "function") window.removeEventListener("keydown", onKey);
+				};
+			}, [active]);
+			if (!active) return null;
+			const count = current.keys.size;
+			const total = mode.total === 0 ? count : mode.total;
+			const chip = (label, onClick, title, key) => h("button", {
+				type: "button",
+				key,
+				className: "dsm-export-range",
+				title: title ?? label,
+				disabled: mode.busy,
+				onClick
+			}, label);
+			const formatButton = (key, outlet) => h("button", {
+				type: "button",
+				key: outlet,
+				className: `dsm-export-format${mode.outlet === outlet ? " dsm-export-format-on" : ""}`,
+				disabled: mode.busy,
+				onClick: () => patchSelectionMode({ outlet, error: "" })
+			}, t(key));
+			const folderNeeded = mode.outlet === "md" || mode.outlet === "html";
+			return h("div", {
+				className: "dsm-selection-bar",
+				role: "toolbar",
+				"aria-label": t("select.mode")
+			},
+				h("span", { className: "dsm-selection-count" }, t("select.count", { n: count, total })),
+				chip(t("select.all"), selectAllRows, t("select.allHint"), "all"),
+				chip(t("select.none"), selectNoRows, t("select.none"), "none"),
+				chip(t("select.through"), selectThroughViewport, t("select.throughHint"), "through"),
+				h("span", { className: "dsm-selection-rule", "aria-hidden": "true" }),
+				SELECTION_OUTLETS.map(([outlet, label]) => formatButton(label, outlet)),
+				folderNeeded ? chip(mode.directory === "" ? t("export.chooseFolder") : mode.directory, () => {
+					void chooseModeDirectory(t);
+				}, mode.directory === "" ? t("export.destinationDefault") : mode.directory, "folder") : null,
+				h(primitives.Button, {
+					variant: "outline",
+					disabled: mode.busy || count === 0,
+					onClick: () => {
+						void runModeExport(t);
+					}
+				}, h("span", { className: "dsm-selection-primary" }, t("select.export", { n: count }))),
+				h(primitives.Button, {
+					variant: "outline",
+					onClick: exitSelectionMode
+				}, t("select.cancel")),
+				mode.error === "" ? null : h("div", { className: "dsm-selection-error", role: "alert" }, mode.error));
 		}
 		// #endregion
 
@@ -3128,6 +3900,12 @@ window.__ModuleLoader__.load({
 					order: 63,
 					locale: NS
 				}, ExportResultDialog);
+				yield ctx.slots.register({
+					name: "shell.overlay",
+					id: "session-menu-selection-bar",
+					order: 64,
+					locale: NS
+				}, SessionSelectionBar);
 			});
 
 			ctx.slots.inject("sidebar.workspaces.session.menu.item", function* () {
@@ -3176,6 +3954,10 @@ window.__ModuleLoader__.load({
 			});
 
 			ctx.effect(() => installHeaderButton(ctx), `${PKG}: header button`);
+
+			/* Selection mode is off in normal use: the effect is always mounted, but the observer, the checkboxes and
+			   the bar itself only exist while the mode is armed (see the "Message selection mode" region). */
+			ctx.effect(() => installSelectionControls(ctx), `${PKG}: message selection`);
 
 			ctx.slots.inject("sidebar.workspaces.session.row.action", function* () {
 				yield ctx.slots.register({
