@@ -1,10 +1,13 @@
 - insert:
     - id: dsh-session-menu
       name: 'dsh-session-menu'
-      # 「打开方式」的应用清单。不写就用 index.js 的 DEFAULT_DEVELOPER_APPS（IDE → AI 助手 → 终端）。
-      # kind 只影响可读性（editor / ai / terminal 都行）；paths 是同一项的候选 .app 绝对路径，
+      # 「打开方式」的应用清单。不写就用按平台的内置清单（macOS 是 DARWIN_DEVELOPER_APPS，
+      # Windows 是 WINDOWS_DEVELOPER_APPS：IDE → AI 助手 → 终端）。
+      # kind 只影响可读性；Windows 上它还决定启动方式（editor / fileManager / terminal）。
+      # paths 是候选的绝对路径（macOS 是 .app，Windows 是 .exe 或用 %VAR% 模板），
       # 命中第一个存在的就把那一项列进菜单。
       # ⚠️ config 是**整体替换**，不是追加：取消注释后，想要的每一项都得写上。
+      # ⚠️ 两个平台的路径互不通用：/Applications 在 Windows 上匹配不到，%LOCALAPPDATA% 在 macOS 上也是。
       # config:
       #   applications:
       #     - kind: editor
@@ -41,3 +44,16 @@
       #     - kind: terminal
       #       paths:
       #         - /System/Applications/Utilities/Terminal.app
+      #
+      # Windows 上同一段换成 .exe 绝对路径或 %VAR% 模板：
+      # config:
+      #   applications:
+      #     - kind: fileManager
+      #       paths:
+      #         - '%SYSTEMROOT%\explorer.exe'
+      #     - kind: editor
+      #       paths:
+      #         - '%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe'
+      #     - kind: terminal
+      #       paths:
+      #         - '%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe'

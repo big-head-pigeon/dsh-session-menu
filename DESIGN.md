@@ -190,3 +190,11 @@ P2/P3 要用的三份契约已按**运行中的宿主**核对过一遍（`cordis
 | typert FACE 描述符形状 | `@michengai/dsh-archive-manager/lib/workspace.js:188-208` |
 | 客户端 bundle 形态与 9 个可 require 基线 | `@deepseek-ai/dsh-client-modules/lib/client.js:122`、`dsh-web-frontend/dist/assets/index-5SrrfWpU.js:126` |
 | 手写 Remote 标记真被协议接受（非替身推断） | `test/real-protocol.test.mjs`（真 cordis 4.0.4 + 真 `dsh-typert-protocol` 0.2.0-rc.2 实跑，见 `test/README.md`） |
+
+## 平台抽象（0.1.3 起）
+
+- 「打开方式」的默认清单、探测、显示名 / 图标、启动命令和 reveal 都按 `process.platform` 分派；
+  macOS 分支与 0.1.2 逐字一致。
+- Windows 的内置清单是 `WINDOWS_DEVELOPER_APPS`（`%VAR%` 模板，探测时展开）；官方
+  `workspacePathApplications` 在 Windows 上按文件扩展名枚举，对目录没有意义，客户端在 win32 上不合并它。
+- 详细证据与边界见 `docs/WINDOWS.md`（内部文档，不随仓库发布）。

@@ -4,7 +4,7 @@
 
 # dsh-session-menu
 
-為 DSH（DeepSeek Harness）側邊欄的工作階段右鍵選單補上標記為未讀、複製工作階段資訊、在 Finder 中顯示或換 IDE 開啟、
+為 DSH（DeepSeek Harness）側邊欄的工作階段右鍵選單補上標記為未讀、複製工作階段資訊、在檔案管理員中顯示或換 IDE 開啟、
 永久刪除工作階段；每一列工作階段還加上了狀態點、懸浮卡資訊，以及封存後的一鍵刪除。
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
@@ -13,7 +13,7 @@
 
 [English](README.md) | [简体中文](README.zh.md) | **繁體中文**
 
-[介面](#介面) · [安裝](#安裝) · [解除安裝](#解除安裝) · [設定](#設定) · [進階設定](#進階設定)
+[介面](#介面) · [安裝](#安裝) · [解除安裝](#解除安裝) · [設定](#設定) · [平台支援](#平台支援) · [進階設定](#進階設定)
 
 </div>
 
@@ -86,6 +86,23 @@ dsh plugin --profile desktop add dsh-session-menu
 
 > 如果你的 DSH 是自帶同名功能的社群版，在這裡把重複的幾項關掉就好。
 
+## 平台支援
+
+| 平台 | 狀態 | 「開啟方式 ›」裡有什麼 |
+|---|---|---|
+| macOS | 已實測，行為不變 | 依已知安裝位置探測 `/Applications` 與 `~/Applications`，再併入系統宣告「能開啟資料夾」的應用程式 |
+| Windows 10/11 | 0.1.3 起已實測 | 依已知安裝位置探測（`%LOCALAPPDATA%`、`%PROGRAMFILES%`、`%SYSTEMROOT%`）：檔案總管、VS Code、Cursor、Trae、Windows 終端機、PowerShell、cmd 等 —— **只列出真正裝了的** |
+| Linux | 未實測 | 沒有內建清單：只有核心自己回報的應用程式 |
+
+- **各平台的開啟語意**：編輯器與 IDE 會收到工作階段目錄作為參數；檔案總管直接開啟它；
+  Windows 終端機用 `-d`；PowerShell、cmd、Git Bash 會開一個**可見的新主控台**，工作目錄就是工作階段目錄。
+  macOS 上所有項目仍走 `open -a`。
+- **圖示**：macOS 用一次 JXA 批次；Windows 用一次 PowerShell 批次擷取每個 exe 的 32×32 圖示，
+  兩邊都快取 10 分鐘。PowerShell 不在或被原則擋住時 Windows 清單照常可用，只是沒有圖示。
+- **在檔案管理員中顯示**：macOS 走 `open -R`，Windows 走 `explorer /select,`；選單文字跟**宿主平台**走。
+- **Windows 上刻意不併入核心那份清單**：核心在 Windows 上依副檔名列舉 Shell 關聯，資料夾沒有副檔名，
+  所以由外掛自己的宿主清單撐起這個子選單。
+
 ## 進階設定
 
 「開啟方式」子選單裡的應用程式可以自行設定。在 profile 的 `cordis.patch.yml` 裡加上一段：
@@ -101,7 +118,24 @@ config:
         - /System/Applications/Utilities/Terminal.app
 ```
 
-每一項會依序取用**第一個存在的路徑**，命中的那個才會出現在選單裡。`config` 是**整段替換**，不是附加。改完後重新啟動 DSH。
+Windows 上同一段換成 `.exe` 絕對路徑或 `%VAR%` 樣板（探測時才展開）：
+
+```yaml
+config:
+  applications:
+    - kind: fileManager
+      paths:
+        - '%SYSTEMROOT%\explorer.exe'
+    - kind: editor
+      paths:
+        - '%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe'
+    - kind: terminal
+      paths:
+        - '%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe'
+```
+
+每一項會依序取用**第一個存在的路徑**，命中的那個才會出現在選單裡。`config` 是**整段替換**，不是附加 ——
+兩個平台都一樣。macOS 的 `/Applications/...` 在 Windows 上比對不到，反之亦然。改完後重新啟動 DSH。
 
 ## 許可
 

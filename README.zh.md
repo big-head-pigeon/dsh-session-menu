@@ -4,7 +4,7 @@
 
 # dsh-session-menu
 
-给 DSH（DeepSeek Harness）侧边栏的会话右键菜单补上标记未读、复制会话信息、在访达中显示或换 IDE 打开、
+给 DSH（DeepSeek Harness）侧边栏的会话右键菜单补上标记未读、复制会话信息、在文件管理器中显示或换 IDE 打开、
 永久删除会话；每行会话还加了状态点、悬浮卡信息和归档后的一键删除。
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
@@ -13,7 +13,7 @@
 
 [English](README.md) | **简体中文** | [繁體中文](README.zh-TW.md)
 
-[界面](#界面) · [安装](#安装) · [卸载](#卸载) · [设置](#设置) · [配置](#配置)
+[界面](#界面) · [安装](#安装) · [卸载](#卸载) · [设置](#设置) · [平台支持](#平台支持) · [配置](#配置)
 
 </div>
 
@@ -86,6 +86,23 @@ dsh plugin --profile desktop add dsh-session-menu
 
 > 如果你的 DSH 是自带同名功能的社区版，在这里把重复的几项关掉就行。
 
+## 平台支持
+
+| 平台 | 状态 | 「打开方式 ›」里有什么 |
+|---|---|---|
+| macOS | 已实测，行为不变 | 按已知安装位置探测 `/Applications` 与 `~/Applications`，再并入系统声明「能打开文件夹」的应用 |
+| Windows 10/11 | 0.1.3 起已实测 | 按已知安装位置探测（`%LOCALAPPDATA%`、`%PROGRAMFILES%`、`%SYSTEMROOT%`）：文件资源管理器、VS Code、Cursor、Trae、Windows 终端、PowerShell、cmd 等 —— **只列真正装了的** |
+| Linux | 未实测 | 没有内置清单：只有内核自己报的应用 |
+
+- **各平台的打开语义**：编辑器和 IDE 收到会话目录作为参数；文件资源管理器直接打开它；
+  Windows 终端用 `-d`；PowerShell、cmd、Git Bash 起一个**可见的新控制台**，工作目录就是会话目录。
+  macOS 上所有条目仍走 `open -a`。
+- **图标**：macOS 用一次 JXA 批处理；Windows 用一次 PowerShell 批处理抽每个 exe 的 32×32 图标，
+  两边都缓存 10 分钟。PowerShell 不在或被策略拦住时 Windows 清单照常可用，只是没有图标。
+- **在文件管理器中显示**：macOS 走 `open -R`，Windows 走 `explorer /select,`；菜单文字跟**宿主平台**走。
+- **Windows 上故意不合并内核那份列表**：内核在 Windows 上按文件扩展名枚举 Shell 关联，目录没有扩展名，
+  所以由插件自己的宿主清单撑起这个子菜单。
+
 ## 配置
 
 「打开方式」二级菜单里的应用可以自己配。在 profile 的 `cordis.patch.yml` 里加一段：
@@ -101,7 +118,24 @@ config:
         - /System/Applications/Utilities/Terminal.app
 ```
 
-每项按顺序取**第一个存在的路径**，命中的那个才会出现在菜单里。`config` 是**整段替换**，不是追加。改完重启 DSH。
+Windows 上同一段换成 `.exe` 绝对路径或 `%VAR%` 模板（探测时才展开）：
+
+```yaml
+config:
+  applications:
+    - kind: fileManager
+      paths:
+        - '%SYSTEMROOT%\explorer.exe'
+    - kind: editor
+      paths:
+        - '%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe'
+    - kind: terminal
+      paths:
+        - '%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe'
+```
+
+每项按顺序取**第一个存在的路径**，命中的那个才会出现在菜单里。`config` 是**整段替换**，不是追加 ——
+两个平台都一样。macOS 的 `/Applications/...` 在 Windows 上匹配不到，反之亦然。改完重启 DSH。
 
 ## 许可
 
