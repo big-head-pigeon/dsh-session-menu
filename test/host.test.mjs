@@ -9,14 +9,42 @@
  * 运行：node test/host.test.mjs
  */
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, rm, writeFile, stat } from "node:fs/promises";
+import { EventEmitter } from "node:events";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-import { apply, inject } from "../index.js";
+/*
+ * Process stubs.
+ *
+ * `index.js` imports `execFile` / `spawn` from `node:child_process` and `rm` from `node:fs/promises` as ESM
+ * named bindings. Node fixes those bindings when the builtin facade is first created, so re-assigning the
+ * properties of `require("node:child_process")` afterwards is invisible to the plugin. This file therefore
+ * installs delegating wrappers **before** it imports `../index.js` (dynamic imports below): the facade then
+ * captures the wrappers, and each case can swap a one-case override behind them. The overrides are what keeps
+ * the suite from ever launching a real editor / terminal / Explorer.
+ */
+const require = createRequire(import.meta.url);
+const childProcess = require("node:child_process");
+const fsPromises = require("node:fs/promises");
+const realExecFile = childProcess.execFile;
+const realSpawn = childProcess.spawn;
+const realRm = fsPromises.rm;
+/** One-case overrides; `null` delegates to the real implementation. */
+let execFileOverride = null;
+let spawnOverride = null;
+let rmOverride = null;
+childProcess.execFile = (...args) => (execFileOverride === null ? realExecFile(...args) : execFileOverride(...args));
+childProcess.spawn = (...args) => (spawnOverride === null ? realSpawn(...args) : spawnOverride(...args));
+fsPromises.rm = (...args) => (rmOverride === null ? realRm(...args) : rmOverride(...args));
+
+const { apply, inject } = await import("../index.js");
+const { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } = await import("node:fs/promises");
 
 const REMOTE_METHODS_KEY = "@deepseek-ai/dsh-typert-protocol/remote-methods";
+/** Real platform of the machine running the suite (the platform under test is stubbed per case). */
+const IS_WINDOWS = process.platform === "win32";
 const PROJECT_SEGMENT = "--Users-leon-Z_AI_WorkSpace--";
 const CWD = "$WORKSPACE";
 
@@ -116,6 +144,175 @@ async function exists(path) {
 	} catch {
 		return false;
 	}
+}
+
+
+/**
+ * Run one case with `execFile` replaced by a recorder.
+ *
+ * The stub answers synchronously, the way the real callback does not have to; every caller here wraps it in a
+ * promise and only looks at the answer. A case that never reaches `execFile` gets an empty `calls` array, which
+ * is how "no process was started" is asserted.
+ *
+ * @param reply - `(call) => { error?, stdout?, stderr? }`.
+ * @param fn - callback that receives the recorded `[{ command, args }]`.
+ */
+async function withExecFileStub(reply, fn) {
+	const calls = [];
+	execFileOverride = (command, args, _options, callback) => {
+		const call = { command, args };
+		calls.push(call);
+		const answer = reply(call) ?? {};
+		if (typeof callback === "function") callback(answer.error ?? null, answer.stdout ?? "", answer.stderr ?? "");
+	};
+	try {
+		return await fn(calls);
+	} finally {
+		execFileOverride = null;
+	}
+}
+
+/**
+ * Run one case with `spawn` replaced by a fake child process.
+ *
+ * `index.js` attaches its one-shot listeners right after `spawn()` returns, so the outcome is emitted on the
+ * next tick. `throws` covers the synchronous failure branch (for example an invalid command string).
+ *
+ * @param outcome - `{ event: "spawn" }`, `{ event: "error", error }`, `{ throws: Error }`, or a function of the call.
+ * @param fn - callback that receives the recorded `[{ command, args, options }]`.
+ */
+async function withSpawnStub(outcome, fn) {
+	const calls = [];
+	spawnOverride = (command, args, options) => {
+		const call = { command, args, options };
+		calls.push(call);
+		const answer = typeof outcome === "function" ? outcome(call) : outcome;
+		if (answer?.throws !== void 0) throw answer.throws;
+		const child = new EventEmitter();
+		child.unref = () => {};
+		process.nextTick(() => {
+			if (answer?.event === "error") child.emit("error", answer.error);
+			else child.emit("spawn");
+		});
+		return child;
+	};
+	try {
+		return await fn(calls);
+	} finally {
+		spawnOverride = null;
+	}
+}
+
+/**
+ * Run one case with `fs.rm` failing.
+ *
+ * Windows ignores POSIX permission bits, so `chmod 0o500` cannot make a session directory undeletable there;
+ * failing the unlink itself reaches the very same `remove-failed` branch on every platform.
+ *
+ * @param failure - the error `rm` should throw.
+ * @param fn - callback.
+ */
+async function withRmFailure(failure, fn) {
+	rmOverride = async () => {
+		throw failure;
+	};
+	try {
+		return await fn();
+	} finally {
+		rmOverride = null;
+	}
+}
+
+/**
+ * Run one case as another operating system.
+ *
+ * `process.platform` is an own, configurable data property, so it can be swapped for the duration of the case
+ * and restored from its descriptor afterwards (never left stubbed). `node:path` keeps the real platform
+ * behaviour, which is what all the temp-path assertions here rely on.
+ *
+ * @param platform - `darwin` / `win32` / … to report.
+ * @param fn - callback.
+ */
+async function withPlatform(platform, fn) {
+	const original = Object.getOwnPropertyDescriptor(process, "platform");
+	Object.defineProperty(process, "platform", { value: platform, configurable: true });
+	try {
+		return await fn();
+	} finally {
+		if (original === void 0) delete process.platform;
+		else Object.defineProperty(process, "platform", original);
+	}
+}
+
+/**
+ * Run one case with environment variables set, restoring every touched name afterwards.
+ * @param values - `name → value`; `undefined` removes the variable for the case.
+ * @param fn - callback.
+ */
+async function withEnv(values, fn) {
+	const previous = new Map();
+	for (const [name, value] of Object.entries(values)) {
+		previous.set(name, process.env[name]);
+		if (value === void 0) delete process.env[name];
+		else process.env[name] = value;
+	}
+	try {
+		return await fn();
+	} finally {
+		for (const [name, value] of previous) {
+			if (value === void 0) delete process.env[name];
+			else process.env[name] = value;
+		}
+	}
+}
+
+/**
+ * One throwaway directory per export case, removed afterwards.
+ *
+ * Since the three-argument contract the destination is an explicit argument, so most tests no longer fake HOME
+ * to steer `~/Downloads`: they hand over a real temp directory and assert the file landed inside it. Only the
+ * empty-string case needs a fake home again, because that is exactly what the empty string selects.
+ * @param fn - callback that receives the absolute path of the temp directory.
+ */
+async function withTempDirectory(fn) {
+	const directory = await mkdtemp(join(tmpdir(), "dsm-export-"));
+	try {
+		return await fn(directory);
+	} finally {
+		await rm(directory, { recursive: true, force: true });
+	}
+}
+
+/**
+ * Redirect the home directory to a throwaway directory for one case.
+ *
+ * An empty `directory` argument makes the host write into its own default location (`~/Downloads`), so a test
+ * of that branch must never run against the real home directory. `os.homedir()` reads `HOME` on macOS/Linux
+ * and `USERPROFILE` on Windows, so both are pointed here (a fake that only moves `HOME` silently keeps the
+ * real profile on Windows).
+ * @param fn - callback that receives the absolute path of the fake home directory.
+ */
+async function withFakeHome(fn) {
+	const home = await mkdtemp(join(tmpdir(), "dsm-home-"));
+	const previous = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+	process.env.HOME = home;
+	process.env.USERPROFILE = home;
+	try {
+		return await fn(home);
+	} finally {
+		for (const [name, value] of Object.entries(previous)) {
+			if (value === void 0) delete process.env[name];
+			else process.env[name] = value;
+		}
+		await rm(home, { recursive: true, force: true });
+	}
+}
+
+/** A sub-directory of the case directory: it exists, so it is a valid export target. */
+async function makeDirectory(parent, name) {
+	const directory = join(parent, name);
+	await mkdir(directory, { recursive: true });
+	return directory;
 }
 
 console.log("# 1. 投影 sessionMenuStatus");
@@ -354,21 +551,34 @@ await check("子智能体会话一并删掉（它们在磁盘上是父会话的�
 await check("删不掉磁盘目录时如实报失败，且不清账本、不发移除通知", async () => {
 	const root = await mkdtemp(join(tmpdir(), "dsm-"));
 	const segment = join(root, PROJECT_SEGMENT);
-	const target = await makeSessionDir(root, "locked");
-	/* 把项目目录设成只读：目录还在，但 rm -rf 拿不掉里面的东西。 */
-	await chmod(segment, 0o500);
+	const directory = await makeSessionDir(root, "locked");
 	const ctx = makeCtx({ root, records: [{ header: { id: "locked", cwd: CWD } }] });
 	apply(ctx);
-	try {
+	/** Both ways of "the unlink fails" must end in the same honest result. */
+	const assertHonestFailure = async () => {
 		const outcome = await ctx.service.deleteSession("locked");
 		assert.equal(outcome.ok, false, "删不掉就必须报失败");
 		assert.equal(outcome.removed, false);
 		assert.equal(outcome.code, "remove-failed");
-	} finally {
-		await chmod(segment, 0o700);
+		assert.equal(await exists(directory), true, "失败时目录必须还在（报失败就不能假装删掉了）");
+	};
+	/*
+	 * POSIX: make the project directory read-only, so `rm -rf` cannot take the entries inside it.
+	 * Windows ignores the permission bits, so the unlink itself is made to fail instead — same branch, and the
+	 * assertions above stay identical on both platforms.
+	 */
+	if (IS_WINDOWS) {
+		await withRmFailure(Object.assign(new Error("EBUSY: resource busy or locked, rmdir"), { code: "EBUSY" }), assertHonestFailure);
+	} else {
+		await chmod(segment, 0o500);
+		try {
+			await assertHonestFailure();
+		} finally {
+			await chmod(segment, 0o700);
+		}
 	}
 	assert.equal(ctx.ledger.length, 0, "失败时不该动工作区账本");
-	assert.equal(ctx.events.filter((name) => name === "api-session/removed").length, 0, "失败时不该发移除通知");
+	assert.equal(ctx.events.filter((event) => event.type === "api-session/removed").length, 0, "失败时不该发移除通知");
 	await rm(root, { recursive: true, force: true });
 });
 
@@ -478,10 +688,101 @@ await check("有 fs 服务时按官方映射校验：往返不一致就拒绝", 
 });
 
 console.log("# 7. 「打开方式」的应用清单：默认值 + 配置覆盖");
-await check("默认清单含 Claude / ChatGPT，且排在 IDE 之后、终端之前", async () => {
-	const ctx = makeCtx({ root: "/nonexistent" });
-	apply(ctx);
-	const apps = ctx.service.developerApps;
+
+/**
+ * The built-in Windows catalog, verbatim: the order is the menu order, and the `%VAR%` templates are expanded
+ * at probe time (docs/WINDOWS.md §3.1). Only the probes are platform-dependent, not these strings.
+ */
+const WINDOWS_DEFAULT_APPS = [
+	["fileManager", ["%SYSTEMROOT%\\explorer.exe"]],
+	["editor", ["%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe", "%PROGRAMFILES%\\Microsoft VS Code\\Code.exe"]],
+	["editor", ["%LOCALAPPDATA%\\Programs\\Microsoft VS Code Insiders\\Code - Insiders.exe"]],
+	["editor", ["%LOCALAPPDATA%\\Programs\\Cursor\\Cursor.exe"]],
+	["editor", ["%LOCALAPPDATA%\\Programs\\Windsurf\\Windsurf.exe"]],
+	["editor", ["%LOCALAPPDATA%\\Programs\\Zed\\Zed.exe"]],
+	["editor", ["%LOCALAPPDATA%\\Programs\\Trae\\Trae.exe", "%LOCALAPPDATA%\\Programs\\Trae CN\\Trae CN.exe"]],
+	["editor", ["%LOCALAPPDATA%\\Programs\\IntelliJ IDEA\\bin\\idea64.exe", "%PROGRAMFILES%\\JetBrains\\IntelliJ IDEA\\bin\\idea64.exe"]],
+	["editor", ["%LOCALAPPDATA%\\Programs\\Android Studio\\bin\\studio64.exe"]],
+	["editor", ["%PROGRAMFILES%\\Sublime Text\\sublime_text.exe"]],
+	["editor", ["%PROGRAMFILES%\\Notepad++\\notepad++.exe"]],
+	["ai", ["%LOCALAPPDATA%\\Programs\\ChatGPT\\ChatGPT.exe"]],
+	["ai", ["%LOCALAPPDATA%\\AnthropicClaude\\claude.exe", "%LOCALAPPDATA%\\Programs\\Claude\\Claude.exe"]],
+	["terminal", ["%LOCALAPPDATA%\\Microsoft\\WindowsApps\\wt.exe"]],
+	["terminal", ["%SYSTEMROOT%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"]],
+	["terminal", ["%SYSTEMROOT%\\System32\\cmd.exe"]],
+	["terminal", ["%PROGRAMFILES%\\Git\\bin\\bash.exe"]],
+	["terminal", ["%LOCALAPPDATA%\\Programs\\WezTerm\\wezterm-gui.exe"]],
+	["terminal", ["%LOCALAPPDATA%\\Programs\\Alacritty\\alacritty.exe"]]
+];
+
+/**
+ * The built-in macOS catalog, verbatim: adding Windows support must not reorder, rename or drop anything here
+ * (the macOS branch probes `/Applications` and `~/Applications` exactly like before).
+ */
+const DARWIN_DEFAULT_APPS = [
+	["editor", ["/Applications/Visual Studio Code.app", "/Applications/Visual Studio Code - Insiders.app"]],
+	["editor", ["/Applications/Cursor.app"]],
+	["editor", ["/Applications/Windsurf.app"]],
+	["editor", ["/Applications/Zed.app"]],
+	["editor", ["/Applications/Xcode.app", "/Applications/Xcode-beta.app"]],
+	["editor", ["/Applications/IntelliJ IDEA.app", "/Applications/IntelliJ IDEA CE.app"]],
+	["editor", ["/Applications/WebStorm.app"]],
+	["editor", ["/Applications/PyCharm.app", "/Applications/PyCharm CE.app"]],
+	["editor", ["/Applications/GoLand.app"]],
+	["editor", ["/Applications/CLion.app"]],
+	["editor", ["/Applications/Android Studio.app"]],
+	["editor", ["/Applications/Sublime Text.app"]],
+	["editor", ["/Applications/Nova.app"]],
+	["editor", ["/Applications/TextMate.app"]],
+	["editor", ["/Applications/BBEdit.app"]],
+	["ai", ["/Applications/Claude.app"]],
+	["ai", ["/Applications/ChatGPT.app"]],
+	["terminal", ["/System/Applications/Utilities/Terminal.app"]],
+	["terminal", ["/Applications/iTerm.app", "/Applications/iTerm2.app"]],
+	["terminal", ["/Applications/Warp.app"]],
+	["terminal", ["/Applications/Ghostty.app"]],
+	["terminal", ["/Applications/kitty.app"]],
+	["terminal", ["/Applications/Alacritty.app"]],
+	["terminal", ["/Applications/WezTerm.app"]],
+	["terminal", ["/Applications/Hyper.app"]],
+	["terminal", ["/Applications/Tabby.app"]]
+];
+
+/**
+ * Read the built-in catalog for one platform. The constructor resolves it from `process.platform`, so the
+ * platform has to be stubbed while the service is constructed.
+ * @param platform - `process.platform` value to report.
+ * @returns the `[kind, paths[]]` list.
+ */
+async function defaultAppsFor(platform) {
+	return withPlatform(platform, async () => {
+		const ctx = makeCtx({ root: "/nonexistent" });
+		apply(ctx);
+		return ctx.service.developerApps;
+	});
+}
+
+/**
+ * Build a path template under `%DSM_TEST_APPS%` with this machine's real separator: the expansion itself is
+ * what is under test, and on macOS the expanded path still has to be openable by `fs`.
+ * @param parts - path segments below the variable.
+ * @returns the template string.
+ */
+const testAppTemplate = (...parts) => ["%DSM_TEST_APPS%", ...parts].join(IS_WINDOWS ? "\\" : "/");
+
+/** A real-existing temp directory used as the session working directory. */
+async function withOpenTarget(fn) {
+	const target = await mkdtemp(join(tmpdir(), "dsm-open-"));
+	try {
+		return await fn(target);
+	} finally {
+		await rm(target, { recursive: true, force: true });
+	}
+}
+
+await check("darwin 默认清单仍是原来的 /Applications 清单（Claude / ChatGPT 在 IDE 之后、终端之前）", async () => {
+	const apps = await defaultAppsFor("darwin");
+	assert.deepEqual(apps, DARWIN_DEFAULT_APPS, "macOS 默认清单必须逐字保留");
 	const flat = apps.flatMap(([, paths]) => paths);
 	assert.equal(flat.includes("/Applications/Claude.app"), true, "Claude 应在默认清单里");
 	assert.equal(flat.includes("/Applications/ChatGPT.app"), true, "ChatGPT 应在默认清单里");
@@ -489,20 +790,48 @@ await check("默认清单含 Claude / ChatGPT，且排在 IDE 之后、终端之
 	assert.ok(flat.indexOf("/Applications/Claude.app") < flat.indexOf("/System/Applications/Utilities/Terminal.app"), "AI 助手应排在终端之前");
 	assert.equal(apps.every(([kind, paths]) => typeof kind === "string" && Array.isArray(paths)), true);
 });
+await check("win32 默认清单：资源管理器打头，wt / PowerShell / cmd 终端兜底，编辑器与 AI 助手齐全", async () => {
+	const apps = await defaultAppsFor("win32");
+	assert.deepEqual(apps, WINDOWS_DEFAULT_APPS, "Windows 默认清单必须与 index.js 的常量一致");
+	const flat = apps.flatMap(([, paths]) => paths);
+	/* 这四项在几乎每台 Windows 上都在：保证「打开方式」不会因为没装第三方编辑器而整块变灰。 */
+	for (const required of [
+		"%SYSTEMROOT%\\explorer.exe",
+		"%LOCALAPPDATA%\\Microsoft\\WindowsApps\\wt.exe",
+		"%SYSTEMROOT%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+		"%SYSTEMROOT%\\System32\\cmd.exe"
+	]) {
+		assert.equal(flat.includes(required), true, `${required} 应在 Windows 默认清单里`);
+	}
+	assert.deepEqual(apps[0], ["fileManager", ["%SYSTEMROOT%\\explorer.exe"]], "资源管理器应是第一项，且 kind 是 fileManager");
+	assert.deepEqual([...new Set(apps.map(([kind]) => kind))].sort(), ["ai", "editor", "fileManager", "terminal"]);
+	/* 与 macOS 对等的编辑器 / AI 助手：Trae、VS Code、Claude、ChatGPT 都有探测项。 */
+	assert.equal(flat.some((path) => path.includes("Trae CN")), true, "Trae CN 应在 Windows 清单里");
+	assert.equal(flat.some((path) => path.includes("Microsoft VS Code")), true, "VS Code 应在 Windows 清单里");
+	assert.equal(flat.includes("%LOCALAPPDATA%\\Programs\\ChatGPT\\ChatGPT.exe"), true, "ChatGPT 应在 Windows 清单里");
+	assert.equal(flat.includes("%LOCALAPPDATA%\\Programs\\Claude\\Claude.exe") || flat.includes("%LOCALAPPDATA%\\AnthropicClaude\\claude.exe"), true, "Claude 应在 Windows 清单里");
+	assert.equal(apps.every(([, paths]) => paths.every((path) => /\.exe$/.test(path))), true, "Windows 条目必须都是 .exe");
+	assert.equal(apps.some(([, paths]) => paths.some((path) => path.endsWith(".app"))), false, "Windows 清单里不该有 .app");
+});
 await check("配置能整体替换清单", async () => {
 	const ctx = makeCtx({ root: "/nonexistent" });
 	apply(ctx, { applications: [{ kind: "ai", paths: ["/Applications/Claude.app"] }] });
 	assert.deepEqual(ctx.service.developerApps, [["ai", ["/Applications/Claude.app"]]]);
 });
-await check("配置写坏时退回默认清单，不整块空掉", async () => {
-	for (const broken of [
-		{ applications: "nope" },
-		{ applications: [] },
-		{ applications: [null, 42, "x", { kind: "editor" }, { paths: [] }, { paths: ["   "] }] }
-	]) {
-		const ctx = makeCtx({ root: "/nonexistent" });
-		apply(ctx, broken);
-		assert.equal(ctx.service.developerApps.flatMap(([, paths]) => paths).includes("/System/Applications/Utilities/Terminal.app"), true, `${JSON.stringify(broken)} 应退回默认清单`);
+await check("配置写坏时退回该平台的默认清单，不整块空掉", async () => {
+	for (const platform of ["win32", "darwin"]) {
+		const expected = await defaultAppsFor(platform);
+		for (const broken of [
+			{ applications: "nope" },
+			{ applications: [] },
+			{ applications: [null, 42, "x", { kind: "editor" }, { paths: [] }, { paths: ["   "] }] }
+		]) {
+			await withPlatform(platform, async () => {
+				const ctx = makeCtx({ root: "/nonexistent" });
+				apply(ctx, broken);
+				assert.deepEqual(ctx.service.developerApps, expected, `${platform} + ${JSON.stringify(broken)} 应退回该平台默认清单`);
+			});
+		}
 	}
 });
 await check("配置里形状不对的条目丢掉，合法的留下", async () => {
@@ -518,6 +847,195 @@ await check("没传配置时照旧可用（cordis 不保证一定给 config）",
 	apply(ctx, void 0);
 	assert.equal(Array.isArray(ctx.service.developerApps), true);
 	assert.ok(ctx.service.developerApps.length > 0);
+});
+
+console.log("# 8. 应用探测：只列存在的项、顺序 = 清单顺序、名字与图标兜底（不真的起应用）");
+await check("win32 探测：%VAR% 展开成绝对路径，只列存在的候选，名字去掉 .exe", async () => {
+	const outer = await mkdtemp(join(tmpdir(), "dsm-apps-"));
+	try {
+		const tools = await makeDirectory(outer, "tools");
+		const code = join(tools, "Code.exe");
+		await writeFile(code, "x");
+		const traeDir = await makeDirectory(outer, "Trae CN");
+		const trae = join(traeDir, "Trae CN.exe");
+		await writeFile(trae, "x");
+		const wt = join(tools, "wt.exe");
+		await writeFile(wt, "x");
+		const config = {
+			applications: [
+				{ kind: "editor", paths: [testAppTemplate("missing.exe"), testAppTemplate("tools", "Code.exe")] },
+				{ kind: "editor", paths: [testAppTemplate("Trae CN", "Trae CN.exe")] },
+				{ kind: "terminal", paths: [testAppTemplate("tools", "wt.exe")] }
+			]
+		};
+		await withEnv({ DSM_TEST_APPS: outer }, async () => {
+			await withPlatform("win32", async () => {
+				const ctx = makeCtx({ root: "/nonexistent" });
+				apply(ctx, config);
+				/*
+				 * The display-name / icon helper is a PowerShell batch on Windows. Fail every attempt: that is also the
+				 * "no icons available" branch, and the entries must survive with the file-name fallback.
+				 */
+				await withExecFileStub(() => ({ error: new Error("PowerShell is unavailable in the test") }), async (calls) => {
+					const entries = await ctx.service.workspaceApplications();
+					assert.deepEqual(entries, [
+						{ id: code, name: "Code", kind: "editor", icon: "" },
+						{ id: trae, name: "Trae CN", kind: "editor", icon: "" },
+						{ id: wt, name: "wt", kind: "terminal", icon: "" }
+					], "只列存在的项、顺序 = 清单顺序、id 是展开后的绝对路径、名字无 .exe、图标为空");
+					assert.equal(entries.some((entry) => entry.id.includes("%")), false, "%VAR% 必须已展开");
+					assert.equal(entries[0].id, join(tools, "Code.exe"), "同一组候选按顺序取第一个存在的");
+					assert.equal(calls.length, IS_WINDOWS ? 3 : 2, "PowerShell 依次试绝对路径 / powershell.exe / pwsh.exe");
+					assert.equal(calls.every((call) => /(powershell|pwsh)/i.test(call.command)), true, "图标走 PowerShell 批处理，而不是 macOS 的 osascript");
+					assert.equal(calls[0].args.includes("-EncodedCommand"), true, "脚本以 base64 传入，避免命令行转义问题");
+				});
+			});
+		});
+	} finally {
+		await rm(outer, { recursive: true, force: true });
+	}
+});
+await check("darwin 探测：存在的 .app 才列出，顺序 = 清单顺序，名字去掉 .app", async () => {
+	const outer = await mkdtemp(join(tmpdir(), "dsm-apps-"));
+	try {
+		const xcode = join(outer, "Xcode.app");
+		await mkdir(xcode);
+		const cursor = join(outer, "Cursor.app");
+		await mkdir(cursor);
+		const claude = join(outer, "Claude.app");
+		await mkdir(claude);
+		const config = {
+			applications: [
+				{ kind: "editor", paths: [join(outer, "Missing.app"), xcode] },
+				{ kind: "editor", paths: [cursor] },
+				{ kind: "ai", paths: [claude] }
+			]
+		};
+		await withPlatform("darwin", async () => {
+			const ctx = makeCtx({ root: "/nonexistent" });
+			apply(ctx, config);
+			await withExecFileStub(() => ({ error: new Error("osascript is unavailable in the test") }), async (calls) => {
+				assert.deepEqual(await ctx.service.workspaceApplications(), [
+					{ id: xcode, name: "Xcode", kind: "editor", icon: "" },
+					{ id: cursor, name: "Cursor", kind: "editor", icon: "" },
+					{ id: claude, name: "Claude", kind: "ai", icon: "" }
+				], "macOS 仍是「存在的 .app 才列、名字去掉 .app、取不到图标就空着」");
+				assert.equal(calls.length, 1, "macOS 的显示名 / 图标由一次 osascript 批量取，失败也只试一次");
+				assert.equal(calls[0].command, "/usr/bin/osascript");
+			});
+		});
+	} finally {
+		await rm(outer, { recursive: true, force: true });
+	}
+});
+
+console.log("# 9. 应用启动：按平台分派参数（这一节不会真的起进程）");
+await check("win32 启动编辑器：spawn(exe, [目录], { detached, stdio: ignore, cwd: 目录 })", async () => {
+	await withOpenTarget(async (target) => {
+		const editor = join(target, "Code.exe");
+		const config = { applications: [{ kind: "editor", paths: [editor] }] };
+		await withPlatform("win32", async () => {
+			const ctx = makeCtx({ root: "/nonexistent" });
+			apply(ctx, config);
+			await withSpawnStub({ event: "spawn" }, async (calls) => {
+				assert.deepEqual(await ctx.service.openWorkspaceWith(target, editor), { ok: true, opened: true, error: "" });
+				assert.equal(calls.length, 1, "只起一个进程");
+				assert.equal(calls[0].command, editor);
+				assert.deepEqual(calls[0].args, [target], "编辑器只收目录作为唯一参数");
+				assert.deepEqual(calls[0].options, { cwd: target, detached: true, stdio: "ignore", windowsHide: false });
+			});
+		});
+	});
+});
+await check("win32 启动终端：wt.exe 用 -d；PowerShell 走 COMSPEC /c start 起一个可见的新控制台", async () => {
+	await withOpenTarget(async (target) => {
+		const wt = join(target, "wt.exe");
+		const powershell = join(target, "powershell.exe");
+		const comspec = join(target, "cmd.exe");
+		const config = {
+			applications: [
+				{ kind: "terminal", paths: [wt] },
+				{ kind: "terminal", paths: [powershell] }
+			]
+		};
+		await withEnv({ COMSPEC: comspec }, async () => {
+			await withPlatform("win32", async () => {
+				const ctx = makeCtx({ root: "/nonexistent" });
+				apply(ctx, config);
+				await withSpawnStub({ event: "spawn" }, async (calls) => {
+					assert.deepEqual(await ctx.service.openWorkspaceWith(target, wt), { ok: true, opened: true, error: "" });
+					assert.equal(calls.at(-1).command, wt);
+					assert.deepEqual(calls.at(-1).args, ["-d", target], "Windows Terminal 直接收工作目录");
+					assert.deepEqual(await ctx.service.openWorkspaceWith(target, powershell), { ok: true, opened: true, error: "" });
+					assert.equal(calls.at(-1).command, comspec, "控制台程序必须经 COMSPEC 起，才有可见的新控制台");
+					assert.deepEqual(calls.at(-1).args, ["/c", "start", "", powershell, "-NoExit"]);
+					assert.equal(calls.at(-1).options.cwd, target, "新控制台的工作目录仍是会话目录");
+					assert.equal(calls.at(-1).options.detached, true);
+				});
+			});
+		});
+	});
+});
+await check("win32 启动资源管理器只带目录；未知 id 退回编辑器行为", async () => {
+	await withOpenTarget(async (target) => {
+		const explorer = join(target, "explorer.exe");
+		const mystery = join(target, "Mystery.exe");
+		const config = { applications: [{ kind: "fileManager", paths: [explorer] }] };
+		await withPlatform("win32", async () => {
+			const ctx = makeCtx({ root: "/nonexistent" });
+			apply(ctx, config);
+			await withSpawnStub({ event: "spawn" }, async (calls) => {
+				assert.deepEqual(await ctx.service.openWorkspaceWith(target, explorer), { ok: true, opened: true, error: "" });
+				assert.equal(calls.at(-1).command, explorer);
+				assert.deepEqual(calls.at(-1).args, [target], "资源管理器只收目录，不带 /select");
+				/* 客户端只回传它拿到过的 id，但宿主也不能信：未知 id 按编辑器处理（macOS 唯一的历史行为）。 */
+				assert.deepEqual(await ctx.service.openWorkspaceWith(target, mystery), { ok: true, opened: true, error: "" });
+				assert.equal(calls.at(-1).command, mystery);
+				assert.deepEqual(calls.at(-1).args, [target]);
+				assert.equal(calls.at(-1).options.detached, true);
+			});
+		});
+	});
+});
+await check("win32 启动失败：spawn 的 error 事件 / 同步抛错都报 open-failed", async () => {
+	await withOpenTarget(async (target) => {
+		const editor = join(target, "Code.exe");
+		const config = { applications: [{ kind: "editor", paths: [editor] }] };
+		await withPlatform("win32", async () => {
+			const ctx = makeCtx({ root: "/nonexistent" });
+			apply(ctx, config);
+			await withSpawnStub({ event: "error", error: new Error("EPERM: operation not permitted") }, async (calls) => {
+				assert.deepEqual(await ctx.service.openWorkspaceWith(target, editor), {
+					ok: false,
+					opened: false,
+					code: "open-failed",
+					error: "EPERM: operation not permitted"
+				});
+				assert.equal(calls.length, 1);
+			});
+			await withSpawnStub({ throws: new Error("spawn EACCES") }, async () => {
+				assert.deepEqual(await ctx.service.openWorkspaceWith(target, editor), { ok: false, opened: false, code: "open-failed", error: "spawn EACCES" });
+			});
+		});
+	});
+});
+await check("darwin 启动：仍走 /usr/bin/open -a，不直接 spawn", async () => {
+	await withOpenTarget(async (target) => {
+		const config = { applications: [{ kind: "editor", paths: ["/Applications/Xcode.app"] }] };
+		await withPlatform("darwin", async () => {
+			const ctx = makeCtx({ root: "/nonexistent" });
+			apply(ctx, config);
+			await withSpawnStub({ event: "spawn" }, async (spawnCalls) => {
+				await withExecFileStub(() => ({}), async (execCalls) => {
+					assert.deepEqual(await ctx.service.openWorkspaceWith(target, "/Applications/Xcode.app"), { ok: true, opened: true, error: "" });
+					assert.equal(execCalls.length, 1);
+					assert.equal(execCalls[0].command, "/usr/bin/open", "macOS 分支逐字保留 open -a");
+					assert.deepEqual(execCalls[0].args, ["-a", "/Applications/Xcode.app", target]);
+					assert.equal(spawnCalls.length, 0, "macOS 分支不该直接 spawn");
+				});
+			});
+		});
+	});
 });
 
 console.log(`\n${passes} passed, ${failures} failed`);

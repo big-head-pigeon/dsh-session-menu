@@ -1773,5 +1773,166 @@ await check("探测不到原生那条（没有 / 形状不对 / 抛错）时，�
 	}
 });
 
+console.log("# 13. 平台差异：打开方式清单合并 / 应用命名 / 在资源管理器中显示");
+
+/**
+ * Run one case with the host stub reporting another platform.
+ *
+ * The plugin asks `hostPlatform()` once per mount and keeps the answer in module state, so a platform switch
+ * needs a fresh instance (`bootInstance` above); the stub is restored right after the case.
+ * @param platform - `win32` / `darwin`.
+ * @param fn - callback.
+ */
+const withHostPlatform = async (platform, fn) => {
+	const previous = hostPlatformValue;
+	hostPlatformValue = platform;
+	try {
+		return await fn();
+	} finally {
+		hostPlatformValue = previous;
+	}
+};
+
+/**
+ * Run one case with the official Launch Services list replaced.
+ * @param entries - the `workspacePathApplications` value.
+ * @param fn - callback.
+ */
+const withOfficialApplications = async (entries, fn) => {
+	const original = services.remote.session.workspacePathApplications;
+	services.remote.session.workspacePathApplications = async () => {
+		calls.apps += 1;
+		return { ok: true, value: entries };
+	};
+	try {
+		return await fn();
+	} finally {
+		services.remote.session.workspacePathApplications = original;
+	}
+};
+
+/** Render the open-with submenu of an instance and wait for the async application list to land. */
+const openWithOf = async (instance) => {
+	instance.render("session-menu-open-with", submenuProps);
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	return openSubmenu("session-menu-open-with", instance.render);
+};
+
+await check("宿主是 win32：不合并官方系统列表（MiniMax Code 之类漏不进来），只列宿主清单", async () => {
+	await withHostPlatform("win32", async () => {
+		const instance = await bootInstance();
+		const previousCatalog = catalogApplications;
+		catalogApplications = [
+			{ id: "C:\\Users\\leon\\AppData\\Local\\Programs\\Trae CN\\Trae CN.exe", name: "Trae CN", kind: "editor", icon: "" },
+			{ id: "C:\\Windows\\System32\\cmd.exe", name: "命令提示符", kind: "terminal", icon: "" }
+		];
+		try {
+			await withOfficialApplications([
+				{ id: "C:\\Windows\\explorer.exe", name: "Windows 资源管理器", default: true, icon: null },
+				{ id: "C:\\Program Files\\MiniMax Code\\MiniMax Code.exe", name: "MiniMax Code", default: false, icon: null },
+				{ id: "C:\\Tools\\Trae CN.exe", name: "TRAE CN", default: false, icon: null }
+			], async () => {
+				const askedBefore = calls.apps;
+				const { items } = await openWithOf(instance);
+				assert.equal(calls.apps, askedBefore, "win32 上官方列表按扩展名列，对目录没有意义，必须整个不查");
+				assert.deepEqual(items.map((item) => item.props.children), [
+					'menu.openWith|{"name":"Trae CN"}',
+					'menu.openWith|{"name":"app.commandPrompt"}'
+				], "子菜单只该有宿主清单两项，顺序照清单");
+				assert.equal(items.some((item) => String(item.props.children).includes("MiniMax Code")), false, "MiniMax Code 命中旧名字正则（code），正是 win32 必须跳过官方列表的原因");
+				assert.equal(items.some((item) => String(item.props.children).includes("explorer")), false, "官方列表的默认项（资源管理器）也不该混进来");
+				assert.equal(items.every((item) => item.props.key.startsWith("C:")), true, "每一项都来自宿主探测到的绝对 .exe 路径");
+			});
+		} finally {
+			catalogApplications = previousCatalog;
+			instance.unmount();
+		}
+	});
+});
+await check("宿主是 darwin：官方列表照旧合并（默认项 → 宿主清单 → 系统里的开发类应用，按 id 去重）", async () => {
+	await withHostPlatform("darwin", async () => {
+		const instance = await bootInstance();
+		const previousCatalog = catalogApplications;
+		catalogApplications = [
+			{ id: "/Applications/Xcode.app", name: "Xcode", kind: "editor", icon: "" },
+			{ id: "/System/Applications/Utilities/Terminal.app", name: "终端", kind: "terminal", icon: "" }
+		];
+		try {
+			await withOfficialApplications([
+				{ id: "/System/Library/CoreServices/Finder.app", name: "访达", default: true, icon: null },
+				{ id: "/Applications/Xcode.app", name: "Xcode", default: false, icon: null },
+				{ id: "/Applications/Sublime Text.app", name: "Sublime Text", default: false, icon: null },
+				{ id: "/Applications/Shadowrocket.app", name: "Shadowrocket", default: false, icon: null }
+			], async () => {
+				const askedBefore = calls.apps;
+				const { items } = await openWithOf(instance);
+				assert.equal(calls.apps, askedBefore + 1, "darwin 上仍要问一次官方 Launch Services 列表");
+				assert.deepEqual(items.map((item) => item.props.children), [
+					'menu.openWith|{"name":"app.finder"}',
+					'menu.openWith|{"name":"Xcode"}',
+					'menu.openWith|{"name":"app.terminal"}',
+					'menu.openWith|{"name":"Sublime Text"}'
+				], "顺序：官方默认项 → 宿主清单 → 官方列表里像开发工具的那条；Xcode 两张表都有，去重后只剩一项");
+				assert.equal(items.filter((item) => String(item.props.children).includes("Xcode")).length, 1, "同 id 的两条必须去重");
+				assert.equal(items.some((item) => String(item.props.children).includes("Shadowrocket")), false, "不命中开发工具正则的系统应用仍被过滤");
+			});
+		} finally {
+			catalogApplications = previousCatalog;
+			instance.unmount();
+		}
+	});
+});
+await check("win32 应用名：绝对 .exe 路径取文件名，explorer / wt / cmd / powershell 走新字典键", async () => {
+	await withHostPlatform("win32", async () => {
+		const previousCatalog = catalogApplications;
+		catalogApplications = [
+			{ id: "C:\\Users\\leon\\AppData\\Local\\Programs\\Trae CN\\Trae CN.exe", name: "TRAE CN（宿主系统名）", kind: "editor", icon: "" },
+			{ id: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", name: "Windows PowerShell（宿主系统名）", kind: "terminal", icon: "" },
+			{ id: "C:\\Windows\\System32\\cmd.exe", name: "命令提示符（宿主系统名）", kind: "terminal", icon: "" },
+			{ id: "C:\\Users\\leon\\AppData\\Local\\Microsoft\\WindowsApps\\wt.exe", name: "Windows Terminal（宿主系统名）", kind: "terminal", icon: "" },
+			{ id: "C:\\Windows\\explorer.exe", name: "Windows 资源管理器（宿主系统名）", kind: "fileManager", icon: "" },
+			{ id: "C:\\Users\\leon\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe", name: "Visual Studio Code（宿主系统名）", kind: "editor", icon: "" }
+		];
+		const instance = await bootSettingsInstance();
+		try {
+			const block = childBlock(instance.render, "openWith");
+			assert.deepEqual(
+				block.props.children.map((row) => row.props["data-session-menu-child"]),
+				catalogApplications.map((entry) => `openWith:${entry.id}`),
+				"二级开关的 key 仍是宿主给的绝对路径"
+			);
+			assert.deepEqual(
+				block.props.children.map((row) => row.props.children[0].props.children),
+				["Trae CN", "app.powershell", "app.commandPrompt", "app.windowsTerminal", "app.explorer", "Code"],
+				"名字取 .exe 文件名（与系统语言无关），已知程序走界面语言字典，不照抄宿主报的系统名"
+			);
+			const { zh, en } = dictionaries[0].dicts;
+			for (const key of ["app.explorer", "app.windowsTerminal", "app.commandPrompt", "app.powershell"]) {
+				assert.equal(typeof zh[key], "string", `${key} 缺中文文案`);
+				assert.equal(typeof en[key], "string", `${key} 缺英文文案`);
+				assert.notEqual(zh[key].trim(), "", `${key} 的中文文案不能为空`);
+				assert.notEqual(en[key].trim(), "", `${key} 的英文文案不能为空`);
+			}
+			/* Powershell 的产品名中英一致，其余三项必须真的翻译过。 */
+			assert.notEqual(zh["app.explorer"], en["app.explorer"]);
+			assert.notEqual(zh["app.windowsTerminal"], en["app.windowsTerminal"]);
+			assert.notEqual(zh["app.commandPrompt"], en["app.commandPrompt"]);
+		} finally {
+			catalogApplications = previousCatalog;
+			instance.unmount();
+		}
+	});
+});
+await check("宿主是 win32：菜单里那句「在访达中显示」改成「在文件资源管理器中显示」", async () => {
+	await withHostPlatform("win32", async () => {
+		const instance = await bootInstance();
+		try {
+			assert.equal(instance.render("session-menu-reveal", menuProps).props.children, "menu.revealExplorer", "win32 走 menu.revealExplorer");
+		} finally {
+			instance.unmount();
+		}
+	});
+});
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures === 0 ? 0 : 1);

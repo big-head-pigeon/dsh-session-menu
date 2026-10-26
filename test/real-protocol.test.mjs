@@ -21,7 +21,8 @@ import { kernelVersion } from "./kernel.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const ROOT = join(HERE, "..");
-const PKGS = process.env.DSH_TYPERT_PKGS ?? "/tmp/dsm-real/node_modules";
+// Default to the same OS temp location the extractor writes to, so Windows and macOS agree.
+const PKGS = process.env.DSH_TYPERT_PKGS ?? join(tmpdir(), "dsm-real", "node_modules");
 
 let passes = 0;
 let failures = 0;
@@ -72,7 +73,8 @@ if (await exists(STAMP)) {
 const stage = await mkdtemp(join(tmpdir(), "dsm-real-"));
 await mkdir(join(stage, "plugin"), { recursive: true });
 await copyFile(join(ROOT, "index.js"), join(stage, "plugin/index.js"));
-await symlink(PKGS, join(stage, "node_modules"), "dir");
+/* A directory junction needs no admin rights on Windows, unlike a plain dir symlink. */
+await symlink(PKGS, join(stage, "node_modules"), process.platform === "win32" ? "junction" : "dir");
 
 const { Context, symbols } = await import(pathToFileURL(join(PKGS, "@deepseek-ai/cordis/lib/index.js")).href);
 const { remoteMethods } = await import(pathToFileURL(protocolEntry).href);

@@ -68,6 +68,10 @@ window.__ModuleLoader__.load({
 			"host.removeFailed": "删不掉：日志目录还在磁盘上",
 			"app.finder": "访达",
 			"app.terminal": "终端",
+			"app.explorer": "文件资源管理器",
+			"app.windowsTerminal": "Windows 终端",
+			"app.commandPrompt": "命令提示符",
+			"app.powershell": "Windows PowerShell",
 			"settings.title": "会话菜单",
 			"settings.markUnread.label": "标记未读",
 			"settings.markUnread.hint": "标成未读后行首亮蓝点，重新打开会话就消失",
@@ -134,6 +138,10 @@ window.__ModuleLoader__.load({
 			"host.removeFailed": "Could not delete: the log directory is still on disk.",
 			"app.finder": "Finder",
 			"app.terminal": "Terminal",
+			"app.explorer": "File Explorer",
+			"app.windowsTerminal": "Windows Terminal",
+			"app.commandPrompt": "Command Prompt",
+			"app.powershell": "Windows PowerShell",
 			"settings.title": "Session menu",
 			"settings.markUnread.label": "Mark as unread",
 			"settings.markUnread.hint": "Adds a blue dot until you reopen the session",
@@ -726,7 +734,16 @@ window.__ModuleLoader__.load({
 			const cached = applicationCache.get(path);
 			if (cached !== void 0) return cached;
 			const pending = (async () => {
-				const [system, catalog] = await Promise.all([loadSystemApplications(path), loadDeveloperApplications()]);
+				/* The official list is a Launch Services "which applications can open this folder" query on macOS.
+				   On Windows it enumerates Shell handlers for the path's **extension** instead; a directory has
+				   none, so it contributes nothing there — and a folder whose last segment contains a dot yields
+				   handlers of that extension (Notepad, an unarchiver, whatever else registered it). Skip the
+				   official channel on Windows and let this plugin's own host catalog drive the submenu. */
+				const platform = await loadHostPlatform();
+				const [system, catalog] = await Promise.all([
+					platform === "win32" ? Promise.resolve([]) : loadSystemApplications(path),
+					loadDeveloperApplications()
+				]);
 				const merged = mergeApplications(system, catalog);
 				/* An empty result usually means the host half is not ready yet (the Remote service is not mounted) — do not cache it as "this directory has no usable application". */
 				if (merged.length === 0) applicationCache.delete(path);
@@ -1032,7 +1049,7 @@ window.__ModuleLoader__.load({
 		 * The second-level block of one expandable group, mounted right below the group's row.
 		 *
 		 * The copy group lists its two fixed entries; the open-with group lists whatever the host probes, and when
-		 * that list is empty (host half not mounted yet, non-macOS) it shows one line saying so instead of an empty
+		 * that list is empty (host half not mounted yet, no supported application installed) it shows one line saying so instead of an empty
 		 * shell — a group with no applications must not look like a broken one.
 		 *
 		 * @param group - `copy` / `openWith`.
@@ -1491,28 +1508,37 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * The application names that must follow the **interface language** (the key is the lowercase .app file name
-		 * without its extension): the host's `name` comes from macOS `displayNameAtPath()`, which follows the **system
-		 * language**, so it keeps the system's own wording after the interface is switched to English; everything else
-		 * goes through `appName()`.
+		 * The application names that must follow the **interface language** (the key is the lowercase file name
+		 * without its extension: `.app` on macOS, `.exe` on Windows): the host's `name` comes from the system
+		 * (`displayNameAtPath()` on macOS), which follows the **system language**, so it keeps the system's own
+		 * wording after the interface is switched to English; everything else goes through `appName()`.
 		 */
 		const APP_NAME_KEYS = {
 			finder: "app.finder",
-			terminal: "app.terminal"
+			terminal: "app.terminal",
+			explorer: "app.explorer",
+			wt: "app.windowsTerminal",
+			cmd: "app.commandPrompt",
+			powershell: "app.powershell"
 		};
 
 		/**
 		 * The name an application shows in the menu: known applications → the interface-language dictionary; the rest →
-		 * the `.app` file name (independent of the system language); only entries without a usable path fall back to
+		 * the application file name (independent of the system language); only entries without a usable path fall back to
 		 * the `name` given by the host.
 		 *
-		 * @param application - `{ id, name }`; `id` is the absolute .app path.
+		 * @param application - `{ id, name }`; `id` is the absolute application path (.app or .exe).
 		 * @param t - the string function injected by the component.
 		 * @returns the display name.
 		 */
 		function appName(application, t) {
 			const id = typeof application?.id === "string" ? application.id : "";
-			const base = id.endsWith(".app") ? id.slice(0, -".app".length).split("/").pop() : "";
+			const file = id.split(/[\\/]/).pop() ?? "";
+			const base = file.endsWith(".app")
+				? file.slice(0, -".app".length)
+				: file.endsWith(".exe")
+					? file.slice(0, -".exe".length)
+					: "";
 			if (base !== "") {
 				const key = APP_NAME_KEYS[base.toLowerCase()];
 				return key === void 0 ? base : t(key);

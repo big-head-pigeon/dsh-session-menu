@@ -1,9 +1,10 @@
 /**
  * Host half: the `sessionMenuStatus` session projection, permanent session deletion (DSH only ships archive,
  * there is no delete API), and the developer application list for "Open with" (terminals / Xcode do not
- * register with Launch Services, so the official list does not carry them).
+ * register with Launch Services, and Windows has no folder-handler query at all, so the official list does
+ * not carry them). The catalog, the probing and the launch command are platform-specific.
  */
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { access, readdir, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -19,14 +20,14 @@ const BATCH_LIMIT = 500;
 const APPLICATION_CACHE_MS = 10 * 60 * 1000;
 
 /**
- * The developer application list for "Open with" (defaults); the order is the menu order: editors / IDEs →
- * AI assistants → terminals.
+ * The developer application list for "Open with" on macOS (defaults); the order is the menu order:
+ * editors / IDEs → AI assistants → terminals.
  *
  * The official `workspacePathApplications` does not list terminals, Xcode and the like, which are not
  * registered; this list can be overridden wholesale by `config.applications` (see `cordis.patch.yml`), and
  * falls back to these defaults when the config is unusable.
  */
-const DEFAULT_DEVELOPER_APPS = [
+const DARWIN_DEVELOPER_APPS = [
   ["editor", ["/Applications/Visual Studio Code.app", "/Applications/Visual Studio Code - Insiders.app"]],
   ["editor", ["/Applications/Cursor.app"]],
   ["editor", ["/Applications/Windsurf.app"]],
@@ -59,6 +60,71 @@ const DEFAULT_DEVELOPER_APPS = [
   ["terminal", ["/Applications/Hyper.app"]],
   ["terminal", ["/Applications/Tabby.app"]]
 ];
+
+/**
+ * The developer application list for "Open with" on Windows (defaults): file manager → editors / IDEs →
+ * AI assistants → terminals.
+ *
+ * Paths are environment-variable templates expanded by `expandWindowsPath()` when the catalog is probed;
+ * a missing variable simply fails the existence check. The file manager, PowerShell and cmd entries exist
+ * on essentially every Windows install, so the submenu cannot collapse to "disabled" again just because no
+ * third-party editor is installed. `config.applications` still replaces the whole list on either platform.
+ */
+const WINDOWS_DEVELOPER_APPS = [
+  ["fileManager", ["%SYSTEMROOT%\\explorer.exe"]],
+  ["editor", ["%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe", "%PROGRAMFILES%\\Microsoft VS Code\\Code.exe"]],
+  ["editor", ["%LOCALAPPDATA%\\Programs\\Microsoft VS Code Insiders\\Code - Insiders.exe"]],
+  ["editor", ["%LOCALAPPDATA%\\Programs\\Cursor\\Cursor.exe"]],
+  ["editor", ["%LOCALAPPDATA%\\Programs\\Windsurf\\Windsurf.exe"]],
+  ["editor", ["%LOCALAPPDATA%\\Programs\\Zed\\Zed.exe"]],
+  ["editor", ["%LOCALAPPDATA%\\Programs\\Trae\\Trae.exe", "%LOCALAPPDATA%\\Programs\\Trae CN\\Trae CN.exe"]],
+  ["editor", ["%LOCALAPPDATA%\\Programs\\IntelliJ IDEA\\bin\\idea64.exe", "%PROGRAMFILES%\\JetBrains\\IntelliJ IDEA\\bin\\idea64.exe"]],
+  ["editor", ["%LOCALAPPDATA%\\Programs\\Android Studio\\bin\\studio64.exe"]],
+  ["editor", ["%PROGRAMFILES%\\Sublime Text\\sublime_text.exe"]],
+  ["editor", ["%PROGRAMFILES%\\Notepad++\\notepad++.exe"]],
+  ["ai", ["%LOCALAPPDATA%\\Programs\\ChatGPT\\ChatGPT.exe"]],
+  ["ai", ["%LOCALAPPDATA%\\AnthropicClaude\\claude.exe", "%LOCALAPPDATA%\\Programs\\Claude\\Claude.exe"]],
+  ["terminal", ["%LOCALAPPDATA%\\Microsoft\\WindowsApps\\wt.exe"]],
+  ["terminal", ["%SYSTEMROOT%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"]],
+  ["terminal", ["%SYSTEMROOT%\\System32\\cmd.exe"]],
+  ["terminal", ["%PROGRAMFILES%\\Git\\bin\\bash.exe"]],
+  ["terminal", ["%LOCALAPPDATA%\\Programs\\WezTerm\\wezterm-gui.exe"]],
+  ["terminal", ["%LOCALAPPDATA%\\Programs\\Alacritty\\alacritty.exe"]]
+];
+
+/**
+ * The built-in catalog for one platform: Windows has its own list, every other platform keeps the
+ * macOS list (the behaviour before Windows support; on Linux that list simply probes nothing).
+ * @param platform - `process.platform` value.
+ * @returns the default `[kind, paths[]]` list.
+ */
+function defaultDeveloperApps(platform = process.platform) {
+  return platform === "win32" ? WINDOWS_DEVELOPER_APPS : DARWIN_DEVELOPER_APPS;
+}
+
+/**
+ * Expand `%NAME%` environment placeholders in a Windows path template. Missing variables are left
+ * untouched, so the existence check fails instead of probing a made-up path.
+ * @param value - candidate path template.
+ * @param env - environment table.
+ * @returns the expanded path.
+ */
+function expandWindowsPath(value, env = process.env) {
+  return String(value).replace(/%([^%]+)%/g, (match, name) => {
+    const key = Object.keys(env).find((candidate) => candidate.toUpperCase() === name.toUpperCase());
+    return key === void 0 ? match : String(env[key]);
+  });
+}
+
+/** Display name of a Windows executable: file name without the `.exe` suffix. */
+function windowsAppName(filePath) {
+  return basename(filePath).replace(/\.exe$/i, "");
+}
+
+/** Display name used when the system cannot supply one. */
+function fallbackAppName(filePath, platform = process.platform) {
+  return platform === "win32" ? windowsAppName(filePath) : basename(filePath, ".app");
+}
 
 /**
  * Normalize the application list from plugin config into `[kind, paths[]]`: the config comes from the cordis
@@ -125,13 +191,32 @@ async function pathExists(path) {
 }
 
 /**
- * Probe which developer applications are installed on this machine (both `/Applications` and `~/Applications`).
+ * Probe which developer applications are installed on this machine.
+ *
+ * macOS looks in `/Applications` and `~/Applications`; Windows expands the `%VAR%` templates and checks the
+ * absolute executable path. The whole probe is read-only and never spawns an application.
+ *
  * @param applications - the `[kind, paths[]]` list; the order is the menu order.
- * @returns `[{ id, name, kind }]`, where `id` is the absolute .app path.
+ * @param internals - platform/environment seam for tests.
+ * @returns `[{ id, name, kind }]`, where `id` is the absolute application path.
  */
-async function probeDeveloperApps(applications) {
-  const home = join(homedir(), "Applications");
+async function probeDeveloperApps(applications, internals = {}) {
+  const platform = internals.platform ?? process.platform;
+  const env = internals.env ?? process.env;
   const found = [];
+  if (platform === "win32") {
+    for (const [kind, candidates] of applications) {
+      for (const candidate of candidates) {
+        const located = expandWindowsPath(candidate, env);
+        if (await pathExists(located)) {
+          found.push({ id: located, name: windowsAppName(located), kind });
+          break;
+        }
+      }
+    }
+    return found;
+  }
+  const home = join(homedir(), "Applications");
   for (const [kind, candidates] of applications) {
     for (const candidate of candidates) {
       const located = (await pathExists(candidate)) ? candidate : join(home, basename(candidate));
@@ -145,13 +230,24 @@ async function probeDeveloperApps(applications) {
 }
 
 /**
- * Ask for display names and icons in a single osascript batch.
+ * Ask the system for display names and icons in one batch (platform-specific backend).
+ * @param paths - array of absolute application paths.
+ * @param internals - platform seam for tests.
+ * @returns `[{ path, name, icon }]`; an empty array on failure.
+ */
+function describeApplications(paths, internals = {}) {
+  if (paths.length === 0) return Promise.resolve([]);
+  const platform = internals.platform ?? process.platform;
+  return platform === "win32" ? describeWindowsApplications(paths) : describeMacApplications(paths);
+}
+
+/**
+ * macOS: one osascript JXA batch (display name + NSWorkspace icon).
  * @param paths - array of .app paths.
  * @returns `[{ path, name, icon }]`; an empty array on failure.
  */
-function describeApplications(paths) {
+function describeMacApplications(paths) {
   return new Promise((done) => {
-    if (paths.length === 0) return done([]);
     execFile(
       "/usr/bin/osascript",
       ["-l", "JavaScript", "-e", DESCRIBE_SCRIPT, ...paths],
@@ -171,12 +267,77 @@ function describeApplications(paths) {
 }
 
 /**
- * Open a directory with the given application: `open -a`, without validating the Launch Services registry.
- * @param application - .app path or application name.
- * @param target - an already verified absolute path.
+ * Windows: one PowerShell batch that extracts each executable's associated icon as a 32×32 PNG data URL.
+ * PowerShell is the same dependency the kernel itself uses for Windows shell work; when it is missing or
+ * blocked the catalog still loads, only without icons (the client already falls back to its own glyph).
+ *
+ * @param paths - array of absolute executable paths.
+ * @returns `[{ path, name, icon }]`; an empty array on failure.
+ */
+function describeWindowsApplications(paths) {
+  const payload = Buffer.from(JSON.stringify(paths), "utf8").toString("base64");
+  const script = `$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+Add-Type -AssemblyName System.Drawing
+$paths = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}')) | ConvertFrom-Json
+$out = @()
+foreach ($p in $paths) {
+  $entry = [ordered]@{ path = $p; name = [IO.Path]::GetFileNameWithoutExtension($p); icon = '' }
+  try {
+    $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($p)
+    if ($null -ne $icon) {
+      $bitmap = $icon.ToBitmap()
+      $stream = New-Object System.IO.MemoryStream
+      $bitmap.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
+      $entry.icon = 'data:image/png;base64,' + [Convert]::ToBase64String($stream.ToArray())
+      $stream.Dispose(); $bitmap.Dispose(); $icon.Dispose()
+    }
+  } catch { }
+  $out += [pscustomobject]$entry
+}
+ConvertTo-Json -InputObject @($out) -Depth 4 -Compress`;
+  const encoded = Buffer.from(script, "utf16le").toString("base64");
+  const root = process.env.SYSTEMROOT ?? process.env.WINDIR ?? "";
+  const executables = [];
+  if (root !== "") executables.push(join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"));
+  executables.push("powershell.exe", "pwsh.exe");
+  const attempt = (index) => new Promise((done) => {
+    if (index >= executables.length) return done([]);
+    execFile(
+      executables[index],
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+      { timeout: 15 * 1000, maxBuffer: 16 * 1024 * 1024 },
+      (error, stdout) => {
+        if (error !== null) return void attempt(index + 1).then(done);
+        try {
+          const parsed = JSON.parse(String(stdout).trim());
+          const list = Array.isArray(parsed) ? parsed : [parsed];
+          return done(list.filter((entry) => typeof entry?.path === "string"));
+        } catch (_error) {
+          return void attempt(index + 1).then(done);
+        }
+      }
+    );
+  });
+  return attempt(0);
+}
+
+/**
+ * Open a directory with the given application.
+ *
+ * macOS goes through `open -a` on purpose (without validating the Launch Services registry, so terminals and
+ * Xcode are accepted). Windows spawns the catalog executable directly, because a `\` path is not a registered
+ * shell handler and the official opener would reject it.
+ *
+ * @param application - absolute application path (or macOS application name).
+ * @param target - an already verified absolute directory.
+ * @param kind - catalog kind that selects the Windows launch strategy.
+ * @param internals - platform seam for tests.
  * @returns an empty string on success, otherwise the error text shown to the client.
  */
-function openWithApplication(application, target) {
+function openWithApplication(application, target, kind = "editor", internals = {}) {
+  const platform = internals.platform ?? process.platform;
+  if (platform === "win32") return openWindowsApplication(application, target, kind);
   return new Promise((done) => {
     execFile("/usr/bin/open", ["-a", application, target], { timeout: 8000 }, (error, _stdout, stderr) => {
       if (error === null) return done("");
@@ -201,6 +362,74 @@ const statusSchema = {
     };
   }
 };
+
+/**
+ * The argv one Windows catalog entry needs to open a directory.
+ *
+ * Editors / IDEs take the directory as their only argument. Explorer opens it. Terminals need their own
+ * **visible console** — a detached console process from a GUI host has no console to show — so console
+ * shells are launched through `cmd /c start`, which hands them a fresh console with the target as cwd;
+ * Windows Terminal and the other terminal emulators that accept a working-directory flag get it directly.
+ *
+ * @param application - absolute executable path from the catalog.
+ * @param kind - catalog kind (`fileManager` / `terminal` / `editor` / `ai` / …).
+ * @param target - verified absolute directory.
+ * @returns `{ command, args, cwd }`.
+ */
+function windowsApplicationInvocation(application, kind, target) {
+  const executable = basename(application).toLowerCase();
+  if (kind === "fileManager" || executable === "explorer.exe") {
+    return { command: application, args: [target], cwd: target };
+  }
+  if (kind === "terminal") {
+    if (executable === "wt.exe") return { command: application, args: ["-d", target], cwd: target };
+    if (executable.startsWith("wezterm")) return { command: application, args: ["start", "--cwd", target], cwd: target };
+    if (executable === "alacritty.exe") return { command: application, args: ["--working-directory", target], cwd: target };
+    const shellArguments = executable === "cmd.exe" || executable === "bash.exe" || executable === "git-bash.exe" ? [] : ["-NoExit"];
+    return {
+      command: process.env.COMSPEC || "cmd.exe",
+      args: ["/c", "start", "", application, ...shellArguments],
+      cwd: target
+    };
+  }
+  return { command: application, args: [target], cwd: target };
+}
+
+/**
+ * Start one Windows application detached from the host: the GUI window belongs to the user's desktop,
+ * not to the DSH process, and the host must not wait for it.
+ * @param application - absolute executable path from the catalog.
+ * @param target - verified absolute directory.
+ * @param kind - catalog kind.
+ * @returns an empty string once the process was created, otherwise the error text.
+ */
+function openWindowsApplication(application, target, kind) {
+  const invocation = windowsApplicationInvocation(application, kind, target);
+  return new Promise((done) => {
+    let settled = false;
+    const finish = (failure) => {
+      if (settled) return;
+      settled = true;
+      done(failure);
+    };
+    let child;
+    try {
+      child = spawn(invocation.command, invocation.args, {
+        cwd: invocation.cwd,
+        detached: true,
+        stdio: "ignore",
+        windowsHide: false
+      });
+    } catch (error) {
+      return finish(String(error?.message ?? error));
+    }
+    child.once("error", (error) => finish(String(error?.message ?? error)));
+    child.once("spawn", () => {
+      child.unref();
+      finish("");
+    });
+  });
+}
 
 /**
  * Session menu status projection: `turn/start` resets it, `turn/end` records the outcome; the red dot lights
@@ -261,7 +490,7 @@ class SessionMenuService extends TypertRemoteService {
   constructor(ctx, config) {
     super(ctx, "sessionMenu");
     /** The application list used by "Open with" (`[kind, paths[]]`); falls back to the built-in defaults when the config omits it or is malformed. */
-    this.developerApps = normalizeApplications(config?.applications) ?? DEFAULT_DEVELOPER_APPS;
+    this.developerApps = normalizeApplications(config?.applications) ?? defaultDeveloperApps();
   }
 
   /**
@@ -367,14 +596,15 @@ class SessionMenuService extends TypertRemoteService {
    * `workspacePathApplications`: the official one gives the applications registered as "can open a folder",
    * while this one gives common targets such as IDEs / terminals, which are usually not registered.
    *
-   * @returns `[{ id, name, kind, icon }]`; `id` is the absolute .app path and `icon` may be an empty string.
+   * @returns `[{ id, name, kind, icon }]`; `id` is the absolute application path (.app on macOS,
+   *          .exe on Windows) and `icon` may be an empty string.
    */
   async workspaceApplications() {
     const cached = this.applicationCache;
     if (cached !== void 0 && Date.now() - cached.at < APPLICATION_CACHE_MS) return await cached.pending;
     const pending = this.describeDeveloperApps();
     this.applicationCache = { at: Date.now(), pending };
-    /* A failed probe (osascript blocked, say) should not be cached as an empty table for ten minutes. */
+    /* A failed probe (the platform helper is blocked, say) should not be cached as an empty table for ten minutes. */
     pending.catch(() => {
       if (this.applicationCache?.pending === pending) this.applicationCache = void 0;
     });
@@ -392,28 +622,51 @@ class SessionMenuService extends TypertRemoteService {
     const known = new Map(described.map((entry) => [entry.path, entry]));
     return found.map((entry) => ({
       id: entry.id,
-      name: known.get(entry.id)?.name || basename(entry.id, ".app"),
+      name: known.get(entry.id)?.name || entry.name || fallbackAppName(entry.id),
       kind: entry.kind,
       icon: known.get(entry.id)?.icon ?? ""
     }));
   }
 
   /**
+   * Which catalog entry an application id belongs to (and therefore which launch strategy it needs).
+   *
+   * The client only sends back the id it got from `workspaceApplications`, but the service must not trust
+   * that round trip: an unknown id falls back to `editor`, which is the only behaviour the macOS branch
+   * has ever had (`open -a` decides by itself there). On Windows the kind selects between a plain
+   * directory argument, Explorer, and a fresh console.
+   *
+   * @param application - application id from the client.
+   * @returns the catalog kind, or `editor` for an unknown id.
+   */
+  applicationKind(application) {
+    const wanted = String(application).toLowerCase();
+    const platform = process.platform;
+    for (const [kind, candidates] of this.developerApps) {
+      for (const candidate of candidates) {
+        const located = platform === "win32" ? expandWindowsPath(candidate) : candidate;
+        if (located.toLowerCase() === wanted) return kind;
+      }
+    }
+    return "editor";
+  }
+
+  /**
    * Open a directory with the given application (remote entry): the official `openWorkspacePath` validates
-   * registration through Launch Services first, which turns away terminals and Xcode, whereas this goes straight
-   * to `open -a` without checking the registry.
+   * registration through Launch Services first, which turns away terminals and Xcode; this method goes straight
+   * to the platform launcher instead (macOS `open -a`, Windows a direct spawn).
    *
    * @param path - the working directory of the session.
-   * @param application - absolute .app path or application name.
+   * @param application - absolute application path or macOS application name.
    * @returns `{ ok, opened, error }`; on failure there is an extra translatable `code` (`open-failed` wraps the
-   *          raw macOS text).
+   *          raw system text).
    */
   async openWorkspaceWith(path, application) {
     const target = await this.verifyWorkspacePath(path);
     if (target === void 0) return { ok: false, opened: false, code: "path-unverified", error: "path has no verified host path" };
     const app = typeof application === "string" ? application.trim() : "";
     if (app === "") return { ok: false, opened: false, code: "application-required", error: "application is required" };
-    const failure = await openWithApplication(app, target);
+    const failure = await openWithApplication(app, target, this.applicationKind(app));
     return failure === "" ? { ok: true, opened: true, error: "" } : { ok: false, opened: false, code: "open-failed", error: failure };
   }
 

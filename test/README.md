@@ -6,23 +6,23 @@
 ```bash
 cd 01_Projects/dsh-session-menu
 
-# 宿主半边：投影折叠 + 永久删除 / 批量删除 + 打开方式的路径边界与应用清单（31 项）
+# 宿主半边：投影折叠 + 永久删除 / 批量删除 + 打开方式的路径边界、平台清单、探测与启动（39 项）
 node --import ./test/register.mjs test/host.test.mjs
 
-# 客户端半边：bundle 加载 + 插槽注册表 + 二级菜单/悬浮卡/批量入口/失败提示 + 设置面板开关 + 复制去重（64 项）
+# 客户端半边：bundle 加载 + 插槽注册表 + 二级菜单/悬浮卡/批量入口/失败提示 + 设置面板开关 + 复制去重 + 平台差异（68 项）
 node test/client.test.mjs
 
 # 真协议：用真 cordis + 真 @deepseek-ai/dsh-typert-protocol 启动宿主半并验证 config 透传（7 项，缺包时自动跳过）
-python3 test/extract-asar-pkgs.py            # 只需在 /tmp 被清理、或内核更新后重建
+python3 test/extract-asar-pkgs.py            # 只需在系统临时目录被清理、或内核更新后重建（Windows 上用 python）
 node test/real-protocol.test.mjs             # 快照内核与当前内核不一致时直接失败，不会拿旧包跑出绿的
 
-# 内核兼容：清单里的 dsh 要求 + 我们依赖的插槽/原语，对着本机每个 DSH 内核逐条核（65 项，改 peerDependencies 或升级 DSH 后必跑）
+# 内核兼容：清单里的 dsh 要求 + 我们依赖的插槽/原语，对着本机每个 DSH 内核逐条核（Windows 38 项 / Mac 65 项，改 peerDependencies 或升级 DSH 后必跑）
 node test/compat.test.mjs
 ```
 
 | 文件 | 作用 |
 | --- | --- |
-| `host.test.mjs` | 直接 import `../index.js`（真实文件，非副本），用替身 ctx 驱动投影与 `deleteSession` |
+| `host.test.mjs` | 直接 import `../index.js`（真实文件，非副本），用替身 ctx 驱动投影、删除、应用探测与启动（两个平台的分支都在本机跑） |
 | `stub-typert-protocol.mjs` | `@deepseek-ai/dsh-typert-protocol` 的替身（只补 `TypertRemoteService` 的绑定语义） |
 | `loader.mjs` + `register.mjs` | 解析钩子：让 `index.js` 里那句 peer import 指向替身，其余走 Node 原生解析 |
 | `client.test.mjs` | 打桩 `window.__ModuleLoader__` / `require` / `document`，加载真实 `../client.js` 并渲染每个座位 |
@@ -30,6 +30,20 @@ node test/compat.test.mjs
 | `real-protocol.test.mjs` | 把 `index.js` 复制到临时目录后用**真 cordis + 真协议**启动，验证手写的 Remote 标记真被认成端点 |
 | `kernel.mjs` | 找本机的 DSH 内核、从 `app.asar` 读内核版本、在 asar 里扫字符串（compat 与真协议共用） |
 | `compat.test.mjs` | 把 `package.json` 里的内核要求喂给本机每个内核版本（含未来的 patch/minor/major），并确认 `client.js` 用到的每个插槽名与 primitives 导出在新内核里还在 |
+
+
+## 在 Windows 上跑
+
+命令与 macOS 一样，差别只在「内核装在哪、快照放哪」这两处路径（2026-10-27 在 Windows 11 + 官方版 0.2.1-rc.3 上跑通）：
+
+- **找内核**：`test/kernel.mjs` 按 `process.platform` 分支。macOS 照旧扫 `/Applications/*.app`；
+  Windows 扫 `%LOCALAPPDATA%\Programs`、`%PROGRAMFILES%`、`%PROGRAMFILES(X86)%` 下的 `*\resources\app.asar`，
+  用 asar 里内核包名识别 DSH 构建。想指到测试副本：`$env:DSH_APP_ROOT` 或 `$env:DSH_ASAR`。
+- **解包输出**：`test/extract-asar-pkgs.py` 默认写到系统临时目录（Windows 是 `%TEMP%\dsm-real`），
+  `test/real-protocol.test.mjs` 用同一位置；Windows 上 node_modules 用 **junction**（不需要管理员权限）。
+- **计数**：宿主 39 / 客户端 68 / 真协议 7；内核兼容按本机装了几个内核相乘（Windows 38 / Mac 65）。
+- **不要** `npm install` / `npx`：直接用 DSH 自带运行时（`%USERPROFILE%\.dsh\dsh-runtimes\…\node\bin\node.exe`、
+  `…\python\python.exe`）。
 
 ## 内核兼容自检为什么值得单开一套
 
