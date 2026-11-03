@@ -1410,5 +1410,33 @@ await check("投影缓存里的 cwd 跟着改写：冷启动还能显示原标�
 	await rm(home, { recursive: true, force: true });
 });
 
+await check("台账里已经登记的会话也要修复：路径索引失效时不能直接跳过", async () => {
+	const home = await mkdtemp(join(tmpdir(), "dsm-relink-"));
+	const id = "relink-accounted";
+	const target = await makeDirectory(home, "new-project");
+	const made = await makeStrandedSession(home, id);
+	/* 台账仍把这条会话登记在某个工作区里（文件夹改名后的典型残局），但它的 cwd 已经解析不到那个工作区。 */
+	const ctx = makeCtx({
+		root: made.root,
+		records: [{ header: made.header }],
+		locate: relinkLocate(made.root, target, made.name),
+		workspaces: [{ id: "ws-old", record: { path: made.previousCwd, title: "old", sessionIds: [id] } }]
+	});
+	apply(ctx);
+	const result = await ctx.service.relinkSessions([id], target);
+	assert.equal(result.ok, true);
+	assert.equal(result.linked, 1, "已登记但索引失效的会话必须被修复，而不是计入 skipped");
+	assert.equal(result.skipped, 0);
+	assert.deepEqual(ctx.attached, [id], "修复后要重新挂到目标工作区");
+	assert.equal(ctx.indexed.length, 1);
+	assert.equal(ctx.indexed[0].cwd, target);
+	const moved = join(made.root, "new-segment", id, made.name);
+	const bytes = await readFile(moved);
+	const header = JSON.parse(bytes.subarray(0, bytes.indexOf(0x0a)).toString("utf8"));
+	assert.equal(header.cwd, target);
+	assert.equal(await exists(join(made.directory, made.name)), false, "旧目录里的日志必须搬走");
+	await rm(home, { recursive: true, force: true });
+});
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures === 0 ? 0 : 1);

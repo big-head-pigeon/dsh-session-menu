@@ -1189,21 +1189,15 @@ class SessionMenuService extends TypertRemoteService {
      * would pass the existence check but fail every attach.
      */
     const destination = typeof entity.path === "string" && entity.path !== "" ? entity.path : target;
-    let accounted = new Set();
-    try {
-      for (const workspace of registry.list()) for (const id of workspace.record?.sessionIds ?? []) accounted.add(id);
-    } catch (_error) {
-      /* An unreadable ledger only costs an idempotent attach; every attach is harmless when the id is already there. */
-      accounted = new Set();
-    }
     const pending = [];
     const details = [];
     let skipped = 0;
     for (const id of ids) {
-      if (accounted.has(id)) {
-        skipped += 1;
-        continue;
-      }
+      /*
+       * A session already listed by a workspace is not skipped: after a folder rename the ledger can still name it
+       * while the registry's path index no longer resolves it, which is exactly the stranded case this repairs.
+       * Re-indexing an unchanged header is harmless, and `attachSession` is idempotent.
+       */
       if (this.ctx.sessions.get(id) !== void 0) {
         /* A live session owns an open handle; rewriting its log under that handle would be lost at the next flush. */
         details.push({ sessionId: id, reason: "running" });
