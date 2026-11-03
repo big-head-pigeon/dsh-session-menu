@@ -378,6 +378,8 @@ const publishWorkspaces = () => {
 const calls = { mounted: 0, deleted: [], bulkDeleted: [], opened: [], openedWith: [], apps: 0, catalog: 0, clearedMain: 0, exportFiles: [], revealed: [], projections: 0, pages: 0, picked: 0, workspace: { created: [], renamed: [], deleted: [], inserted: [], archived: [] }, relink: [] };
 /** 项目操作用到的失败注入：null 表示照常成功。 */
 let workspaceCreateFailure = null;
+/* 让 create 返回一条已经存在的登记，模拟「选中的文件夹其实就是当前项目」。 */
+let workspaceCreateResult = null;
 let workspaceRenameFailure = null;
 let workspaceDeleteFailure = null;
 let workspaceArchiveFailure = null;
@@ -529,6 +531,11 @@ const services = {
 		create: async (input) => {
 			calls.workspace.created.push(input);
 			if (workspaceCreateFailure !== null) throw workspaceCreateFailure;
+			if (workspaceCreateResult !== null) {
+				const existing = workspaceCreateResult;
+				workspaceCreateResult = null;
+				return existing;
+			}
 			const parts = String(input.path).split(/[\\/]/).filter((part) => part !== "");
 			const view = {
 				workspaceId: `w-created-${calls.workspace.created.length}`,
@@ -3347,6 +3354,56 @@ await check("编辑项目：改名、加文件夹，换主文件夹 = 新登记 
 	assert.equal(calls.workspace.created.length, 1, "被占用时不该再登记");
 	childNodes(edit.form.props.footer)[0].props.onClick();
 	assert.equal(editDialog(), null, "取消后弹窗关闭");
+});
+
+await check("换主文件夹：目标位置已有空登记就接管，改名冲突先腾名字", async () => {
+	const stale = {
+		workspaceId: "w-stale",
+		path: BETA,
+		title: "beta",
+		sessionIds: [],
+		createdAt: "2026-01-02T00:00:00.000Z",
+		updatedAt: "2026-01-02T00:00:00.000Z"
+	};
+	const rows = setProjectView([projectItems[0], stale]);
+	clickProjectTrigger(rows[0].trigger);
+	mountProjectMenu().items[1].props.onSelect();
+	directoryPickerValue = BETA;
+	editDialog().add.props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	let edit = editDialog();
+	const renamedBefore = calls.workspace.renamed.length;
+	folderAction(edit.rows[1], "project.setPrimary").props.onClick();
+	edit = editDialog();
+	folderAction(edit.rows[1], "project.primaryConfirmAction").props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.equal(findByAttr(editDialog()?.form ?? {}, "className", "dsm-error-text"), void 0, "空的重复登记不该挡路");
+	const renamed = calls.workspace.renamed.slice(renamedBefore);
+	assert.equal(renamed.length, 2, "先腾名字、再改新登记，正好两次 rename");
+	assert.equal(renamed[0][0], "w-alpha", "旧项目先把名字让出来");
+	assert.match(renamed[0][1], /project\.oldTitleSuffix$/, "让出来的名字带「旧」后缀");
+	assert.match(renamed[1][0], /^w-created-/, "新登记随后拿走原名");
+	assert.equal(renamed[1][1], renamed[0][1].replace(/project\.oldTitleSuffix$/, ""), "两次 rename 用的是同一个项目名");
+	assert.equal(calls.workspace.deleted.at(-1), "w-alpha", "旧登记随后摘掉");
+	const switched = editDialog();
+	assert.ok(switched !== null, "切换后弹窗留着，让用户接着管理文件夹");
+	assert.equal(childNodes(switched.rows[0])[1].props.children[1].props.children, BETA, "弹窗里的主文件夹已经换成新路径");
+	childNodes(switched.form.props.footer)[0].props.onClick();
+
+	/* 同一个登记：选中的文件夹其实就是当前项目（例如经过符号链接）时，不能把自己删掉 */
+	const fresh = setProjectView([projectItems[0]]);
+	clickProjectTrigger(fresh[0].trigger);
+	mountProjectMenu().items[1].props.onSelect();
+	directoryPickerValue = BETA;
+	editDialog().add.props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	const before = calls.workspace.deleted.length;
+	workspaceCreateResult = { ...projectItems[0], workspaceId: "w-alpha" };
+	folderAction(editDialog().rows[1], "project.setPrimary").props.onClick();
+	folderAction(editDialog().rows[1], "project.primaryConfirmAction").props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.equal(calls.workspace.deleted.length, before, "同一个登记的切换不能删除自己");
+	assert.equal(editDialog(), null, "没有真正切换时直接关弹窗");
 });
 
 await check("开关关掉：⋯ 还给内核菜单，钉标记也一并撤掉", async () => {

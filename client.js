@@ -71,6 +71,7 @@ window.__ModuleLoader__.load({
 			"project.primaryConfirm": "切换主文件夹？",
 			"project.primaryConfirmAction": "切换",
 			"project.primaryTaken": "这个文件夹已经属于另一个项目",
+			"project.oldTitleSuffix": "（旧）",
 			"project.folderDuplicate": "这个文件夹已经在列表里了",
 			"project.nameRequired": "项目名称不能为空",
 			"project.save": "保存",
@@ -263,6 +264,7 @@ window.__ModuleLoader__.load({
 			"project.primaryConfirm": "Switch the primary folder?",
 			"project.primaryConfirmAction": "Switch",
 			"project.primaryTaken": "That folder already belongs to another project",
+			"project.oldTitleSuffix": " (old)",
 			"project.folderDuplicate": "That folder is already in the list",
 			"project.nameRequired": "The project name cannot be empty",
 			"project.save": "Save",
@@ -2976,19 +2978,41 @@ window.__ModuleLoader__.load({
 			try {
 				if (workspacesService === void 0) throw new Error(t("project.unavailable"));
 				const taken = workspaceForPath(path);
-				if (taken !== void 0 && taken.workspaceId !== request.workspaceId) throw new Error(t("project.primaryTaken"));
+				/*
+				 * An older folder that was renamed away can leave an empty duplicate registration behind; adopting it is
+				 * harmless and keeps the project identity. Only a workspace that still owns sessions is a real conflict.
+				 */
+				if (taken !== void 0 && taken.workspaceId !== request.workspaceId && (taken.sessionIds ?? []).length > 0) {
+					throw new Error(t("project.primaryTaken"));
+				}
 				const created = await workspacesService.create({ path });
 				if (created === null || typeof created !== "object" || typeof created.workspaceId !== "string") throw new Error(t("project.unavailable"));
 				const name = request.name.trim() === "" ? request.title : request.name.trim();
-				if (name !== "" && name !== created.title) await workspacesService.rename(created.workspaceId, name);
-				const extras = [request.path, ...request.folders].filter((entry) => !samePath(entry, path));
-				setProjectFolders(path, extras);
-				if (isProjectPinned(request.path)) {
-					setProjectPinned(path, true);
-					setProjectPinned(request.path, false);
+				if (created.workspaceId === request.workspaceId) {
+					/* Same registration: a folder that resolves through a symlink can land on the project it already is. */
+					closeProjectEdit();
+					return;
 				}
-				setProjectFolders(request.path, []);
-				await workspacesService.delete(request.workspaceId);
+				if (created.workspaceId !== request.workspaceId) {
+					/* The old registration still owns the project name; free it first or the kernel answers workspace/name-conflict. */
+					const holder = workspaceViews().find((view) => view.workspaceId !== created.workspaceId && view.title === name);
+					const freedTitle = holder === void 0 ? void 0 : holder.workspaceId;
+					if (freedTitle !== void 0) await workspacesService.rename(freedTitle, `${name}${t("project.oldTitleSuffix")}`);
+					try {
+						if (name !== "" && name !== created.title) await workspacesService.rename(created.workspaceId, name);
+					} catch (reason) {
+						if (freedTitle !== void 0) await workspacesService.rename(freedTitle, name).catch(() => void 0);
+						throw reason;
+					}
+					const extras = [request.path, ...request.folders].filter((entry) => !samePath(entry, path));
+					setProjectFolders(path, extras);
+					if (isProjectPinned(request.path)) {
+						setProjectPinned(path, true);
+						setProjectPinned(request.path, false);
+					}
+					setProjectFolders(request.path, []);
+					await workspacesService.delete(request.workspaceId);
+				}
 				updateProjectEdit({
 					workspaceId: created.workspaceId,
 					path,
