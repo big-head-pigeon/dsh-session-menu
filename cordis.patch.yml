@@ -1,10 +1,16 @@
 - insert:
     - id: dsh-session-menu
       name: 'dsh-session-menu'
-      # 「打开方式」的应用清单。不写就用 index.js 的 DEFAULT_DEVELOPER_APPS（IDE → AI 助手 → 终端）。
-      # kind 只影响可读性（editor / ai / terminal 都行）；paths 是同一项的候选 .app 绝对路径，
+      # 「打开方式」的应用清单。不写就按宿主平台用默认清单：macOS 是 DARWIN_DEVELOPER_APPS，
+      # Windows 是 WINDOWS_DEVELOPER_APPS（文件资源管理器 → IDE / 编辑器 → AI 助手 → 终端）。
+      # kind 平时只影响可读性（editor / ai / terminal 都行），但在 Windows 上它决定启动方式：
+      # fileManager → 用资源管理器打开目录；terminal → 在里面开一个可见的控制台 / 终端；
+      # editor / ai → 把目录作为唯一参数交给应用。
+      # paths 是同一项的候选安装路径：macOS 写 .app，Windows 写 .exe 或 %VAR% 模板（探测时才展开）。
       # 命中第一个存在的就把那一项列进菜单。
       # ⚠️ config 是**整体替换**，不是追加：取消注释后，想要的每一项都得写上。
+      # ⚠️ 替换是跨平台的：只写了 /Applications/… 的配置在 Windows 上一项都命中不了，反之亦然。
+      #    两台机器各用各自的 profile 写一份。
       # config:
       #   applications:
       #     - kind: editor
@@ -41,3 +47,27 @@
       #     - kind: terminal
       #       paths:
       #         - /System/Applications/Utilities/Terminal.app
+      #
+      # ── Windows 示例（2026-10-27）：路径写 .exe 或用 %VAR% 模板，探测时才展开 ─────────────
+      # Windows 的默认清单已经把下面这些常见安装位置都探过了；只有当你的安装目录不在默认位置时
+      # （或者想改顺序 / 只保留几项）才需要自己写一段。
+      # config:
+      #   applications:
+      #     - kind: fileManager
+      #       paths:
+      #         - '%SYSTEMROOT%\explorer.exe'
+      #     - kind: editor
+      #       paths:
+      #         - '%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe'
+      #         - '%PROGRAMFILES%\Microsoft VS Code\Code.exe'
+      #     - kind: editor
+      #       paths:
+      #         - '%LOCALAPPDATA%\Programs\Cursor\Cursor.exe'
+      #     - kind: ai
+      #       paths:
+      #         - '%LOCALAPPDATA%\Programs\ChatGPT\ChatGPT.exe'
+      #     - kind: terminal
+      #       paths:
+      #         - '%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe'
+      #         - '%SYSTEMROOT%\System32\WindowsPowerShell\v1.0\powershell.exe'
+      #         - '%SYSTEMROOT%\System32\cmd.exe'

@@ -24,7 +24,9 @@
 // Pretend the installed kernel is a different version: DSH_VERSION=0.3.0 node test/compat.test.mjs
 
 import fs from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { installedKernels, scanAsar } from "./kernel.mjs";
 
 let passed = 0;
@@ -184,6 +186,7 @@ function kernelRequirements(fields) {
 }
 
 console.log("kernel compatibility self-check");
+console.log(`  platform: ${process.platform}`);
 
 const requirements = kernelRequirements(manifest);
 const names = Object.keys(requirements);
@@ -194,21 +197,58 @@ console.log(`  requirements: ${names.map((n) => `${n} ${requirements[n]}`).join(
 
 // Cross-check the matcher above against real semver when one is reachable, so a
 // bug in the subset cannot silently turn this suite into a rubber stamp.
-const semverCandidates = [
-	path.join(repoRoot, "node_modules", "semver"),
-	path.join(process.env.HOME || "", ".dsh", "profiles", "desktop", "node_modules", "semver"),
-	"/Users/leon/.local/node/node-v24.16.0-darwin-arm64/lib/node_modules/npm/node_modules/semver",
-];
-let realSemver = null;
-for (const candidate of semverCandidates) {
+// Keep the matcher honest against a real semver when one is reachable. npm's bundled
+// copy is the usual one on a machine that has run pnpm/npm, and the DSH runtime ships
+// its own under `.dsh/dsh-runtimes/*/dependencies`, so the candidates are built from the
+// standard locations instead of one hard-coded path.
+function semverCandidates() {
+	const candidates = [
+		path.join(repoRoot, "node_modules", "semver"),
+		path.join(homedir(), ".dsh", "profiles", "desktop", "node_modules", "semver"),
+	];
+	const runtimeRoot = path.join(homedir(), ".dsh", "dsh-runtimes");
+	let runtimes = [];
 	try {
-		realSemver = (await import(`file://${path.join(candidate, "index.js")}`)).default;
+		runtimes = fs.readdirSync(runtimeRoot);
+	} catch {
+		runtimes = [];
+	}
+	for (const runtime of runtimes) {
+		const dependencies = path.join(runtimeRoot, runtime, "dependencies");
+		candidates.push(
+			path.join(dependencies, "node", "lib", "node_modules", "npm", "node_modules", "semver"),
+			path.join(dependencies, "node", "node_modules", "npm", "node_modules", "semver"),
+			path.join(dependencies, "pnpm", "node_modules", "semver"),
+			path.join(dependencies, "pnpm", "dist", "node_modules", "semver"),
+		);
+	}
+	// A macOS-style standalone node install (npm's own tree next to the binary).
+	const localNode = path.join(homedir(), ".local", "node");
+	let nodeVersions = [];
+	try {
+		nodeVersions = fs.readdirSync(localNode);
+	} catch {
+		nodeVersions = [];
+	}
+	for (const version of nodeVersions) {
+		candidates.push(path.join(localNode, version, "lib", "node_modules", "npm", "node_modules", "semver"));
+	}
+	return candidates;
+}
+
+let realSemver = null;
+let realSemverPath = "";
+for (const candidate of semverCandidates()) {
+	try {
+		realSemver = (await import(pathToFileURL(path.join(candidate, "index.js")).href)).default;
+		realSemverPath = candidate;
 		break;
 	} catch {
 		// try the next candidate
 	}
 }
 if (realSemver) {
+	console.log(`  real semver: ${realSemverPath}`);
 	const samples = ["0.2.0-rc.2", "0.2.1-rc.2", "0.3.0-rc.1", "0.3.0", "1.0.0"];
 	const ranges = [...Object.values(requirements), "^0.2.1-rc.1", "~0.2.0", "0.2.0-rc.2", ">=0.1.0"];
 	let agreed = true;
@@ -235,7 +275,9 @@ const override = process.env.DSH_VERSION;
 const kernels = override
 	? [{ app: "DSH_VERSION override", asar: null, version: override, name: "(override)" }]
 	: installedKernels();
-check("找到已安装的内核", kernels.length > 0, "没有在 /Applications 下找到带 app.asar 的 DSH 应用");
+check("找到已安装的内核", kernels.length > 0, "没有在系统安装位置找到带 app.asar 的 DSH 应用" +
+		"（macOS：/Applications；Windows：%LOCALAPPDATA%\\Programs\\DeepSeek Harness\\resources\\app.asar；" +
+		"可用 DSH_APP_ROOT / DSH_ASAR 指向别处）");
 for (const kernel of kernels) {
 	console.log(`  kernel: ${kernel.app}  ${kernel.name || "?"}@${kernel.version}`);
 }

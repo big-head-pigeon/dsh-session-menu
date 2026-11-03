@@ -46,6 +46,43 @@ window.__ModuleLoader__.load({
 			"menu.delete": "永久删除会话",
 			"menu.deleteArchived": "删除所有已归档会话",
 			"menu.deleteArchivedCount": "删除所有已归档会话（{n} 个）",
+			"project.pin": "置顶项目",
+			"project.unpin": "取消置顶",
+			"project.edit": "编辑项目…",
+			"project.markAllRead": "全部标为已读",
+			"project.archiveAll": "全部归档…",
+			"project.archiveAllCount": "全部归档 {n} 个会话…",
+			"project.remove": "移除项目…",
+			"project.removeTitle": "要移除项目？",
+			"project.removeDesc": "将把“{name}”从项目列表中移除。文件夹与会话记录都会保留，它的会话会显示在“未分组”下；重新添加这个文件夹就能恢复。",
+			"project.removeConfirm": "移除项目",
+			"project.archiveTitle": "要归档全部会话？",
+			"project.archiveDesc": "将归档“{name}”下的 {n} 个会话，正在运行的会话会先停止。归档的会话不再显示在项目下，之后可以取消归档。",
+			"project.archiveConfirm": "全部归档",
+			"project.archiveFailed": "有 {failed} / {total} 个会话没能归档",
+			"project.editTitle": "编辑项目",
+			"project.editDesc": "修改项目名称与源文件夹。",
+			"project.name": "项目名称",
+			"project.folders": "源文件夹",
+			"project.primary": "主要",
+			"project.setPrimary": "设为主要",
+			"project.addFolder": "添加文件夹",
+			"project.folderHint": "主文件夹是会话运行的工作目录，切换主文件夹会把项目改挂到新文件夹上；其余文件夹只是这里的记录。",
+			"project.primaryConfirm": "切换主文件夹？",
+			"project.primaryConfirmAction": "切换",
+			"project.primaryTaken": "这个文件夹已经属于另一个项目",
+			"project.folderDuplicate": "这个文件夹已经在列表里了",
+			"project.nameRequired": "项目名称不能为空",
+			"project.save": "保存",
+			"project.saving": "正在保存…",
+			"project.cancel": "取消",
+			"project.busy": "正在处理…",
+			"project.failedWith": "操作失败：{message}",
+			"project.unavailable": "项目服务还没准备好，请刷新界面后重试。",
+			"project.revealFolder": "在文件管理器中显示这个文件夹",
+			"project.removeFolder": "从列表里去掉这个文件夹",
+			"settings.projectMenu.label": "项目菜单",
+			"settings.projectMenu.hint": "把项目行右侧的 ⋯ 换成置顶、编辑项目、归档与移除，并管理额外的源文件夹。",
 			"hover.unread": "已标记为未读",
 			"hover.copyError": "复制报错",
 			"hover.copied": "已复制",
@@ -128,6 +165,10 @@ window.__ModuleLoader__.load({
 			"host.revealFailed": "没能在文件管理器里选中它",
 			"app.finder": "访达",
 			"app.terminal": "终端",
+			"app.explorer": "文件资源管理器",
+			"app.windowsTerminal": "Windows 终端",
+			"app.commandPrompt": "命令提示符",
+			"app.powershell": "Windows PowerShell",
 			"settings.title": "会话菜单",
 			"settings.markUnread.label": "标记未读",
 			"settings.markUnread.hint": "标成未读后行首亮蓝点，重新打开会话就消失",
@@ -174,6 +215,43 @@ window.__ModuleLoader__.load({
 			"menu.delete": "Delete session",
 			"menu.deleteArchived": "Delete all archived sessions",
 			"menu.deleteArchivedCount": "Delete all archived sessions ({n})",
+			"project.pin": "Pin project",
+			"project.unpin": "Unpin project",
+			"project.edit": "Edit project…",
+			"project.markAllRead": "Mark all as read",
+			"project.archiveAll": "Archive all…",
+			"project.archiveAllCount": "Archive all {n} sessions…",
+			"project.remove": "Remove project…",
+			"project.removeTitle": "Remove this project?",
+			"project.removeDesc": "This removes “{name}” from the project list. The folder and every session stay on disk; its sessions move to “Ungrouped”, and adding the folder again restores them.",
+			"project.removeConfirm": "Remove project",
+			"project.archiveTitle": "Archive every session?",
+			"project.archiveDesc": "This archives {n} sessions under “{name}” and stops the ones still running. Archived sessions leave the project and can be unarchived later.",
+			"project.archiveConfirm": "Archive all",
+			"project.archiveFailed": "{failed} of {total} sessions could not be archived",
+			"project.editTitle": "Edit project",
+			"project.editDesc": "Change the project name and its source folders.",
+			"project.name": "Project name",
+			"project.folders": "Source folders",
+			"project.primary": "Primary",
+			"project.setPrimary": "Set as primary",
+			"project.addFolder": "Add folder",
+			"project.folderHint": "The primary folder is the working directory its sessions run in; switching it re-registers the project on the new folder. The other folders are notes kept here.",
+			"project.primaryConfirm": "Switch the primary folder?",
+			"project.primaryConfirmAction": "Switch",
+			"project.primaryTaken": "That folder already belongs to another project",
+			"project.folderDuplicate": "That folder is already in the list",
+			"project.nameRequired": "The project name cannot be empty",
+			"project.save": "Save",
+			"project.saving": "Saving…",
+			"project.cancel": "Cancel",
+			"project.busy": "Working…",
+			"project.failedWith": "Failed: {message}",
+			"project.unavailable": "The project service is not ready yet; refresh the page and try again.",
+			"project.revealFolder": "Reveal this folder in the file manager",
+			"project.removeFolder": "Drop this folder from the list",
+			"settings.projectMenu.label": "Project menu",
+			"settings.projectMenu.hint": "Turns the ⋯ on a project row into pin, edit project, archive and remove, and manages extra source folders.",
 			"hover.unread": "Marked as unread",
 			"hover.copyError": "Copy error",
 			"hover.copied": "Copied",
@@ -256,6 +334,10 @@ window.__ModuleLoader__.load({
 			"host.revealFailed": "Could not select it in the file manager.",
 			"app.finder": "Finder",
 			"app.terminal": "Terminal",
+			"app.explorer": "File Explorer",
+			"app.windowsTerminal": "Windows Terminal",
+			"app.commandPrompt": "Command Prompt",
+			"app.powershell": "Windows PowerShell",
 			"settings.title": "Session menu",
 			"settings.markUnread.label": "Mark as unread",
 			"settings.markUnread.hint": "Adds a blue dot until you reopen the session",
@@ -313,6 +395,31 @@ window.__ModuleLoader__.load({
 			// The submenu panel is mounted with fixed positioning: there is no new fixed containing block inside the menu, so .viewport does not clip it.
 			'.dsm-submenu{position:fixed;z-index:1101;min-width:163px;padding:4px}',
 			'.dsm-submenu-bridge{position:fixed;z-index:1100}',
+			'.dsm-project-backdrop{position:fixed;inset:0;z-index:1102;background:transparent}',
+			'.dsm-project-menu{position:fixed;z-index:1103;min-width:196px;max-width:min(320px,calc(100vw - 16px));padding:4px}',
+			'.dsm-project-pin{display:inline-block;flex:none;width:12px;height:12px;margin:0 4px 0 0;vertical-align:-1px;background:var(--dsw-alias-state-business-primary);-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M9.6 1.2 14.8 6.4a.9.9 0 0 1-.5 1.5l-1.9.3-2.7 2.7.2 1.6a.6.6 0 0 1-1 .5L5.6 9.7l-2.6 2.6a.7.7 0 1 1-1-1l2.6-2.6L1.3 5.4a.6.6 0 0 1 .5-1l1.6.2 2.7-2.7.3-1.9a.9.9 0 0 1 1.5-.5z%27/%3E%3C/svg%3E");-webkit-mask-size:12px 12px;-webkit-mask-position:center;-webkit-mask-repeat:no-repeat;mask-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M9.6 1.2 14.8 6.4a.9.9 0 0 1-.5 1.5l-1.9.3-2.7 2.7.2 1.6a.6.6 0 0 1-1 .5L5.6 9.7l-2.6 2.6a.7.7 0 1 1-1-1l2.6-2.6L1.3 5.4a.6.6 0 0 1 .5-1l1.6.2 2.7-2.7.3-1.9a.9.9 0 0 1 1.5-.5z%27/%3E%3C/svg%3E");mask-size:12px 12px;mask-position:center;mask-repeat:no-repeat}',
+			'[data-session-menu-project-menu="true"]{background:var(--dsw-alias-interactive-bg-hover);border-radius:var(--dsw-radius-md)}',
+			'[data-session-menu-project-menu="true"] [class*="rowActions"]{opacity:1}',
+			'.dsm-project-modal.dsm-project-modal{width:min(560px,100%)}',
+			'.dsm-project-field{display:flex;flex-direction:column;gap:6px;margin:0 0 16px}',
+			'.dsm-project-label{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}',
+			'.dsm-project-input{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px}',
+			'.dsm-project-input:focus{border-color:var(--dsw-alias-state-business-primary);outline:none}',
+			'.dsm-project-folder-list{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);overflow:hidden}',
+			'.dsm-project-folder{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;border-top:.5px solid var(--dsw-alias-border-l2)}',
+			'.dsm-project-folder:first-child{border-top:0}',
+			'.dsm-project-folder-icon{display:inline-flex;flex:none;color:var(--dsw-alias-menu-icon)}',
+			'.dsm-project-folder-text{display:flex;flex-direction:column;flex:1;min-width:0;gap:1px}',
+			'.dsm-project-folder-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px}',
+			'.dsm-project-folder-path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
+			'.dsm-project-folder-actions{display:flex;align-items:center;gap:6px;flex:none}',
+			'.dsm-project-badge{flex:none;padding:1px 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}',
+			'.dsm-project-link{padding:2px;border:0;background:none;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
+			'.dsm-project-link:disabled{opacity:.5;cursor:default}',
+			'.dsm-project-confirm-text{color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}',
+			'.dsm-project-add{display:flex;align-items:center;gap:6px;width:100%;padding:8px 10px;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}',
+			'.dsm-project-add:hover:not(:disabled){color:var(--dsw-alias-label-primary)}',
+			'.dsm-project-hint{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}',
 			'.dsm-hover-lines{display:flex;flex-direction:column;gap:8px}',
 			'.dsm-hover-path{overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:16px;white-space:nowrap}',
 			'.dsm-hover-status{display:flex;align-items:center;gap:8px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:20px}',
@@ -500,7 +607,7 @@ window.__ModuleLoader__.load({
 		const ITEMS_KEY = "dsh.session-menu.items.v1";
 
 		/** Every switch key, in the order the settings page lists them. */
-		const ITEM_KEYS = ["markUnread", "copy", "export", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"];
+		const ITEM_KEYS = ["markUnread", "copy", "export", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo", "projectMenu"];
 
 		/**
 		 * Read the stored switches: every switch defaults to on, so an untouched install behaves exactly as before.
@@ -740,6 +847,8 @@ window.__ModuleLoader__.load({
 		let slotsService;
 		/** Workspace list snapshot source (bound in apply): used to tell whether a row is archived. */
 		let workspacesList;
+		/** Workspace service (bound in apply): renaming, reordering, archiving and removing a project all go through it. */
+		let workspacesService;
 		/** Host Remote: deleting a session goes through `remote.sessionMenu`, opening a path through the official `remote.session`. */
 		let sessionMenuRemote;
 		let sessionRemote;
@@ -908,7 +1017,16 @@ window.__ModuleLoader__.load({
 			const cached = applicationCache.get(path);
 			if (cached !== void 0) return cached;
 			const pending = (async () => {
-				const [system, catalog] = await Promise.all([loadSystemApplications(path), loadDeveloperApplications()]);
+				/* The official list is a Launch Services "which applications can open this folder" query on macOS.
+				   On Windows it enumerates Shell handlers for the path's **extension** instead; a directory has
+				   none, so it contributes nothing there — and a folder whose last segment contains a dot yields
+				   handlers of that extension (Notepad, an unarchiver, whatever else registered it). Skip the
+				   official channel on Windows and let this plugin's own host catalog drive the submenu. */
+				const platform = await loadHostPlatform();
+				const [system, catalog] = await Promise.all([
+					platform === "win32" ? Promise.resolve([]) : loadSystemApplications(path),
+					loadDeveloperApplications()
+				]);
 				const merged = mergeApplications(system, catalog);
 				/* An empty result usually means the host half is not ready yet (the Remote service is not mounted) — do not cache it as "this directory has no usable application". */
 				if (merged.length === 0) applicationCache.delete(path);
@@ -1174,7 +1292,8 @@ window.__ModuleLoader__.load({
 			["delete", "settings.delete"],
 			["deleteArchived", "settings.deleteArchived"],
 			["statusDots", "settings.statusDots"],
-			["hoverInfo", "settings.hoverInfo"]
+			["hoverInfo", "settings.hoverInfo"],
+			["projectMenu", "settings.projectMenu"]
 		];
 
 		/** Child rows of the copy group: `[child key, string key]`; the strings are the same ones the submenu uses. */
@@ -1215,7 +1334,7 @@ window.__ModuleLoader__.load({
 		 * The second-level block of one expandable group, mounted right below the group's row.
 		 *
 		 * The copy group lists its two fixed entries; the open-with group lists whatever the host probes, and when
-		 * that list is empty (host half not mounted yet, non-macOS) it shows one line saying so instead of an empty
+		 * that list is empty (host half not mounted yet, no supported application installed) it shows one line saying so instead of an empty
 		 * shell — a group with no applications must not look like a broken one.
 		 *
 		 * @param group - `copy` / `openWith`.
@@ -1678,28 +1797,37 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * The application names that must follow the **interface language** (the key is the lowercase .app file name
-		 * without its extension): the host's `name` comes from macOS `displayNameAtPath()`, which follows the **system
-		 * language**, so it keeps the system's own wording after the interface is switched to English; everything else
-		 * goes through `appName()`.
+		 * The application names that must follow the **interface language** (the key is the lowercase file name
+		 * without its extension: `.app` on macOS, `.exe` on Windows): the host's `name` comes from the system
+		 * (`displayNameAtPath()` on macOS), which follows the **system language**, so it keeps the system's own
+		 * wording after the interface is switched to English; everything else goes through `appName()`.
 		 */
 		const APP_NAME_KEYS = {
 			finder: "app.finder",
-			terminal: "app.terminal"
+			terminal: "app.terminal",
+			explorer: "app.explorer",
+			wt: "app.windowsTerminal",
+			cmd: "app.commandPrompt",
+			powershell: "app.powershell"
 		};
 
 		/**
 		 * The name an application shows in the menu: known applications → the interface-language dictionary; the rest →
-		 * the `.app` file name (independent of the system language); only entries without a usable path fall back to
+		 * the application file name (independent of the system language); only entries without a usable path fall back to
 		 * the `name` given by the host.
 		 *
-		 * @param application - `{ id, name }`; `id` is the absolute .app path.
+		 * @param application - `{ id, name }`; `id` is the absolute application path (.app or .exe).
 		 * @param t - the string function injected by the component.
 		 * @returns the display name.
 		 */
 		function appName(application, t) {
 			const id = typeof application?.id === "string" ? application.id : "";
-			const base = id.endsWith(".app") ? id.slice(0, -".app".length).split("/").pop() : "";
+			const file = id.split(/[\\/]/).pop() ?? "";
+			const base = file.endsWith(".app")
+				? file.slice(0, -".app".length)
+				: file.endsWith(".exe")
+					? file.slice(0, -".exe".length)
+					: "";
 			if (base !== "") {
 				const key = APP_NAME_KEYS[base.toLowerCase()];
 				return key === void 0 ? base : t(key);
@@ -2146,6 +2274,1100 @@ window.__ModuleLoader__.load({
 			const request = React.useSyncExternalStore(subscribeDelete, readDeleteRequest, readDeleteRequest);
 			if (request === null) return null;
 			return h(DeleteConfirmForm, { key: request.mode === "all" ? "all" : request.sessionId, request, t });
+		}
+		// #endregion
+
+		// #region Project menu
+		/*
+		 * The project row (a workspace in the kernel's words) is drawn by the sidebar itself and exposes no slot, so
+		 * the plugin cannot add rows to its ⋯ menu the way it adds session menu entries. Instead the trigger click is
+		 * intercepted in the capture phase and this plugin opens its own menu; with the switch off nothing is
+		 * intercepted and the kernel's two-row menu opens exactly as before.
+		 *
+		 * "Remove" is deliberately not "delete": it only drops the registration (`workspaces.delete`), which keeps the
+		 * folder and every session log on disk. The kernel then lists those sessions under "未分组"/"Ungrouped", and
+		 * registering the folder again brings them back. The metadata below is keyed by path (not by workspace id) for
+		 * the same reason: removing and re-adding a project must not lose its pin or its extra folders.
+		 *
+		 * A kernel workspace has exactly one path (sessions attach to it by cwd equality), so "extra folders" are this
+		 * plugin's own notes: they can be revealed, removed, or promoted to primary (which registers a new workspace
+		 * for the password path and drops the old registration — never a path mutation the kernel does not offer).
+		 */
+
+		/** Storage key for the plugin's project metadata (pin order + extra folders), keyed by workspace path. */
+		const PROJECT_KEY = "dsh.session-menu.projects.v1";
+		/** Marker on a pinned project row. */
+		const PROJECT_PIN_MARKER = "data-session-menu-project-pinned";
+		/** Marker on the row whose menu is open, so it stays highlighted while the pointer is on the backdrop. */
+		const PROJECT_OPEN_MARKER = "data-session-menu-project-menu";
+		/** The pin glyph in front of a pinned project's title (drawn by the injected stylesheet). */
+		const PROJECT_PIN_CLASS = "dsm-project-pin";
+		/** The kernel's project row / its action cluster / the span holding the title. */
+		const WORKSPACE_ROW_SELECTOR = '[data-row-key^="workspace:"]';
+		const WORKSPACE_ACTIONS_SELECTOR = '[class*="rowActions"]';
+		const WORKSPACE_TEXT_SELECTOR = '[class*="projectText"]';
+
+		/**
+		 * Whether two spellings name the same folder: exact first, then case-insensitively, because macOS and Windows
+		 * both hand back whatever spelling the registration was made with.
+		 *
+		 * @param left - one path.
+		 * @param right - the other path.
+		 * @returns true when they name the same folder.
+		 */
+		function samePath(left, right) {
+			if (left === right) return true;
+			return typeof left === "string" && typeof right === "string" && left.toLowerCase() === right.toLowerCase();
+		}
+
+		/** An empty metadata store. */
+		function emptyProjectStore() {
+			return {
+				pinned: [],
+				folders: {}
+			};
+		}
+
+		/**
+		 * Read the project metadata. A damaged or partial record keeps every default instead of failing: one bad
+		 * entry must never take the whole menu down.
+		 *
+		 * @returns `{ pinned, folders }`.
+		 */
+		function readStoredProjects() {
+			const store = emptyProjectStore();
+			try {
+				const raw = globalThis.localStorage?.getItem(PROJECT_KEY);
+				if (raw === null || raw === void 0) return store;
+				const parsed = JSON.parse(raw);
+				if (parsed === null || typeof parsed !== "object") return store;
+				if (Array.isArray(parsed.pinned)) {
+					for (const path of parsed.pinned) {
+						if (typeof path !== "string" || path === "" || store.pinned.includes(path)) continue;
+						store.pinned.push(path);
+					}
+				}
+				const folders = parsed.folders;
+				if (folders !== null && typeof folders === "object" && !Array.isArray(folders)) {
+					for (const [path, list] of Object.entries(folders)) {
+						if (path === "" || !Array.isArray(list)) continue;
+						const clean = [];
+						for (const entry of list) {
+							if (typeof entry !== "string" || entry === "" || samePath(entry, path) || clean.some((known) => samePath(known, entry))) continue;
+							clean.push(entry);
+						}
+						if (clean.length > 0) store.folders[path] = clean;
+					}
+				}
+			} catch (_error) {
+				return emptyProjectStore();
+			}
+			return store;
+		}
+
+		/** The metadata store; every change replaces the object so subscribers get a new snapshot. */
+		let projectStore = readStoredProjects();
+
+		/** Subscribers of the metadata store. */
+		const projectListeners = new Set();
+
+		function writeStoredProjects() {
+			try {
+				globalThis.localStorage?.setItem(PROJECT_KEY, JSON.stringify({
+					version: 1,
+					pinned: projectStore.pinned,
+					folders: projectStore.folders
+				}));
+			} catch (_error) {
+				/* Private mode: the change applies to this session and is only lost after a refresh. */
+			}
+		}
+
+		function publishProjects() {
+			for (const listener of [...projectListeners]) listener();
+		}
+
+		function subscribeProjects(listener) {
+			projectListeners.add(listener);
+			return () => {
+				projectListeners.delete(listener);
+			};
+		}
+
+		function readProjects() {
+			return projectStore;
+		}
+
+		/**
+		 * Position of a path in pin order.
+		 *
+		 * @param path - workspace path.
+		 * @returns the index, or -1 when the project is not pinned.
+		 */
+		function pinnedIndex(path) {
+			for (let index = 0; index < projectStore.pinned.length; index += 1) {
+				if (samePath(projectStore.pinned[index], path)) return index;
+			}
+			return -1;
+		}
+
+		function isProjectPinned(path) {
+			return pinnedIndex(path) !== -1;
+		}
+
+		/**
+		 * Extra folders recorded for a project (never its primary one).
+		 *
+		 * @param path - workspace path.
+		 * @returns the folder list.
+		 */
+		function projectFolders(path) {
+			for (const [key, list] of Object.entries(projectStore.folders)) {
+				if (samePath(key, path)) return list;
+			}
+			return [];
+		}
+
+		/**
+		 * Replace one project's extra folders; an empty list drops the entry.
+		 *
+		 * @param path - workspace path.
+		 * @param folders - the folder list.
+		 */
+		function setProjectFolders(path, folders) {
+			const next = {};
+			for (const [key, list] of Object.entries(projectStore.folders)) {
+				if (!samePath(key, path)) next[key] = list;
+			}
+			if (folders.length > 0) next[path] = folders;
+			projectStore = { pinned: projectStore.pinned, folders: next };
+			writeStoredProjects();
+			publishProjects();
+		}
+
+		/**
+		 * Pin or unpin a project; pinning appends to the order, so the most recently pinned project goes first.
+		 *
+		 * @param path - workspace path.
+		 * @param pinned - whether the project is pinned afterwards.
+		 */
+		function setProjectPinned(path, pinned) {
+			const rest = projectStore.pinned.filter((entry) => !samePath(entry, path));
+			projectStore = {
+				pinned: pinned ? [...rest, path] : rest,
+				folders: projectStore.folders
+			};
+			writeStoredProjects();
+			publishProjects();
+		}
+
+		/** The workspace rows the kernel is currently showing (empty until the list model pushes its first snapshot). */
+		function workspaceViews() {
+			const snapshot = workspacesList?.getSnapshot?.();
+			const items = snapshot?.items;
+			if (!Array.isArray(items)) return [];
+			return items.filter((item) => item !== null && typeof item === "object" && typeof item.workspaceId === "string");
+		}
+
+		/**
+		 * One workspace by id.
+		 *
+		 * @param workspaceId - workspace id.
+		 * @returns the row, or undefined when it is gone.
+		 */
+		function findWorkspace(workspaceId) {
+			return workspaceViews().find((item) => item.workspaceId === workspaceId);
+		}
+
+		/**
+		 * One workspace by its folder path.
+		 *
+		 * @param path - folder path.
+		 * @returns the row, or undefined.
+		 */
+		function workspaceForPath(path) {
+			return workspaceViews().find((item) => samePath(item.path, path));
+		}
+
+		/**
+		 * Sessions the kernel accounts to one workspace, minus the archived ones (those are not listed under it).
+		 *
+		 * @param workspace - the workspace row.
+		 * @returns the session ids.
+		 */
+		function projectSessions(workspace) {
+			const ids = Array.isArray(workspace?.sessionIds) ? workspace.sessionIds : [];
+			const archived = archivedSnapshot();
+			return ids.filter((id) => typeof id === "string" && id !== "" && !archived.has(id));
+		}
+
+		/**
+		 * Bulk counterpart of `setMarked` for "全部标为已读".
+		 *
+		 * @param sessionIds - sessions to clear.
+		 * @returns how many were unread before.
+		 */
+		function markManyRead(sessionIds) {
+			const next = new Set(unreadIds);
+			let cleared = 0;
+			for (const id of sessionIds) if (next.delete(id)) cleared += 1;
+			if (cleared === 0) return 0;
+			unreadIds = next;
+			writeStoredUnread();
+			publishUnread();
+			return cleared;
+		}
+
+		/** True while a reorder request is in flight, so the list's own push does not start a second round. */
+		let projectOrderBusy = false;
+
+		/** Pending debounce timer for the reorder (0 when idle). */
+		let projectOrderTimer = 0;
+
+		/** Schedule the pin-order reconcile: the model prepends every new workspace, so a pin needs a push after any list change. */
+		function scheduleProjectReorder() {
+			if (projectOrderTimer !== 0) return;
+			if (typeof setTimeout !== "function") return;
+			projectOrderTimer = setTimeout(() => {
+				projectOrderTimer = 0;
+				void reconcileProjectOrder();
+			}, 80);
+		}
+
+		/**
+		 * Move every pinned project to the top of the list, in pin order.
+		 *
+		 * `insertBefore` is the only ordering the kernel offers, so the moves run from the last pinned project back to
+		 * the first one: each call lifts one project to the front, and the reverse order leaves them stacked in pin
+		 * order. A refused move is not an error the user must deal with — reordering is a preference, and the list
+		 * simply keeps the kernel's order.
+		 */
+		async function reconcileProjectOrder() {
+			const service = workspacesService;
+			if (projectOrderBusy || service === void 0 || typeof service.insertBefore !== "function") return;
+			const views = workspaceViews();
+			if (views.length < 2) return;
+			const ordered = [];
+			for (const path of projectStore.pinned) {
+				const workspace = views.find((item) => samePath(item.path, path));
+				if (workspace !== void 0 && !ordered.includes(workspace.workspaceId)) ordered.push(workspace.workspaceId);
+			}
+			if (ordered.length === 0) return;
+			const current = views.map((item) => item.workspaceId);
+			if (ordered.every((id, index) => current[index] === id)) return;
+			projectOrderBusy = true;
+			try {
+				for (let index = ordered.length - 1; index >= 0; index -= 1) {
+					const moving = ordered[index];
+					if (workspaceViews()[0]?.workspaceId === moving) continue;
+					const before = workspaceViews().find((item) => item.workspaceId !== moving);
+					if (before === void 0) break;
+					await service.insertBefore(moving, before.workspaceId);
+				}
+			} catch (_error) {
+				/* See above: a refused move leaves the kernel's order in place. */
+			} finally {
+				projectOrderBusy = false;
+			}
+		}
+
+		/** Open project menu request: `{ workspaceId, path, title, rect, seq }`; null when no menu is open. */
+		let projectMenuRequest = null;
+
+		/** Rising key for the open menu, so a new open remounts the panel and re-measures it. */
+		let projectMenuSeq = 0;
+
+		const projectMenuListeners = new Set();
+
+		function subscribeProjectMenu(listener) {
+			projectMenuListeners.add(listener);
+			return () => {
+				projectMenuListeners.delete(listener);
+			};
+		}
+
+		function readProjectMenu() {
+			return projectMenuRequest;
+		}
+
+		function publishProjectMenu() {
+			for (const listener of [...projectMenuListeners]) listener();
+		}
+
+		/**
+		 * Open the plugin's own project menu under the trigger.
+		 *
+		 * @param request - `{ workspaceId, path, title, rect }`; `rect` is a snapshot of the trigger's box.
+		 */
+		function openProjectMenu(request) {
+			projectMenuSeq += 1;
+			projectMenuRequest = { ...request, seq: projectMenuSeq };
+			publishProjectMenu();
+		}
+
+		function closeProjectMenu() {
+			if (projectMenuRequest === null) return;
+			projectMenuRequest = null;
+			publishProjectMenu();
+		}
+
+		/**
+		 * Drop-down geometry: right-aligned under the trigger, flipped above it when there is no room below, and
+		 * always pulled back inside the viewport.
+		 *
+		 * @param anchor - snapshot of the trigger's box.
+		 * @param size - measured panel size; null until measured.
+		 * @returns `{ left, top }`.
+		 */
+		function projectMenuGeometry(anchor, size) {
+			const margin = 8;
+			const gap = 4;
+			const viewportWidth = globalThis.innerWidth ?? 0;
+			const viewportHeight = globalThis.innerHeight ?? 0;
+			const width = size?.width ?? 210;
+			const height = size?.height ?? 0;
+			let left = anchor.right - width;
+			if (viewportWidth > 0 && left + width > viewportWidth - margin) left = viewportWidth - margin - width;
+			if (left < margin) left = margin;
+			let top = anchor.bottom + gap;
+			if (height > 0 && viewportHeight > 0 && top + height > viewportHeight - margin && anchor.top - gap - height >= margin) top = anchor.top - gap - height;
+			return { left, top };
+		}
+
+		/**
+		 * The rows of one project menu. Session counts are read live, so the labels under the pointer follow the list.
+		 *
+		 * @param request - the open request.
+		 * @param t - string function.
+		 * @param platform - host platform (`darwin` / `win32`), for the reveal label.
+		 * @returns the entry list `{ key, label, icon, run, danger?, disabled?, separatorBefore? }`.
+		 */
+		function projectMenuEntries(request, t, platform) {
+			const workspace = findWorkspace(request.workspaceId);
+			const path = typeof workspace?.path === "string" ? workspace.path : request.path;
+			const title = typeof workspace?.title === "string" ? workspace.title : request.title;
+			const sessions = projectSessions(workspace ?? { sessionIds: [] });
+			const unread = sessions.filter((id) => unreadIds.has(id)).length;
+			const pinned = isProjectPinned(path);
+			return [{
+				key: "pin",
+				label: pinned ? t("project.unpin") : t("project.pin"),
+				icon: h(pinned ? primitives.IconPinFillRegular : primitives.IconPinOutlineRegular),
+				run: () => {
+					setProjectPinned(path, !pinned);
+					scheduleProjectReorder();
+				}
+			}, {
+				key: "edit",
+				label: t("project.edit"),
+				icon: h(primitives.IconEditOutlineRegular),
+				run: () => openProjectEdit({
+					workspaceId: request.workspaceId,
+					path,
+					title
+				})
+			}, {
+				key: "reveal",
+				label: t(REVEAL_LABEL_KEYS[platform] ?? "menu.reveal"),
+				icon: h(primitives.IconBrowseOutlineRegular),
+				run: () => {
+					if (path !== "") void openPath(path, { t });
+				}
+			}, {
+				key: "read",
+				label: t("project.markAllRead"),
+				icon: h(primitives.IconCheckOutlineRegular),
+				separatorBefore: true,
+				disabled: unread === 0,
+				run: () => {
+					markManyRead(sessions);
+				}
+			}, {
+				key: "archive",
+				label: sessions.length === 0 ? t("project.archiveAll") : t("project.archiveAllCount", { n: sessions.length }),
+				icon: h(primitives.IconArchiveOutlineRegular),
+				disabled: sessions.length === 0,
+				run: () => openProjectConfirm({
+					kind: "archive",
+					workspaceId: request.workspaceId,
+					path,
+					title,
+					count: sessions.length
+				})
+			}, {
+				key: "remove",
+				label: t("project.remove"),
+				icon: h(primitives.IconTrashOutlineRegular),
+				separatorBefore: true,
+				danger: true,
+				run: () => openProjectConfirm({
+					kind: "remove",
+					workspaceId: request.workspaceId,
+					path,
+					title
+				})
+			}];
+		}
+
+		/** The project menu: a fixed panel under the trigger plus a transparent backdrop, so any outside click closes it. */
+		function ProjectMenuPanel({ request, t }) {
+			const platform = useHostPlatform();
+			const [size, setSize] = React.useState(null);
+			const panelRef = React.useRef(null);
+			/* Pin state, unread counts and list pushes must all redraw the labels while the menu is open. */
+			React.useSyncExternalStore(subscribeProjects, readProjects, readProjects);
+			React.useSyncExternalStore(subscribeUnread, () => unreadIds, () => unreadIds);
+			React.useSyncExternalStore(
+				(listener) => (workspacesList === void 0 ? () => {} : workspacesList.subscribe(listener)),
+				() => workspacesList?.getSnapshot?.(),
+				() => void 0
+			);
+			React.useLayoutEffect(() => {
+				const node = panelRef.current;
+				if (node === null || node === void 0) return;
+				const box = node.getBoundingClientRect();
+				if (size === null || size.width !== box.width || size.height !== box.height) setSize({ width: box.width, height: box.height });
+			});
+			React.useEffect(() => {
+				const onKeyDown = (event) => {
+					if (event?.key !== "Escape") return;
+					event.stopPropagation();
+					closeProjectMenu();
+				};
+				const onShift = () => closeProjectMenu();
+				const target = typeof document?.addEventListener === "function"
+					? document
+					: typeof window !== "undefined" && typeof window.addEventListener === "function" ? window : null;
+				if (target !== null) target.addEventListener("keydown", onKeyDown, true);
+				if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+					window.addEventListener("scroll", onShift, true);
+					window.addEventListener("resize", onShift);
+				}
+				return () => {
+					if (target !== null) target.removeEventListener("keydown", onKeyDown, true);
+					if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+						window.removeEventListener("scroll", onShift, true);
+						window.removeEventListener("resize", onShift);
+					}
+				};
+			}, []);
+			const geometry = projectMenuGeometry(request.rect, size);
+			return h(Fragment, null, h("div", {
+				className: "dsm-project-backdrop",
+				key: "backdrop",
+				onPointerDown: () => closeProjectMenu()
+			}), h(primitives.MenuSurface, {
+				className: "dsm-project-menu",
+				key: "panel",
+				ref: panelRef,
+				role: "menu",
+				style: { left: geometry.left, top: geometry.top }
+			}, projectMenuEntries(request, t, platform).map((entry) => h(primitives.MenuItemButton, {
+				key: entry.key,
+				icon: entry.icon,
+				danger: entry.danger === true,
+				disabled: entry.disabled === true,
+				separatorBefore: entry.separatorBefore === true,
+				onSelect: entry.disabled === true ? void 0 : () => {
+					closeProjectMenu();
+					entry.run();
+				}
+			}, entry.label))));
+		}
+
+		/** Overlay host for the project menu: renders nothing while no menu is open. */
+		function ProjectMenuHost({ t }) {
+			const request = React.useSyncExternalStore(subscribeProjectMenu, readProjectMenu, readProjectMenu);
+			if (request === null) return null;
+			return h(ProjectMenuPanel, { key: request.seq, request, t });
+		}
+
+		/** Pending edit dialog: `{ workspaceId, path, title, name, folders, busy, error, confirming }`; null when closed. */
+		let projectEditRequest = null;
+
+		const projectEditListeners = new Set();
+
+		function subscribeProjectEdit(listener) {
+			projectEditListeners.add(listener);
+			return () => {
+				projectEditListeners.delete(listener);
+			};
+		}
+
+		function readProjectEdit() {
+			return projectEditRequest;
+		}
+
+		function publishProjectEdit() {
+			for (const listener of [...projectEditListeners]) listener();
+		}
+
+		/**
+		 * Patch the open edit dialog.
+		 *
+		 * @param patch - fields to merge.
+		 */
+		function updateProjectEdit(patch) {
+			if (projectEditRequest === null) return;
+			projectEditRequest = { ...projectEditRequest, ...patch };
+			publishProjectEdit();
+		}
+
+		/**
+		 * Open the edit dialog for one workspace.
+		 *
+		 * @param seed - `{ workspaceId, path, title }`.
+		 */
+		function openProjectEdit(seed) {
+			const workspace = findWorkspace(seed.workspaceId);
+			const path = typeof workspace?.path === "string" ? workspace.path : seed.path;
+			const title = typeof workspace?.title === "string" ? workspace.title : seed.title;
+			projectEditRequest = {
+				workspaceId: seed.workspaceId,
+				path,
+				title,
+				name: title,
+				folders: [...projectFolders(path)],
+				busy: false,
+				error: null,
+				confirming: null
+			};
+			publishProjectEdit();
+		}
+
+		function closeProjectEdit() {
+			if (projectEditRequest === null) return;
+			projectEditRequest = null;
+			publishProjectEdit();
+		}
+
+		/**
+		 * Failure reason of a thrown service error, as one line.
+		 *
+		 * @param reason - whatever was thrown.
+		 * @returns the message.
+		 */
+		function projectErrorText(reason) {
+			return reason instanceof Error ? reason.message : String(reason);
+		}
+
+		/**
+		 * Save the edit dialog: rename when the name changed, then store the folder list. Nothing is written before
+		 * the user presses save, so cancelling leaves the workspace untouched.
+		 *
+		 * @param t - string function.
+		 */
+		async function saveProjectEdit(t) {
+			const request = projectEditRequest;
+			if (request === null || request.busy) return;
+			const name = request.name.trim();
+			if (name === "") {
+				updateProjectEdit({ error: t("project.nameRequired") });
+				return;
+			}
+			updateProjectEdit({ busy: true, error: null });
+			try {
+				if (workspacesService === void 0) throw new Error(t("project.unavailable"));
+				if (name !== request.title) await workspacesService.rename(request.workspaceId, name);
+				setProjectFolders(request.path, request.folders);
+				closeProjectEdit();
+			} catch (reason) {
+				updateProjectEdit({ busy: false, error: projectErrorText(reason) });
+			}
+		}
+
+		/**
+		 * Append a folder picked from the host's directory picker to the open dialog.
+		 *
+		 * @param t - string function.
+		 */
+		async function addProjectFolder(t) {
+			const request = projectEditRequest;
+			if (request === null || request.busy) return;
+			let chosen = "";
+			try {
+				chosen = await pickDirectory(t);
+			} catch (reason) {
+				updateProjectEdit({ error: projectErrorText(reason) });
+				return;
+			}
+			const current = projectEditRequest;
+			if (current === null || typeof chosen !== "string" || chosen === "") return;
+			if (samePath(chosen, current.path) || current.folders.some((entry) => samePath(entry, chosen))) {
+				updateProjectEdit({ error: t("project.folderDuplicate") });
+				return;
+			}
+			updateProjectEdit({ folders: [...current.folders, chosen], error: null });
+		}
+
+		/**
+		 * Make one recorded folder the project's primary folder.
+		 *
+		 * The kernel has no path mutation: a workspace's path is what its sessions are matched against. So this
+		 * registers a workspace for the new path, carries the metadata over (the old folder becomes an extra folder,
+		 * the pin moves), renames the new registration to the project's own name, and only then drops the old one.
+		 * Sessions recorded under the old path stay on disk and reappear under "未分组"/"Ungrouped".
+		 *
+		 * @param t - string function.
+		 * @param path - the folder that becomes primary.
+		 */
+		async function switchProjectPrimary(t, path) {
+			const request = projectEditRequest;
+			if (request === null || request.busy) return;
+			updateProjectEdit({ busy: true, error: null, confirming: null });
+			try {
+				if (workspacesService === void 0) throw new Error(t("project.unavailable"));
+				const taken = workspaceForPath(path);
+				if (taken !== void 0 && taken.workspaceId !== request.workspaceId) throw new Error(t("project.primaryTaken"));
+				const created = await workspacesService.create({ path });
+				if (created === null || typeof created !== "object" || typeof created.workspaceId !== "string") throw new Error(t("project.unavailable"));
+				const name = request.name.trim() === "" ? request.title : request.name.trim();
+				if (name !== "" && name !== created.title) await workspacesService.rename(created.workspaceId, name);
+				const extras = [request.path, ...request.folders].filter((entry) => !samePath(entry, path));
+				setProjectFolders(path, extras);
+				if (isProjectPinned(request.path)) {
+					setProjectPinned(path, true);
+					setProjectPinned(request.path, false);
+				}
+				setProjectFolders(request.path, []);
+				await workspacesService.delete(request.workspaceId);
+				updateProjectEdit({
+					workspaceId: created.workspaceId,
+					path,
+					title: name === "" ? created.title : name,
+					name: name === "" ? created.title : name,
+					folders: projectFolders(path),
+					busy: false
+				});
+			} catch (reason) {
+				updateProjectEdit({ busy: false, confirming: null, error: projectErrorText(reason) });
+			}
+		}
+
+		/** Pending confirmation: `{ kind, workspaceId, path, title, count, busy, error }`; null when closed. */
+		let projectConfirmRequest = null;
+
+		const projectConfirmListeners = new Set();
+
+		function subscribeProjectConfirm(listener) {
+			projectConfirmListeners.add(listener);
+			return () => {
+				projectConfirmListeners.delete(listener);
+			};
+		}
+
+		function readProjectConfirm() {
+			return projectConfirmRequest;
+		}
+
+		function publishProjectConfirm() {
+			for (const listener of [...projectConfirmListeners]) listener();
+		}
+
+		function updateProjectConfirm(patch) {
+			if (projectConfirmRequest === null) return;
+			projectConfirmRequest = { ...projectConfirmRequest, ...patch };
+			publishProjectConfirm();
+		}
+
+		/**
+		 * Open the confirmation for a destructive project action.
+		 *
+		 * @param request - `{ kind: "remove" | "archive", workspaceId, path, title, count? }`.
+		 */
+		function openProjectConfirm(request) {
+			projectConfirmRequest = {
+				count: 0,
+				busy: false,
+				error: null,
+				...request
+			};
+			publishProjectConfirm();
+		}
+
+		function closeProjectConfirm() {
+			if (projectConfirmRequest === null) return;
+			projectConfirmRequest = null;
+			publishProjectConfirm();
+		}
+
+		/**
+		 * Run the confirmed action. Removing is one call; archiving walks the project's sessions one by one because
+		 * the kernel archives a single session per request, and counts what it refused (a running session is
+		 * stopped when `stopActivity` is set, which this menu promises to do).
+		 *
+		 * @param t - string function.
+		 */
+		async function confirmProjectAction(t) {
+			const request = projectConfirmRequest;
+			if (request === null || request.busy) return;
+			updateProjectConfirm({ busy: true, error: null });
+			try {
+				if (workspacesService === void 0) throw new Error(t("project.unavailable"));
+				if (request.kind === "remove") {
+					await workspacesService.delete(request.workspaceId);
+					closeProjectConfirm();
+					return;
+				}
+				const workspace = findWorkspace(request.workspaceId);
+				const sessions = projectSessions(workspace ?? { sessionIds: [] });
+				let failed = 0;
+				for (const sessionId of sessions) {
+					try {
+						await workspacesService.archiveSession(sessionId, { stopActivity: true });
+					} catch (_error) {
+						failed += 1;
+					}
+				}
+				closeProjectConfirm();
+				if (failed > 0) showOpenFailure(t("project.archiveFailed", { failed, total: sessions.length }));
+			} catch (reason) {
+				updateProjectConfirm({ busy: false, error: projectErrorText(reason) });
+			}
+		}
+
+		/** One source-folder row: the primary folder carries the badge, every other folder can be promoted, revealed or dropped. */
+		function ProjectFolderRow({ path, primary, busy, confirming, t }) {
+			const parts = path.split(/[\\/]/).filter((part) => part !== "");
+			const name = parts.length === 0 ? path : parts[parts.length - 1];
+			const actions = [];
+			if (confirming) {
+				actions.push(h("span", { key: "ask", className: "dsm-project-confirm-text" }, t("project.primaryConfirm")));
+				actions.push(h("button", {
+					key: "yes",
+					type: "button",
+					className: "dsm-project-link",
+					disabled: busy,
+					onClick: () => void switchProjectPrimary(t, path)
+				}, t("project.primaryConfirmAction")));
+				actions.push(h("button", {
+					key: "no",
+					type: "button",
+					className: "dsm-project-link",
+					disabled: busy,
+					onClick: () => updateProjectEdit({ confirming: null })
+				}, t("project.cancel")));
+			} else {
+				if (primary) actions.push(h("span", { key: "badge", className: "dsm-project-badge" }, t("project.primary")));
+				else actions.push(h("button", {
+					key: "promote",
+					type: "button",
+					className: "dsm-project-link",
+					disabled: busy,
+					onClick: () => updateProjectEdit({ confirming: path })
+				}, t("project.setPrimary")));
+				actions.push(h("button", {
+					key: "reveal",
+					type: "button",
+					className: "dsm-icon-button",
+					"aria-label": t("project.revealFolder"),
+					title: t("project.revealFolder"),
+					disabled: busy,
+					onClick: () => void openPath(path, { t })
+				}, h(primitives.IconBrowseOutlineRegular, { size: 14 })));
+				if (!primary) actions.push(h("button", {
+					key: "drop",
+					type: "button",
+					className: "dsm-icon-button",
+					"aria-label": t("project.removeFolder"),
+					title: t("project.removeFolder"),
+					disabled: busy,
+					onClick: () => {
+						const current = projectEditRequest;
+						if (current === null) return;
+						updateProjectEdit({
+							folders: current.folders.filter((entry) => !samePath(entry, path)),
+							confirming: null
+						});
+					}
+				}, h(primitives.IconCloseFillRegular, { size: 12 })));
+			}
+			return h("div", {
+				key: path,
+				className: "dsm-project-folder",
+				"data-primary": primary ? "true" : void 0
+			}, h("span", { className: "dsm-project-folder-icon", "aria-hidden": "true" }, h(primitives.IconFolderOpenRegular, {
+				size: 14
+			})), h("span", {
+				className: "dsm-project-folder-text"
+			}, h("span", { className: "dsm-project-folder-name" }, name), h("span", {
+				className: "dsm-project-folder-path",
+				title: path
+			}, path)), h("span", { className: "dsm-project-folder-actions" }, actions));
+		}
+
+		/** The edit dialog body. */
+		function ProjectEditForm({ request, t }) {
+			const busy = request.busy;
+			const canSave = !busy && request.name.trim() !== "";
+			const close = () => {
+				if (!busy) closeProjectEdit();
+			};
+			const rows = [h(ProjectFolderRow, {
+				key: `primary:${request.path}`,
+				path: request.path,
+				primary: true,
+				busy,
+				confirming: false,
+				t
+			})];
+			for (const folder of request.folders) {
+				rows.push(h(ProjectFolderRow, {
+					key: `folder:${folder}`,
+					path: folder,
+					primary: false,
+					busy,
+					confirming: request.confirming === folder,
+					t
+				}));
+			}
+			rows.push(h("button", {
+				key: "add",
+				type: "button",
+				className: "dsm-project-add",
+				disabled: busy,
+				onClick: () => void addProjectFolder(t)
+			}, h(primitives.IconPlusOutlineRegular, { size: 14 }), h("span", null, t("project.addFolder"))));
+			return h(primitives.Modal, {
+				open: true,
+				onClose: close,
+				closeLabel: t("close"),
+				title: t("project.editTitle"),
+				description: t("project.editDesc"),
+				className: "dsm-project-modal",
+				footer: h(Fragment, null, h(primitives.Button, {
+					variant: "outline",
+					disabled: busy,
+					onClick: close
+				}, t("project.cancel")), h(primitives.Button, {
+					variant: "outline",
+					disabled: !canSave,
+					onClick: () => void saveProjectEdit(t)
+				}, busy ? t("project.saving") : t("project.save"))),
+				children: [h("label", {
+					className: "dsm-project-field",
+					key: "name"
+				}, h("span", { className: "dsm-project-label" }, t("project.name")), h("input", {
+					className: "dsm-project-input",
+					value: request.name,
+					maxLength: 120,
+					spellCheck: false,
+					disabled: busy,
+					"aria-label": t("project.name"),
+					onChange: (event) => updateProjectEdit({ name: event.target.value })
+				})), h("div", {
+					className: "dsm-project-field",
+					key: "folders"
+				}, h("span", { className: "dsm-project-label" }, t("project.folders")), h("div", {
+					className: "dsm-project-folder-list"
+				}, rows)), h("div", {
+					className: "dsm-project-hint",
+					key: "hint"
+				}, t("project.folderHint")), request.error !== null && h("div", {
+					className: "dsm-error-text",
+					role: "alert",
+					key: "error"
+				}, t("project.failedWith", { message: request.error }))]
+			});
+		}
+
+		/** Overlay host for the edit dialog: renders nothing while no dialog is open. */
+		function ProjectEditDialog({ t }) {
+			const request = React.useSyncExternalStore(subscribeProjectEdit, readProjectEdit, readProjectEdit);
+			if (request === null) return null;
+			return h(ProjectEditForm, { key: request.workspaceId, request, t });
+		}
+
+		/** Confirmation body for "remove project" and "archive all". */
+		function ProjectConfirmForm({ request, t }) {
+			const busy = request.busy;
+			const remove = request.kind === "remove";
+			const close = () => {
+				if (!busy) closeProjectConfirm();
+			};
+			return h(primitives.Modal, {
+				open: true,
+				onClose: close,
+				closeLabel: t("close"),
+				title: remove ? t("project.removeTitle") : t("project.archiveTitle"),
+				description: remove ? t("project.removeDesc", { name: request.title }) : t("project.archiveDesc", {
+					name: request.title,
+					n: request.count
+				}),
+				footer: h(Fragment, null, h(primitives.Button, {
+					variant: "outline",
+					disabled: busy,
+					onClick: close
+				}, t("project.cancel")), h(primitives.Button, {
+					variant: "outline",
+					disabled: busy,
+					onClick: () => void confirmProjectAction(t)
+				}, remove ? h("span", { className: "dsm-danger-label" }, t("project.removeConfirm")) : t("project.archiveConfirm"))),
+				children: [busy && h("div", {
+					className: "dsm-status-text",
+					role: "status",
+					key: "busy"
+				}, t("project.busy")), request.error !== null && h("div", {
+					className: "dsm-error-text",
+					role: "alert",
+					key: "error"
+				}, t("project.failedWith", { message: request.error }))]
+			});
+		}
+
+		/** Overlay host for the confirmation: renders nothing while no confirmation is open. */
+		function ProjectConfirmDialog({ t }) {
+			const request = React.useSyncExternalStore(subscribeProjectConfirm, readProjectConfirm, readProjectConfirm);
+			if (request === null) return null;
+			return h(ProjectConfirmForm, { key: `${request.kind}:${request.workspaceId}`, request, t });
+		}
+
+		/**
+		 * Wire the project row's ⋯ button, the pin glyph and the metadata-driven order.
+		 *
+		 * The click is handled in the capture phase on `document.body`: React's delegated listener sits on a
+		 * descendant of the body, so stopping the event here keeps the kernel's own menu closed. With the switch off
+		 * the handler returns immediately and the kernel menu opens as usual — the feature never replaces the row.
+		 *
+		 * @param ctx - the client plugin context.
+		 * @returns the cleanup function.
+		 */
+		function installProjectMenu(ctx) {
+			const body = typeof document === "undefined" ? null : document?.body ?? null;
+			if (body === null || typeof body.addEventListener !== "function") return () => {};
+
+			/**
+			 * The workspace row and its menu trigger, when the click landed on that one button.
+			 *
+			 * @param event - the click.
+			 * @returns `{ row, button }`, or null.
+			 */
+			const triggerOf = (event) => {
+				const target = event?.target;
+				if (target === null || target === void 0 || typeof target !== "object") return null;
+				const element = typeof target.closest === "function" ? target : target.parentElement;
+				if (element === null || element === void 0 || typeof element.closest !== "function") return null;
+				const button = element.closest("button");
+				if (button === null || typeof button !== "object") return null;
+				const row = button.closest(WORKSPACE_ROW_SELECTOR);
+				if (row === null || typeof row !== "object" || typeof row.querySelector !== "function") return null;
+				const actions = row.querySelector(WORKSPACE_ACTIONS_SELECTOR);
+				if (actions === null || typeof actions.querySelector !== "function") return null;
+				const trigger = actions.querySelector("button");
+				if (trigger === null) return null;
+				if (trigger !== button && !(typeof trigger.contains === "function" && trigger.contains(button))) return null;
+				return { row, button };
+			};
+
+			const onClick = (event) => {
+				if (itemSettings.projectMenu === false) return;
+				const hit = triggerOf(event);
+				if (hit === null) return;
+				const key = typeof hit.row.getAttribute === "function" ? hit.row.getAttribute("data-row-key") ?? "" : "";
+				const workspaceId = key.slice("workspace:".length);
+				if (workspaceId === "") return;
+				const workspace = findWorkspace(workspaceId);
+				if (workspace === void 0) return;
+				if (typeof event.preventDefault === "function") event.preventDefault();
+				if (typeof event.stopPropagation === "function") event.stopPropagation();
+				const box = typeof hit.button.getBoundingClientRect === "function" ? hit.button.getBoundingClientRect() : null;
+				openProjectMenu({
+					workspaceId,
+					path: typeof workspace.path === "string" ? workspace.path : "",
+					title: typeof workspace.title === "string" ? workspace.title : "",
+					rect: box === null ? { top: 0, right: 0, bottom: 0, left: 0 } : {
+						top: box.top,
+						right: box.right,
+						bottom: box.bottom,
+						left: box.left
+					}
+				});
+			};
+
+			/**
+			 * Redraw the decorations: the pin glyph for pinned projects and the open-menu highlight. Idempotent — the
+			 * observer fires for its own insertion, so a second run must change nothing and settle.
+			 */
+			const sync = () => {
+				const enabled = itemSettings.projectMenu !== false;
+				const rows = typeof document.querySelectorAll === "function" ? document.querySelectorAll(WORKSPACE_ROW_SELECTOR) : [];
+				for (const row of rows) {
+					if (row === null || typeof row !== "object") continue;
+					const key = typeof row.getAttribute === "function" ? row.getAttribute("data-row-key") ?? "" : "";
+					const workspaceId = key.slice("workspace:".length);
+					const workspace = enabled && workspaceId !== "" ? findWorkspace(workspaceId) : void 0;
+					const pinned = workspace !== void 0 && isProjectPinned(typeof workspace.path === "string" ? workspace.path : "");
+					const holder = pinned && typeof row.querySelector === "function" ? row.querySelector(WORKSPACE_TEXT_SELECTOR) : null;
+					const marker = typeof row.querySelector === "function" ? row.querySelector(`.${PROJECT_PIN_CLASS}`) : null;
+					if (holder === null) {
+						if (marker !== null && typeof marker.remove === "function") marker.remove();
+					} else if (marker === null && typeof document.createElement === "function") {
+						const glyph = document.createElement("span");
+						glyph.className = PROJECT_PIN_CLASS;
+						glyph.setAttribute("aria-hidden", "true");
+						if (typeof holder.insertBefore === "function" && holder.firstChild !== null && holder.firstChild !== void 0) holder.insertBefore(glyph, holder.firstChild);
+						else if (typeof holder.appendChild === "function") holder.appendChild(glyph);
+					}
+					if (pinned) {
+						if (typeof row.setAttribute === "function") row.setAttribute(PROJECT_PIN_MARKER, "true");
+					} else if (typeof row.getAttribute === "function" && row.getAttribute(PROJECT_PIN_MARKER) !== null && typeof row.removeAttribute === "function") {
+						row.removeAttribute(PROJECT_PIN_MARKER);
+					}
+					const open = projectMenuRequest !== null && projectMenuRequest.workspaceId === workspaceId;
+					if (open) {
+						if (typeof row.setAttribute === "function") row.setAttribute(PROJECT_OPEN_MARKER, "true");
+					} else if (typeof row.getAttribute === "function" && typeof row.removeAttribute === "function" && row.getAttribute(PROJECT_OPEN_MARKER) !== null) {
+						row.removeAttribute(PROJECT_OPEN_MARKER);
+					}
+				}
+			};
+
+			let frame = 0;
+			const schedule = () => {
+				if (frame !== 0) return;
+				if (typeof requestAnimationFrame !== "function") {
+					sync();
+					return;
+				}
+				frame = requestAnimationFrame(() => {
+					frame = 0;
+					sync();
+				});
+			};
+
+			body.addEventListener("click", onClick, true);
+			const observer = typeof MutationObserver === "function" ? new MutationObserver(() => schedule()) : null;
+			if (observer !== null) observer.observe(body, { childList: true, subtree: true });
+			const unsubscribes = [subscribeProjects(schedule), subscribeItems(schedule), subscribeProjectMenu(schedule)];
+			if (workspacesList !== void 0 && typeof workspacesList.subscribe === "function") unsubscribes.push(workspacesList.subscribe(schedule));
+			if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("resize", schedule);
+			sync();
+			return () => {
+				body.removeEventListener("click", onClick, true);
+				if (observer !== null) observer.disconnect();
+				for (const unsubscribe of unsubscribes) unsubscribe();
+				if (typeof window !== "undefined" && typeof window.removeEventListener === "function") window.removeEventListener("resize", schedule);
+				if (frame !== 0 && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+				if (projectOrderTimer !== 0 && typeof clearTimeout === "function") {
+					clearTimeout(projectOrderTimer);
+					projectOrderTimer = 0;
+				}
+				closeProjectMenu();
+				closeProjectEdit();
+				closeProjectConfirm();
+				/* Drop the decorations so an unloaded plugin leaves the row exactly as the kernel drew it. */
+				if (typeof document.querySelectorAll === "function") {
+					for (const row of document.querySelectorAll(WORKSPACE_ROW_SELECTOR)) {
+						if (row === null || typeof row !== "object") continue;
+						const marker = typeof row.querySelector === "function" ? row.querySelector(`.${PROJECT_PIN_CLASS}`) : null;
+						if (marker !== null && typeof marker.remove === "function") marker.remove();
+						if (typeof row.removeAttribute === "function") {
+							row.removeAttribute(PROJECT_PIN_MARKER);
+							row.removeAttribute(PROJECT_OPEN_MARKER);
+						}
+					}
+				}
+			};
 		}
 		// #endregion
 
@@ -3848,6 +5070,7 @@ window.__ModuleLoader__.load({
 			ctx.effect(() => {
 				sessionsList = ctx.get("sessions")?.list;
 				workspacesList = ctx.get("workspaces")?.list;
+				workspacesService = ctx.get("workspaces");
 				if (typeof sessionsList?.subscribe !== "function" || typeof sessionsList?.getSnapshot !== "function") sessionsList = void 0;
 				if (typeof workspacesList?.subscribe !== "function" || typeof workspacesList?.getSnapshot !== "function") workspacesList = void 0;
 				if (sessionsList === void 0) return () => {};
@@ -3906,6 +5129,24 @@ window.__ModuleLoader__.load({
 					order: 64,
 					locale: NS
 				}, SessionSelectionBar);
+				yield ctx.slots.register({
+					name: "shell.overlay",
+					id: "session-menu-project-menu",
+					order: 65,
+					locale: NS
+				}, ProjectMenuHost);
+				yield ctx.slots.register({
+					name: "shell.overlay",
+					id: "session-menu-project-edit",
+					order: 66,
+					locale: NS
+				}, ProjectEditDialog);
+				yield ctx.slots.register({
+					name: "shell.overlay",
+					id: "session-menu-project-confirm",
+					order: 67,
+					locale: NS
+				}, ProjectConfirmDialog);
 			});
 
 			ctx.slots.inject("sidebar.workspaces.session.menu.item", function* () {
@@ -3958,6 +5199,8 @@ window.__ModuleLoader__.load({
 			/* Selection mode is off in normal use: the effect is always mounted, but the observer, the checkboxes and
 			   the bar itself only exist while the mode is armed (see the "Message selection mode" region). */
 			ctx.effect(() => installSelectionControls(ctx), `${PKG}: message selection`);
+
+			ctx.effect(() => installProjectMenu(ctx), `${PKG}: project menu`);
 
 			ctx.slots.inject("sidebar.workspaces.session.row.action", function* () {
 				yield ctx.slots.register({

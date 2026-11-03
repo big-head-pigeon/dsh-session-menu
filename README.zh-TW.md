@@ -5,7 +5,11 @@
 # dsh-session-menu
 
 為 DSH（DeepSeek Harness）側邊欄的工作階段右鍵選單補上標記為未讀、複製工作階段資訊、匯出工作階段（Markdown / HTML / 列印成 PDF）、
-在 Finder 中顯示或換 IDE 開啟、永久刪除工作階段；每一列工作階段還加上了狀態點、懸浮卡資訊，以及封存後的一鍵刪除。
+在檔案管理員中顯示（macOS 是 Finder，Windows 是檔案總管）或換 IDE 開啟工作目錄、永久刪除工作階段；
+每一列工作階段還加上了狀態點、懸浮卡資訊，以及封存後的一鍵刪除。
+
+專案（工作區）列右側的 ⋯ 選單也擴充成六項：置頂／取消置頂、編輯專案（改名、換主資料夾、管理額外的來源資料夾）、
+在 Finder 或檔案總管中顯示、全部標為已讀、全部封存、移除專案（資料夾與工作階段紀錄都會保留，可復原）。
 
 外掛介面提供**中英文**兩套文案，跟隨你在 DSH 裡選的介面語言。
 
@@ -15,7 +19,7 @@
 
 [English](README.md) | [简体中文](README.zh.md) | **繁體中文**
 
-[介面](#介面) · [安裝](#安裝) · [解除安裝](#解除安裝) · [設定](#設定) · [進階設定](#進階設定)
+[介面](#介面) · [安裝](#安裝) · [解除安裝](#解除安裝) · [設定](#設定) · [平台支援](#平台支援) · [進階設定](#進階設定)
 
 </div>
 
@@ -50,6 +54,10 @@
 3. 在輸入框裡填入 `dsh-session-menu`，點 **安裝**
 4. **重新啟動 DSH 應用程式**
 
+> **Windows：下一個 npm 版本發布之前**：npm 上的 `0.1.2` 還沒有 Windows 支援。改為從本機原始碼安裝：
+> **外掛 → 新增外掛**，貼上本儲存庫的絕對路徑（本機絕對路徑是支援的安裝形式），安裝後重新啟動應用程式。
+> 這樣裝出來的是 `link:`，之後改原始碼重新啟動即生效。
+
 ### 方式二：讓 Agent 安裝
 
 把下面這句傳給 DSH 裡的 Agent：
@@ -60,14 +68,17 @@
 
 ### 方式三：用 Terminal 安裝
 
-熟悉命令列的話：開啟 macOS 的「**Terminal**」應用程式（`⌘ + 空白鍵` 搜尋「Terminal」），貼上這行按 Enter。
+熟悉命令列的話：開啟 macOS 的「**Terminal**」應用程式（`⌘ + 空白鍵` 搜尋「Terminal」），Windows 上則開啟
+**Windows PowerShell**；貼上這行按 Enter。
 
 ```sh
 dsh plugin --profile desktop add dsh-session-menu
 ```
 
-把 `desktop` 換成你自己的 profile 名稱（`ls ~/.dsh/profiles` 可以看到，常見的是 `desktop` 或 `web`）。
-安裝完成後同樣要**重新啟動 DSH 應用程式**。
+把 `desktop` 換成你自己的 profile 名稱（macOS 用 `ls ~/.dsh/profiles` 看，cmd / PowerShell 裡用
+`dir %USERPROFILE%\.dsh\profiles`；常見的是 `desktop` 或 `web`）。安裝完成後同樣要**重新啟動 DSH 應用程式**。
+
+這一步預設 `dsh` 指令已經在 `PATH` 裡；如果提示找不到指令，就用 DSH 安裝目錄裡的 CLI。
 
 ## 解除安裝
 
@@ -109,6 +120,28 @@ dsh plugin --profile desktop add dsh-session-menu
 
 > 如果你的 DSH 是自帶同名功能的社群版，在這裡把重複的幾項關掉就好。
 
+## 平台支援
+
+| 平台 | 狀態 | 「開啟方式 ›」裡有什麼 |
+|---|---|---|
+| macOS | 已實測，行為不變 | 依已知安裝位置探測 `/Applications` 與 `~/Applications`（IDE / 編輯器 / AI 助理 / 終端機），再併入系統宣告「能開啟資料夾」的那些應用程式 |
+| Windows 10/11 | 已實測 | 依已知安裝位置探測（`%LOCALAPPDATA%`、`%PROGRAMFILES%`、`%SYSTEMROOT%`）：檔案總管、VS Code / Insiders、Cursor、Windsurf、Zed、Trae / Trae CN、IntelliJ IDEA、Android Studio、Sublime Text、Notepad++、ChatGPT、Claude、Windows 終端機、Windows PowerShell、cmd、Git Bash、WezTerm、Alacritty —— **只列出真正裝了的** |
+| Linux | 未實測 | 沒有內建清單：只有核心自己回報的應用程式（往往一個都沒有），所以這一列很可能一直是灰的 |
+
+- **各平台的開啟語意**：編輯器與 IDE 會收到工作階段的工作目錄作為參數；檔案總管直接開啟它；
+  Windows 終端機用 `-d <目錄>` 開啟；Windows PowerShell、cmd、Git Bash 會開一個**可見的新主控台**，
+  工作目錄已經是這個工作階段的目錄。macOS 上所有項目仍走 `open -a`，沒有改動。
+- **圖示**：macOS 用一次 JXA 批次向系統要顯示名稱與 32×32 圖示；Windows 用一次 PowerShell 批次
+  擷取每個 exe 的圖示（同樣是 32×32 PNG）。兩邊的結果都快取 10 分鐘。PowerShell 不在或被原則擋住時
+  Windows 清單照常可用，只是沒有圖示、退回通用箭頭。
+- **在檔案管理員中顯示**：macOS 走 `open -R`，Windows 走 `explorer /select,`。選單文字跟**宿主平台**走
+  （macOS 是「在 Finder 中顯示」，Windows 上是檔案總管的對應字樣），所以用瀏覽器遠端連另一台機器時也不會錯亂。
+- **Windows 上刻意不併入核心那份清單**：核心在 Windows 上是依**副檔名**列舉 Shell 關聯的，
+  而資料夾沒有副檔名 —— 那份清單要嘛是空的（整列變灰），要嘛在「資料夾名稱最後一段帶點」時列出記事本之類
+  跟這個資料夾毫無關係的處理程式。所以 Windows 上由外掛自己的宿主清單撐起這個子選單。
+- **冷啟動**：跟所有宿主半一樣，清單在應用程式啟動時才算；重新啟動後第一次列舉要跑一次 PowerShell 擷取圖示，
+  這一小段時間裡那一列可能還是灰的 —— 關掉選單再開一次（或重新整理頁面）就補齊了。
+
 ## 進階設定
 
 「開啟方式」子選單裡的應用程式可以自行設定。在 profile 的 `cordis.patch.yml` 裡加上一段：
@@ -124,7 +157,28 @@ config:
         - /System/Applications/Utilities/Terminal.app
 ```
 
-每一項會依序取用**第一個存在的路徑**，命中的那個才會出現在選單裡。`config` 是**整段替換**，不是附加。改完後重新啟動 DSH。
+Windows 上同一段換成 `.exe` 絕對路徑或用 `%VAR%` 樣板（探測時才展開）：
+
+```yaml
+config:
+  applications:
+    - kind: fileManager
+      paths:
+        - '%SYSTEMROOT%\explorer.exe'
+    - kind: editor
+      paths:
+        - '%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe'
+        - '%PROGRAMFILES%\Microsoft VS Code\Code.exe'
+    - kind: terminal
+      paths:
+        - '%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe'
+        - '%SYSTEMROOT%\System32\WindowsPowerShell\v1.0\powershell.exe'
+```
+
+每一項會依序取用**第一個存在的路徑**，命中的那個才會出現在選單裡。`config` 是**整段替換**，不是附加 ——
+**每個平台都一樣**，所以只寫了 macOS 路徑的設定在 Windows 上一項都命中不了（反過來也一樣）：
+一台機器一份，寫在各自的 profile 裡。`kind` 在 Windows 上還決定啟動方式：`fileManager` 用檔案總管
+開啟目錄，`terminal` 在其中開一個終端機 / 主控台，`editor` 與 `ai` 把目錄交給應用程式。改完後重新啟動 DSH。
 
 ## 許可
 

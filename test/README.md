@@ -6,18 +6,41 @@
 ```bash
 cd 01_Projects/dsh-session-menu
 
-# 宿主半边：投影折叠 + 永久删除 / 批量删除 + 打开方式的路径边界与应用清单 + 导出写盘与路径校验（41 项）
+# 宿主半边：投影折叠 + 永久删除 / 批量删除 + 打开方式的路径边界与应用清单 + 导出写盘与路径校验（51 项）
 node --import ./test/register.mjs test/host.test.mjs
 
-# 客户端半边：bundle 加载 + 插槽注册表 + 二级菜单/悬浮卡/批量入口/失败提示 + 设置面板开关 + 复制去重 + 导出弹窗与面板内选择模式（92 项）
+# 客户端半边：bundle 加载 + 插槽注册表 + 二级菜单/悬浮卡/批量入口/失败提示 + 设置面板开关 + 复制去重 + 导出弹窗与面板内选择模式、项目行六项菜单 / 编辑项目弹窗 / 置顶重排（105 项）
 node test/client.test.mjs
 
 # 真协议：用真 cordis + 真 @deepseek-ai/dsh-typert-protocol 启动宿主半并验证 config 透传（8 项，缺包时自动跳过）
-python3 test/extract-asar-pkgs.py            # 只需在 /tmp 被清理、或内核更新后重建
+python3 test/extract-asar-pkgs.py            # 只需在临时目录被清理、或内核更新后重建（快照落在系统临时目录，见下）
 node test/real-protocol.test.mjs             # 快照内核与当前内核不一致时直接失败，不会拿旧包跑出绿的
 
-# 内核兼容：清单里的 dsh 要求 + 我们依赖的插槽/原语，对着本机每个 DSH 内核逐条核（65 项，改 peerDependencies 或升级 DSH 后必跑）
+# 内核兼容：清单里的 dsh 要求 + 我们依赖的插槽/原语，对着本机每个 DSH 内核逐条核（Windows 38 项 / Mac 65 项，改 peerDependencies 或升级 DSH 后必跑）
 node test/compat.test.mjs
+```
+
+## 在 Windows 上跑
+
+命令与 macOS 完全一样，差别只在「内核装在哪、快照放哪」这两处路径（2026-10-27 在 Windows 11 + 官方版 0.2.1-rc.3 上跑通）：
+
+- **找内核**：`test/kernel.mjs` 按 `process.platform` 分支。macOS 照旧扫 `/Applications/*.app`（用 `Info.plist` 的 bundle id 过滤）；
+  Windows 扫 `%LOCALAPPDATA%\Programs`、`%PROGRAMFILES%`、`%PROGRAMFILES(X86)%` 下的 `*\resources\app.asar` ——
+  这条路径没有 `Info.plist`，改用 asar 里内核包名（`dsh/package.json` 的 `name`）识别 DSH 构建。想指到测试副本：
+  `$env:DSH_APP_ROOT = <安装根目录>` 或 `$env:DSH_ASAR = <...\resources\app.asar>`。
+- **解快照**：默认从上面找到的 asar 读，解到系统临时目录（`tempfile.gettempdir()`），Windows 上通常是
+  `%TEMP%\dsm-real\node_modules`；跟 macOS 一样放在系统临时目录，被清理掉或内核更新后重跑一次即可。
+  `--asar` / `--out` 可覆盖，真协议测试可用 `DSH_TYPERT_PKGS` 指到别处。
+- **真协议**：Windows 上 `node_modules` 用目录 junction（`fs.symlink(target, path, "junction")`），不需要管理员权限或开发者模式；
+  macOS 仍是普通目录软链。
+- **时间**：Windows 内核的 asar 是 182 MB / 约 1 万个 JS 文件，`compat.test.mjs` 要扫两遍符号，给几分钟，不是卡死。
+  这台机器只有一个内核（官方版），所以内核那几项只核一个版本；macOS 上有几个就核几个。
+
+```powershell
+# Windows（PowerShell；node / python 用 PATH 里的或写成绝对路径）
+node test\compat.test.mjs
+python test\extract-asar-pkgs.py
+node test\real-protocol.test.mjs
 ```
 
 | 文件 | 作用 |
@@ -26,7 +49,7 @@ node test/compat.test.mjs
 | `stub-typert-protocol.mjs` | `@deepseek-ai/dsh-typert-protocol` 的替身（只补 `TypertRemoteService` 的绑定语义） |
 | `loader.mjs` + `register.mjs` | 解析钩子：让 `index.js` 里那句 peer import 指向替身，其余走 Node 原生解析 |
 | `client.test.mjs` | 打桩 `window.__ModuleLoader__` / `require` / `document`，加载真实 `../client.js` 并渲染每个座位 |
-| `extract-asar-pkgs.py` | 从 `app.asar` 解出真包到 `/tmp/dsm-real/node_modules`，并从 profile 软链它们自己的依赖；同时写出内核版本戳 `kernel.json` |
+| `extract-asar-pkgs.py` | 从 `app.asar` 解出真包到系统临时目录下的 `dsm-real/node_modules`，两个自有依赖（`@deepseek-ai/cosmokit`、`@standard-schema/spec`）也从同一个 asar 解出，不再软链 profile；同时写出内核版本戳 `kernel.json` |
 | `real-protocol.test.mjs` | 把 `index.js` 复制到临时目录后用**真 cordis + 真协议**启动，验证手写的 Remote 标记真被认成端点 |
 | `kernel.mjs` | 找本机的 DSH 内核、从 `app.asar` 读内核版本、在 asar 里扫字符串（compat 与真协议共用） |
 | `compat.test.mjs` | 把 `package.json` 里的内核要求喂给本机每个内核版本（含未来的 patch/minor/major），并确认 `client.js` 用到的每个插槽名与 primitives 导出在新内核里还在 |

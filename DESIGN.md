@@ -17,7 +17,7 @@
 | Move to group | 项目 / 分区 | ✅ 工作区目录即分组 | — |
 | Archive `A` | 归档 | ✅ 归档会话 `⇧⌘A` | — |
 | **Delete `D`（红）** | **永久删除** | ❌ **完全没有删除会话** | ✅ **永久删除会话…（红）** |
-| Open in | 在新窗口中打开 / 打开方式 | ❌ 无 | ✅ **复制会话 ID / 复制工作目录**（等价的信息获取；不做"在访达打开"，需宿主 shell 权限，v2 再议） |
+| Open in | 在新窗口中打开 / 打开方式 | ❌ 无 | ✅ **复制会话 ID / 复制工作目录**，以及 **在文件管理器中显示 / 打开方式**（用本机 IDE / 编辑器 / 终端打开这个会话的工作目录，跨 macOS / Windows，见 §4.2.4） |
 | — | 分享 / 复制 | ❌ 无 | ✅ 复制两项（上格） |
 | — | 分区（自定义分组） | ❌ DSH 无此概念 | ⛔ 不做（需改内置分组模型，属上游需求） |
 
@@ -59,7 +59,7 @@ DSH 的颜色源自 `--dsw-alias-state-*`：绿 `success-primary`、橙 `warn-pr
     ⇒ 批量删除按钮改为**注入标题行的原生节点**：`document.querySelector('[class*="sectionHeader"]')` → `appendChild`
    （唯一依赖 CSS 模块本地名 `sectionHeader`，哈希前缀随版本变），并用 MutationObserver 保活、窄栏/无锚点时隐身；
    回退入口是归档行的菜单项。另：`sidebar.panellist`（侧边栏面板位）需要同时提供一个主区面板，属另一个量级。
-6. 无 `move to group` / `share` / 在访达中打开（需宿主新增能力或 shell 权限）。
+6. 无 `move to group` / `share`（需宿主新增能力或改内置分组模型；「在访达中显示」已在本插件的 520 行实现）。
 
 ---
 
@@ -88,7 +88,7 @@ DSH 的颜色源自 `--dsw-alias-state-*`：绿 `success-primary`、橙 `warn-pr
 
 | 扩展点 | 内容 |
 |---|---|
-| `sidebar.workspaces.session.menu.item` | **已实现**：标记为未读 / 标记为已读（order 150）、复制（order 500，自绘二级菜单）、导出会话（order 510，自绘二级菜单，见 §4.2.2）、在访达中显示（520）、打开方式（530，自绘二级菜单，来源见 §4.2）、永久删除会话（order 600，`danger` + `separatorBefore`） |
+| `sidebar.workspaces.session.menu.item` | **已实现**：标记为未读 / 标记为已读（order 150）、复制（order 500，自绘二级菜单）、导出会话（order 510，自绘二级菜单，见 §4.2.2）、在文件管理器中显示（520，文案跟宿主平台：macOS「在访达中显示」/ Windows「在文件资源管理器中显示」，见 §4.2.4）、打开方式（530，自绘二级菜单，来源见 §4.2）、永久删除会话（order 600，`danger` + `separatorBefore`） |
 「复制」那一组的重复处理：内核自己也会往这个插槽里注册一行 `id: "session-id"`、`order: 450` 的「复制 Session ID」
 （`dsh-client-ui-workspace/lib/client.js`），内核文档也写明这一行的 `id` 是稳定的公开约定（“Use a package-namespaced `id`”）。
 所以插件的做法是**问注册表**而不是查版本表：`ctx.slots.entriesOfSlot("sidebar.workspaces.session.menu.item")` 里出现
@@ -109,12 +109,12 @@ DSH 的颜色源自 `--dsw-alias-state-*`：绿 `success-primary`、橙 `warn-pr
 | 报错状态 | 注册 **session projection** `sessionMenuStatus`：`turn/start` 重置为 `idle`，`turn/end` 记录 `data.reason.kind` 与 `reason.error.message`。投影值经 `summary.projections.values.sessionMenuStatus` 下发客户端（`row.projectionValues.sessionMenuStatus`） |
 | 永久删除 | 自建服务 `sessionMenu`（`TypertRemoteService` + 原型上的 `remote-methods` 标记，走 gateway 的 **SRC 回退**，不注册 typert FACE）。客户端 `ctx.get("remote.sessionMenu").deleteSession(id)` 调用。实现顺序：活会话先 `sessionController.cancel({sessionId})` 并轮询 `agents.get(id).status` → `sessions.liveEntryFor` + `detachEntered`（触发 `session/disposed` → `api-session/removed`）→ `sessionPersistence.locate({id,cwd})` 定位后 `rm -rf` 会话目录 → `workspaceRegistry.unarchiveSession/unpinSession` 清账本 → `ctx.emit("api-session/removed", id)` |
 | 批量删除 | 同一服务的 `deleteSessions(sessionIds)`：逐个调用单删流程，单个失败不打断，最后返回 `{ok, deleted, failed, error}`；上限 `BATCH_LIMIT = 500` 个/次（只防意外传入超长列表，不限制正常使用）。客户端两个入口（标题行注入按钮 / 归档行菜单项）都调它 |
-| 打开方式（清单） | `workspaceApplications()`：按 `DEFAULT_DEVELOPER_APPS` 里的已知安装位置探测 `/Applications` 与 `~/Applications`（顺序 = 菜单顺序：IDE / 编辑器 → AI 助手 → 终端），命中后用**一次** JXA（`osascript -l JavaScript`）批量问显示名与 32×32 图标 data URL，结果缓存 `APPLICATION_CACHE_MS = 10min`。**清单可用插件配置整体覆盖**：`config.applications = [{ kind, paths: [...] }]`，`normalizeApplications()` 逐条校验，整段不可用时退回默认值。为什么不用官方 `workspacePathApplications`：它只列 Launch Services 注册为「可打开文件夹」的应用，终端与 Xcode 根本不在里面；而 Claude / ChatGPT 正好相反，它们注册了但会被客户端的「名字像开发工具」正则挡掉，所以显式放进清单 |
+| 打开方式（清单） | `workspaceApplications()`：按宿主平台取默认清单 —— macOS 用 `DARWIN_DEVELOPER_APPS` 探测 `/Applications` 与 `~/Applications`；Windows 用 `WINDOWS_DEVELOPER_APPS`，把 `%LOCALAPPDATA%` / `%PROGRAMFILES%` / `%SYSTEMROOT%` 模板展开成绝对 exe 再探测（顺序 = 菜单顺序：文件资源管理器 → IDE / 编辑器 → AI 助手 → 终端），只列存在的项。命中后用**一次**平台批处理问显示名与 32×32 图标 data URL（macOS 是 JXA，Windows 是 PowerShell，见 §4.2.4），结果缓存 `APPLICATION_CACHE_MS = 10min`。**清单可用插件配置整体覆盖**：`config.applications = [{ kind, paths: [...] }]`，`normalizeApplications()` 逐条校验，整段不可用时退回默认值。为什么不用官方 `workspacePathApplications`：它只列 Launch Services 注册为「可打开文件夹」的应用，终端与 Xcode 根本不在里面；而 Claude / ChatGPT 正好相反，它们注册了但会被客户端的「名字像开发工具」正则挡掉，所以显式放进清单（Windows 上它按扩展名枚举、对目录没有意义，客户端直接不合并，见 §4.2.4） |
 | 删除的契约 | `deleteSession(id)` = 删这个会话**连同它的全部子智能体会话**（递归，靠 `header.parentSession` 找；子会话在磁盘上与父会话同级，`rm` 父目录碰不到它们）。**磁盘删成功之后**才 `forget()` 账本 + 发 `api-session/removed`；删不掉（路径对不上 / `rm` 失败 / 删完又被写侧 `mkdir` 回来）一律返回 `{ ok:false, code }` 且不动账本 —— 客户端的行不会消失，用户可以重试。`rm` 之后复查 3 次共 450ms：jsonl 持久化的写句柄在 agent teardown 前一直持有，未落盘的活跃会话可能被写回来 |
-| 平台边界 | 本插件的「打开方式」额外清单与应用图标**只在 macOS 成立**（依赖 `/usr/bin/osascript` 与 `/usr/bin/open`）。Windows / Linux 上：系统默认应用与系统已注册的开发工具仍会列出并可用（走官方跨平台 Remote），只是没有那份额外清单与图标。DSH 自身是跨平台的（macOS LaunchServices / Windows Shell 关联 / Linux GIO） |
+| 平台边界 | 「打开方式 / 在文件管理器中显示」的每一环都按平台分派（清单、探测、图标、启动、reveal），macOS 分支逐字未动，Windows 是新增分支，细节见 §4.2.4。**Linux 未实测，且没有内置清单**：只能列出内核自己报的应用，子菜单可能为空。DSH 自身是跨平台的（macOS LaunchServices / Windows Shell 关联 / Linux GIO），但本插件只对 darwin / win32 自带清单 |
 | 「在访达中显示」的文案 | 客户端 `REVEAL_LABEL_KEYS` 按**宿主平台**取键：`darwin` → 访达 / `win32` → 文件资源管理器 / 其余 → 文件管理器。平台来自新增的 Remote `hostPlatform()`（宿主返回 `process.platform`）。**为什么不能用 `navigator.platform`**：打开动作在宿主那台机器上执行，Web UI 远程访问时浏览器和宿主可能不是同一个系统 |
-| 打开方式（应用名） | 客户端 `appName()`：`.app` 文件名去后缀、转小写查 `APP_NAME_KEYS`（目前只有 `finder` / `terminal` 真的中英不同），命中就走 locale 字典；其余用 **`.app` 文件名**（应用自称的名字）；只有拿不到路径的条目才退回宿主给的 `name`。**为什么不能直接用宿主那句**：它是 macOS `displayNameAtPath()` 的结果，跟随**系统语言**而不是 DSH 界面语言 —— 界面切英文了它还是「访达 / 终端」。官方 `dsh-client-ui-open-in-app` 同样是字典方案（`APP_LABEL_KEY`） |
-| 打开方式（执行） | `openWorkspaceWith(path, application)`：先走与官方同一套路径校验（`fs.processPathFromHostPath` → `resolve` → 往返一致），再 `/usr/bin/open -a <应用> <目录>`。**故意不校验注册表** —— 官方 `openWorkspacePath` 会拒绝未注册的终端 / Xcode；路径不过关或应用名为空时返回 `{ok:false, opened:false, error}`，客户端弹出带原因的提示 |
+| 打开方式（应用名） | 客户端 `appName()`：`.app` / `.exe` 文件名去后缀、转小写查 `APP_NAME_KEYS`（目前是 `finder` / `terminal`，Windows 上是 `explorer` / `wt` / `cmd` / `powershell`），命中就走 locale 字典；其余用**文件名**（macOS `.app` 名 = 应用自称的名字，Windows 是 exe 名，如 `Trae CN`）；只有拿不到路径的条目才退回宿主给的 `name`。**为什么不能直接用宿主那句**：它是 macOS `displayNameAtPath()` 的结果，跟随**系统语言**而不是 DSH 界面语言 —— 界面切英文了它还是「访达 / 终端」。官方 `dsh-client-ui-open-in-app` 同样是字典方案（`APP_LABEL_KEY`） |
+| 打开方式（执行） | `openWorkspaceWith(path, application)`：先走与官方同一套路径校验（`fs.processPathFromHostPath` → `resolve` → 往返一致），再按平台启动：macOS `/usr/bin/open -a <应用> <目录>`；Windows `spawn(exe, args, { detached, stdio:"ignore", cwd: <目录> })`，argv 由 `kind` / exe 名决定（见 §4.2.4）。**故意不校验注册表** —— 官方 `openWorkspacePath` 会拒绝未注册的终端 / Xcode；路径不过关或应用名为空时返回 `{ok:false, opened:false, error}`，客户端弹出带原因的提示 |
 | 未读 | 不做宿主侧（见限制 4） |
 | 导出文件 | `writeExportFile(directory, fileName, content)`：`directory` 由客户端传来（用户在导出弹窗里选的目录，空串 = 宿主自己的 `~/Downloads`），宿主不信它 —— 必须 `path.isAbsolute()` 且 `stat` 出来真是目录，否则回 `export-path-invalid`；**显式目录不替用户创建**（缺失即报错），只有空串那条默认路径才会 `mkdir`。文件名再过一遍 `sanitizeExportName()`（只收纯文件名），同名不覆盖，`freeExportPath()` 依次试 `name`、`name-2`…（`EXPORT_NAME_ATTEMPTS`）。返回**实际写入的绝对路径**，前端拿它显示与「在访达中显示」。写盘放在宿主侧是因为客户端半边既没有文件系统、也 require 不到 PDF 库 |
 | 打开导出物 | `revealPath(path)`：与 `openWorkspaceWith` 不同，**允许目标是一个文件**，所以校验是「绝对路径且存在」而不是「存在的目录」；失败返回 `{ok:false, code}`（`path-unverified` / `reveal-failed`） |
@@ -192,6 +192,39 @@ arm 一个选择模式，勾选框只在模式里出现，关掉不留痕迹。
 - 研究记录里那条运行时前提（`ctx.get("uiConversation")`、行属性、未虚拟化、`finalNode.seq`）保留在
   `research/R4-message-export.md` §A1–§A4。
 
+### 4.2.4 平台抽象（darwin / win32）
+
+「打开方式」与「在文件管理器中显示」的每一环都按平台分派。macOS 分支**逐字保留**（默认清单、`open -a`、
+`open -R`、一次 JXA 抽图标），Windows 是 2026-10-27 新增的分支：
+
+| 环节 | macOS（不变） | Windows（新增） |
+|---|---|---|
+| 默认清单 | `DARWIN_DEVELOPER_APPS`：`/Applications` 与 `~/Applications`，顺序 IDE / 编辑器 → AI 助手 → Terminal | `WINDOWS_DEVELOPER_APPS`：`%LOCALAPPDATA%` / `%PROGRAMFILES%` / `%SYSTEMROOT%` 模板，覆盖 Explorer（`fileManager`）/ VS Code / Insiders / Cursor / Windsurf / Zed / Trae / Trae CN / IntelliJ IDEA / Android Studio / Sublime Text / Notepad++ / ChatGPT / Claude（`ai`）/ Windows Terminal / Windows PowerShell / cmd / Git Bash / WezTerm / Alacritty（`terminal`） |
+| 探测 | 命中 `/Applications/…`，否则试 `~/Applications` | `expandWindowsPath()` 展开环境变量模板后 `pathExists()`；每项取第一个存在的候选，只列存在的项，顺序 = 清单顺序 |
+| 显示名 / 图标 | 一次 `osascript -l JavaScript`：`NSWorkspace` 拿本地化显示名 + 32×32 PNG | 一次 `powershell.exe -EncodedCommand`：`System.Drawing.Icon::ExtractAssociatedIcon` → 32×32 PNG；PowerShell 不在 / 被策略拦时返回空图标（客户端本来就有箭头兜底），清单照常可用 |
+| 打开 | `/usr/bin/open -a <app> <dir>` | `spawn(exe, args, { detached, stdio:"ignore", cwd: dir })`：`fileManager` → `<dir>`；`terminal` → `wt.exe -d <dir>` / `wezterm start --cwd` / `alacritty --working-directory` / 其余 `cmd /c start "" <exe> [-NoExit]`（开一个可见的新控制台，cwd 已是目录）；editor / ai → `<dir>` 作为唯一参数 |
+| 在文件管理器中显示 | `open -R <path>` | `explorer.exe /select,<path>`（路径里的 `,` / `=` 转成 `%2C` / `%3D`），**exit 1 也算成功**（与内核 `runExplorer` 一致） |
+
+三个为什么：
+
+1. **Windows 上客户端不合并官方列表**。官方 `workspacePathApplications` 在 Windows 上按**文件扩展名**
+   枚举 Shell 关联（`@deepseek-ai/dsh-native-command` 的 `file-applications-windows.js`：
+   `Path.GetExtension(path)` 为空就直接返回空表）。会话的 cwd 是目录 → 永远空表，整行被禁用；
+   更糟的是「目录名最后一段带点」时那段会被当扩展名，放出记事本 / 迅雷 / Word 之类与目录无关的处理器。
+   所以 `win32` 时 `loadApplications()` 只走本插件宿主清单（`loadSystemApplications` 直接返回空表）。
+2. **终端绕 `cmd /c start`**。从 GUI 宿主 `spawn` 出来的控制台进程没有可显示的控制台窗口，用户只会看到
+   「点了没反应」；`cmd /c start` 给它一个新控制台，并把 cwd 设成会话目录。`wt.exe` / WezTerm / Alacritty
+   有自己的工作目录参数，直接传。
+3. **仍然不校验 Shell 注册表**。与 macOS 的 `open -a` 同理：终端和 IDE 未必注册成「能打开文件夹」的处理器，
+   清单本身就是显式意图。安全性由路径校验负责（`processPathFromHostPath` 往返一致），启动一律走
+   `spawn(exe, argv)`，不拼 shell 字符串，路径不经过任何用户输入拼接。
+
+**可测性（platform seam）**：宿主侧每个平台函数都接受 `internals.platform`（探测与 reveal 还接受
+`internals.env`），`host.test.mjs` 在本机跑真分支、用注入的 `platform` 跑另一平台的分支 —— **两种平台都是断言，
+不是跳过**；客户端的两条合并策略在 `client.test.mjs` 里各有一条断言（`win32` 不合并、`darwin` 照旧合并）。
+图标那条路径用替身 `execFile` 断言「发出的是 PowerShell 批处理」，真机上再目视一次。
+
+
 ## 4.3 未读状态
 
 - 写入：菜单「标记为未读」加入；「标记为已读」移除。
@@ -218,6 +251,26 @@ P2/P3 要用的三份契约已按**运行中的宿主**核对过一遍（`cordis
 ⇒ P2 的判定：`reason.kind === "error"` 取红点；`aborted`/`interrupted`/`forked` **不算错**（用户主动打断或分叉不是失败），`blocked`/`max-tokens` 归为「未完成但非报错」，可只进悬浮卡。
 
 ---
+
+### 4.5 项目菜单（2026-11-03）：为什么只能 DOM 注入
+
+上游 `sidebar.workspaces` 只开五个子插槽（`directoryFlow`、会话菜单项、会话行操作、`session.row.leading`、`session.row.hover`），
+**没有项目行菜单插槽**（0.2.1-rc.5 复核）。所以做法是：
+
+1. 在 `document.body` 上挂 capture 阶段的 `click` 监听：命中「项目行 × `.rowActions` 里第一个按钮」时 `preventDefault + stopPropagation`，官方菜单不会打开；
+2. 用 `shell.overlay` 渲染自绘菜单（`dsm-project-menu`，`position: fixed`，右对齐触发器）与透明遮罩，Esc / 滚动 / resize 关闭；
+3. 设置面板关掉「项目菜单」或卸载插件时，拦截器不挂载，官方两项菜单原样回来。
+
+数据与上游调用：
+
+- 置顶与额外文件夹存 `dsh.session-menu.projects.v1`，**按 workspace path 作键**（不是 id），这样「移除项目 → 重新添加」还能恢复；
+- 置顶 = `workspaces.insertBefore` 把置顶项按顺序挪到最前；客户端模型对新建 workspace 是前插的，所以每次列表变化后按 path 对账一次（80 ms 防抖，失败吞掉）；
+- 全部归档 = `workspaces.archiveSession(id, { stopActivity: true })` 串行；
+- 移除项目 = `workspaces.delete(id)`（上游语义：只删注册，保留目录与会话记录）；
+- 换主文件夹 = `create({ path })` → `rename` 新 id → 迁移额外文件夹与置顶 → `delete(旧 id)`；内核没有修改 `workspace.path` 的接口。
+
+测试：`test/client.test.mjs` 第 14 节覆盖菜单项与禁用态、拦截边界（新建会话 / 标题 / 未分组不拦）、置顶写盘 + `insertBefore` 顺序、
+全部已读、移除只删注册、归档失败提示、编辑弹窗（改名 / 加文件夹 / 设为主要 / 冲突 / 取消）、关掉开关恢复原生、卸载清理监听。
 
 ## 5. 分期与验收
 

@@ -5,8 +5,9 @@
 //   - which version will the kernel compare a plugin manifest against?
 //   - does the kernel still carry the client symbols our plugin reaches for?
 //
-// Both answers live inside `Contents/Resources/app.asar`, and the version is
-// deliberately NOT `CFBundleShortVersionString`: the community build reports
+// Both answers live inside the app archive (`Contents/Resources/app.asar` on macOS,
+// `resources/app.asar` on Windows), and the version is deliberately NOT
+// `CFBundleShortVersionString`: the community build reports
 // 0.12.0 there while its kernel is 0.2.0-rc.2. The kernel reads its own version
 // from the app-boot package inside the archive, so we do the same.
 
@@ -20,6 +21,108 @@ export const APPLICATIONS = "/Applications";
 // node_modules tree. Try both rather than sniffing the layout.
 export const KERNEL_MANIFESTS = ["dsh/package.json", "node_modules/@deepseek-ai/dsh/package.json"];
 
+// On Windows the desktop build installs as a plain Electron layout: the archive sits at
+// `<install root>/resources/app.asar` and there is no Info.plist, so the bundle id that
+// identifies a DSH build on macOS does not exist. Identification is taken from the archive
+// itself (the kernel package name), which also survives a renamed install directory.
+
+/** Where the archive sits relative to a Windows install root. */
+const WINDOWS_ASAR = path.join("resources", "app.asar");
+
+/** The kernel package name must mention dsh to count as a DSH build. */
+const DSH_NAME = /dsh/i;
+
+/**
+ * The parents Windows installs DSH into: `%LOCALAPPDATA%\\Programs` (the default for the
+ * desktop app) and the machine-wide Program Files folders.
+ */
+function windowsInstallParents() {
+	const parents = [];
+	const localAppData = process.env.LOCALAPPDATA;
+	if (typeof localAppData === "string" && localAppData !== "") parents.push(path.join(localAppData, "Programs"));
+	for (const key of ["PROGRAMFILES", "PROGRAMFILES(X86)", "ProgramW6432"]) {
+		const value = process.env[key];
+		if (typeof value === "string" && value !== "" && !parents.includes(value)) parents.push(value);
+	}
+	return parents;
+}
+
+/** Resolve one candidate to its app.asar: the archive itself, a `resources` folder, or an install root. */
+function asarForInstall(candidate) {
+	if (/\.asar$/i.test(candidate)) return fs.existsSync(candidate) ? candidate : null;
+	const nested = path.join(candidate, WINDOWS_ASAR);
+	if (fs.existsSync(nested)) return nested;
+	if (path.basename(candidate).toLowerCase() === "resources") {
+		const flat = path.join(candidate, "app.asar");
+		if (fs.existsSync(flat)) return flat;
+	}
+	return null;
+}
+
+/** A human-readable install label for a path that points at an asar, a resources folder, or an install. */
+function installLabel(target) {
+	const resolved = path.resolve(target);
+	if (/\.asar$/i.test(resolved)) return path.basename(path.dirname(path.dirname(resolved)));
+	if (path.basename(resolved).toLowerCase() === "resources") return path.basename(path.dirname(resolved));
+	return path.basename(resolved);
+}
+
+/** Whether an app.asar belongs to a DSH kernel rather than to another Electron app. */
+function isDshAsar(asarPath) {
+	const kernel = kernelVersion(asarPath);
+	return kernel !== null && DSH_NAME.test(String(kernel.name || ""));
+}
+
+/**
+ * Every DSH install on a Windows machine that ships an app.asar.
+ *
+ * `root` may be an install root, its `resources` folder, the app.asar itself, or a parent
+ * folder holding installs (one level of children is scanned). Without a root the standard
+ * install locations are probed; `DSH_ASAR` / `DSH_APP_ROOT` override discovery, which is how
+ * the suites can be pointed at a test copy.
+ *
+ * @param root - an install root / resources folder / asar file / parent of installs.
+ * @returns `[{ app, asar, bundleId: null }]`; `bundleId` stays null because Windows has none.
+ */
+export function listWindowsKernelApps(root = null) {
+	const candidates = [];
+	const asarOverride = process.env.DSH_ASAR;
+	if (typeof asarOverride === "string" && asarOverride !== "") candidates.push(asarOverride);
+	if (root) candidates.push(root);
+	else {
+		const rootOverride = process.env.DSH_APP_ROOT;
+		if (typeof rootOverride === "string" && rootOverride !== "") candidates.push(rootOverride);
+		candidates.push(...windowsInstallParents());
+	}
+	const apps = [];
+	const seen = new Set();
+	const add = (label, asar) => {
+		const key = asar.toLowerCase();
+		if (seen.has(key) || !fs.existsSync(asar) || !isDshAsar(asar)) return;
+		seen.add(key);
+		apps.push({ app: label, asar, bundleId: null });
+	};
+	for (const candidate of candidates) {
+		const direct = asarForInstall(candidate);
+		if (direct) {
+			add(installLabel(candidate), direct);
+			continue;
+		}
+		let entries = [];
+		try {
+			entries = fs.readdirSync(candidate, { withFileTypes: true });
+		} catch {
+			continue;
+		}
+		for (const entry of entries) {
+			if (!entry.isDirectory()) continue;
+			const asar = asarForInstall(path.join(candidate, entry.name));
+			if (asar) add(entry.name, asar);
+		}
+	}
+	return apps;
+}
+
 function plistValue(plistPath, key) {
 	try {
 		const json = execFileSync("plutil", ["-convert", "json", "-o", "-", plistPath], { encoding: "utf8" });
@@ -30,10 +133,17 @@ function plistValue(plistPath, key) {
 }
 
 /**
- * Every DSH-based app under /Applications that ships an app.asar.
- * Other Electron apps do too, so they are filtered out by bundle id.
+ * Every DSH-based app installed on this machine that ships an app.asar.
+ *
+ * macOS: bundles under `/Applications`, filtered by bundle id (other Electron apps ship an
+ * app.asar too). Windows: the flat Electron layout under the standard install roots, with no
+ * Info.plist to read; the archive's own kernel package identifies it instead.
+ *
+ * @param root - the platform's search root; on Windows an install root or a parent of installs.
+ * @returns `[{ app, asar, bundleId }]`.
  */
-export function listKernelApps(root = APPLICATIONS) {
+export function listKernelApps(root = process.platform === "win32" ? null : APPLICATIONS) {
+	if (process.platform === "win32") return listWindowsKernelApps(root);
 	const apps = [];
 	for (const entry of fs.readdirSync(root)) {
 		if (!entry.endsWith(".app")) continue;
@@ -121,7 +231,7 @@ export function kernelVersion(asarPath) {
 }
 
 /** Every kernel installed on this machine, with its own version. */
-export function installedKernels(root = APPLICATIONS) {
+export function installedKernels(root = process.platform === "win32" ? null : APPLICATIONS) {
 	const found = [];
 	for (const app of listKernelApps(root)) {
 		const kernel = kernelVersion(app.asar);

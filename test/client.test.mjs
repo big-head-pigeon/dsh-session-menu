@@ -137,6 +137,19 @@ const primitives = new Proxy(
 	}
 );
 
+/**
+ * 项目菜单的捕获监听从事件目标往上走（`closest("button")` → `closest('[data-row-key^="workspace:"]')`）：
+ * 替身只认这两个选择器，其余一律不匹配。
+ */
+const matchesSelector = (node, selector) => {
+	if (selector === "button") return node.tagName === "BUTTON";
+	if (selector === '[data-row-key^="workspace:"]') {
+		const key = typeof node.getAttribute === "function" ? node.getAttribute("data-row-key") : null;
+		return typeof key === "string" && key.startsWith("workspace:");
+	}
+	return false;
+};
+
 /** 极简假 DOM：标题行按钮要用 createElement / querySelector(All) / body / MutationObserver。 */
 class FakeNode {
 	constructor(tag) {
@@ -187,6 +200,18 @@ class FakeNode {
 	querySelector(selector) {
 		return typeof this.onQuery === "function" ? this.onQuery(selector) : null;
 	}
+	/** 与真实 DOM 一致：从自己往上找第一个命中的祖先（找不到返回 null）。 */
+	closest(selector) {
+		let node = this;
+		while (node !== null && node !== void 0) {
+			if (matchesSelector(node, selector)) return node;
+			node = node.parentNode ?? null;
+		}
+		return null;
+	}
+	getBoundingClientRect() {
+		return fakeRect;
+	}
 }
 
 /**
@@ -210,6 +235,8 @@ headerRow.className = "_7514NG_sectionHeader";
 workspaceSection.appendChild(headerRow);
 /** 当前 DOM 里渲染出来的会话行（`data-row-key`），测试里直接换。 */
 let visibleSessionRows = [];
+/** 当前 DOM 里渲染出来的项目行（`data-row-key="workspace:<id>"`），项目菜单用例里直接换。 */
+let visibleWorkspaceRows = [];
 /** 设置对话框导航行（`[role="dialog"] nav button`）：导航图标标记只认这些按钮，测试里直接换。 */
 let settingsNavButtons = [];
 /** 导航图标标记属性：与 client.js 的 SETTINGS_NAV_MARKER 逐字一致。 */
@@ -226,6 +253,7 @@ globalThis.document = {
 	querySelectorAll: (selector) => {
 		/* jobs 面板先于工作区（真实页面里它 position:fixed，文档序不保证）——旧实现会选中它。 */
 		if (selector.includes("sectionHeader")) return headerPresent ? [jobsHeaderRow, headerRow] : [jobsHeaderRow];
+		if (selector.includes("workspace:")) return visibleWorkspaceRows;
 		if (selector.includes("data-row-key")) return visibleSessionRows;
 		if (selector.includes('[role="dialog"]')) return settingsNavButtons;
 		if (selector.includes(NAV_MARKER)) return settingsNavButtons.filter((button) => button.getAttribute(NAV_MARKER) !== null);
@@ -319,7 +347,12 @@ const workspacesListeners = new Set();
 const publishWorkspaces = () => {
 	for (const listener of [...workspacesListeners]) listener();
 };
-const calls = { mounted: 0, deleted: [], bulkDeleted: [], opened: [], openedWith: [], apps: 0, catalog: 0, clearedMain: 0, exportFiles: [], revealed: [], projections: 0, pages: 0, picked: 0 };
+const calls = { mounted: 0, deleted: [], bulkDeleted: [], opened: [], openedWith: [], apps: 0, catalog: 0, clearedMain: 0, exportFiles: [], revealed: [], projections: 0, pages: 0, picked: 0, workspace: { created: [], renamed: [], deleted: [], inserted: [], archived: [] } };
+/** 项目操作用到的失败注入：null 表示照常成功。 */
+let workspaceCreateFailure = null;
+let workspaceRenameFailure = null;
+let workspaceDeleteFailure = null;
+let workspaceArchiveFailure = null;
 /**
  * 失败注入：null 表示照常成功。失败用例直接换成宿主/协议真会返回的形状：
  * - 业务失败：`{ ok: true, value: { ok: false, error } }`（宿主把失败放在内层）
@@ -461,6 +494,37 @@ const services = {
 				workspacesListeners.add(listener);
 				return () => workspacesListeners.delete(listener);
 			}
+		},
+		/* 项目菜单直接调真实的客户端服务：这里记下调用顺序与实参，用例据此断言「到底做了什么」。 */
+		create: async (input) => {
+			calls.workspace.created.push(input);
+			if (workspaceCreateFailure !== null) throw workspaceCreateFailure;
+			const parts = String(input.path).split(/[\\/]/).filter((part) => part !== "");
+			const view = {
+				workspaceId: `w-created-${calls.workspace.created.length}`,
+				path: input.path,
+				title: parts.length === 0 ? input.path : parts[parts.length - 1],
+				sessionIds: [],
+				createdAt: "2026-01-01T00:00:00.000Z",
+				updatedAt: "2026-01-01T00:00:00.000Z"
+			};
+			workspacesSnapshot = { ...workspacesSnapshot, items: [...(workspacesSnapshot.items ?? []), view] };
+			return view;
+		},
+		rename: async (workspaceId, title) => {
+			calls.workspace.renamed.push([workspaceId, title]);
+			if (workspaceRenameFailure !== null) throw workspaceRenameFailure;
+		},
+		delete: async (workspaceId) => {
+			calls.workspace.deleted.push(workspaceId);
+			if (workspaceDeleteFailure !== null) throw workspaceDeleteFailure;
+		},
+		insertBefore: async (workspaceId, beforeWorkspaceId) => {
+			calls.workspace.inserted.push([workspaceId, beforeWorkspaceId]);
+		},
+		archiveSession: async (sessionId, options) => {
+			calls.workspace.archived.push([sessionId, options ?? null]);
+			if (workspaceArchiveFailure !== null) throw workspaceArchiveFailure;
 		}
 	},
 	// 官方在主视图会话被归档后清主视图，删除走同一条路（见官方 UiWorkspaceService.clearMain）
@@ -642,6 +706,9 @@ await check("插槽 / id / order 与设计一致", async () => {
 		"shell.overlay#session-menu-export-dialog@62",
 		"shell.overlay#session-menu-export-result@63",
 		"shell.overlay#session-menu-open-toast@61",
+		"shell.overlay#session-menu-project-confirm@67",
+		"shell.overlay#session-menu-project-edit@66",
+		"shell.overlay#session-menu-project-menu@65",
 		"shell.overlay#session-menu-selection-bar@64",
 		"sidebar.session.row.hover#session-menu-hover-info@20",
 		"sidebar.session.row.leading#session-menu-unread-mark@20",
@@ -664,7 +731,7 @@ await check("中英文案键完全对齐", async () => {
 	assert.equal(zh["menu.markUnread"], "标记为未读");
 	assert.match(en["delete.title"], /Delete .*session\?/i);
 });
-await check("设置面板文案就是定好的那张表：十项标签 + 十条说明，删掉的键一个都不留", async () => {
+await check("设置面板文案就是定好的那张表：十项开关各一条标签与说明，删掉的键一个都不留", async () => {
 	const { zh, en } = dictionaries[0].dicts;
 	/** `[键, 中文, 英文]` —— 与需求里那张表逐条对应，改文案必须先改这里。 */
 	const expected = [
@@ -687,6 +754,8 @@ await check("设置面板文案就是定好的那张表：十项标签 + 十条�
 		["settings.statusDots.hint", "行首显示未读与报错状态的小圆点", "Dots for unread and failed sessions"],
 		["settings.hoverInfo.label", "悬浮卡", "Hover card"],
 		["settings.hoverInfo.hint", "鼠标停在会话行上，显示工作目录和上次报错", "Shows the working directory and last error on hover"],
+		["settings.projectMenu.label", "项目菜单", "Project menu"],
+		["settings.projectMenu.hint", "把项目行右侧的 ⋯ 换成置顶、编辑项目、归档与移除，并管理额外的源文件夹。", "Turns the ⋯ on a project row into pin, edit project, archive and remove, and manages extra source folders."],
 		["settings.expand", "展开", "Expand"],
 		["settings.collapse", "折叠", "Collapse"],
 		["settings.childLocked", "{name} 关闭时不可用", "Unavailable while {name} is off"],
@@ -699,10 +768,10 @@ await check("设置面板文案就是定好的那张表：十项标签 + 十条�
 	assert.deepEqual(
 		Object.keys(zh).filter((key) => key.startsWith("settings.")).sort(),
 		expected.map(([key]) => key).sort(),
-		"设置项就是这 23 个键，不多不少"
+		"设置项就是这 25 个键，不多不少"
 	);
-	/* Every one of the nine switches needs a hint line, not one missing. */
-	for (const key of ["markUnread", "copy", "export", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"]) {
+	/* Every one of the ten switches needs a hint line, not one missing. */
+	for (const key of ["markUnread", "copy", "export", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo", "projectMenu"]) {
 		assert.equal(typeof zh[`settings.${key}.hint`], "string", `${key} 缺中文说明`);
 		assert.equal(typeof en[`settings.${key}.hint`], "string", `${key} 缺英文说明`);
 		assert.notEqual(zh[`settings.${key}.hint`].trim(), "", `${key} 的说明不能是空串`);
@@ -725,6 +794,7 @@ await check("effect 覆盖样式 / 文案 / 插槽 / 已读 / remote / 标题行
 		`${PKG}: remote`,
 		`${PKG}: header button`,
 		`${PKG}: message selection`,
+		`${PKG}: project menu`,
 		`${PKG}: settings nav icon`
 	]);
 	assert.equal(calls.mounted, 1);
@@ -1121,6 +1191,49 @@ const setArchivedView = (archivedIds, visibleIds) => {
 	});
 	publishWorkspaces();
 };
+/** 一个工作区行（项目行）：结构与内核一致 —— 标题文本 + 右侧动作区，动作区第一个按钮就是 ⋯。 */
+const makeWorkspaceRow = (workspaceId) => {
+	const row = new FakeNode("div");
+	row.setAttribute("data-row-key", `workspace:${workspaceId}`);
+	const text = new FakeNode("span");
+	text.className = "JoiKIa_projectText";
+	const title = new FakeNode("span");
+	title.className = "JoiKIa_title";
+	title.textContent = workspaceId;
+	text.appendChild(title);
+	const actions = new FakeNode("span");
+	actions.className = "JoiKIa_rowActions";
+	const trigger = new FakeNode("button");
+	trigger.setAttribute("aria-label", "actions.workspace.aria");
+	actions.appendChild(trigger);
+	const newSession = new FakeNode("button");
+	actions.appendChild(newSession);
+	row.appendChild(text);
+	row.appendChild(actions);
+	actions.onQuery = (selector) => (selector === "button" ? trigger : null);
+	row.onQuery = (selector) => {
+		if (selector.includes("rowActions")) return actions;
+		if (selector.includes("projectText")) return text;
+		if (selector.includes("dsm-project-pin")) {
+			return text.children.find((node) => String(node.className).includes("dsm-project-pin")) ?? null;
+		}
+		return null;
+	};
+	return { row, trigger, newSession, text, title, actions };
+};
+/**
+ * 换一份项目列表：快照里的 `items` 是排序与菜单取数据的唯一来源，DOM 只管钉标记。
+ * @param items - `[{ workspaceId, path, title, sessionIds }]`。
+ * @param archivedIds - 归档集。
+ * @returns 造出来的行（`[{ row, trigger, ... }]`），顺序与 items 一致。
+ */
+const setProjectView = (items, archivedIds = []) => {
+	const built = items.map((item) => makeWorkspaceRow(item.workspaceId));
+	workspacesSnapshot = { archivedSessionIds: archivedIds, pinnedSessionIds: [], items, state: "ready" };
+	visibleWorkspaceRows = built.map((entry) => entry.row);
+	publishWorkspaces();
+	return built;
+};
 const headerButton = () => headerRow.children.find((node) => node.getAttribute("data-session-menu-header") !== null);
 await check("归档视图里标题行出现按钮：阻止冒泡、提示带数量、打开的是批量弹窗", async () => {
 	setArchivedView(["s1"], ["s1"]);
@@ -1227,7 +1340,7 @@ console.log("# 6. 设置区块（settings.section）与逐项开关");
  * 键名同时是 `client.js` 里 `ITEM_KEYS` 的契约：少一个就意味着有一项功能永远关不掉。
  */
 const SETTINGS_ID = "session-menu";
-const SWITCH_KEYS = ["markUnread", "copy", "export", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo"];
+const SWITCH_KEYS = ["markUnread", "copy", "export", "reveal", "openWith", "delete", "deleteArchived", "statusDots", "hoverInfo", "projectMenu"];
 /** 开关的存储键：测试直接读它验持久化。 */
 const ITEMS_KEY = "dsh.session-menu.items.v1";
 /**
@@ -1457,7 +1570,7 @@ await check("关掉 markUnread：未读项不渲染，其它项不受影响，�
 		assert.ok(render("session-menu-mark-unread", menuProps) !== null, "改回开后立即恢复");
 		const persisted = JSON.parse(storage.raw(ITEMS_KEY));
 		assert.equal(persisted.markUnread, true);
-		assert.deepEqual(Object.keys(persisted).sort(), [...SWITCH_KEYS].sort(), "十个键都要落盘");
+		assert.deepEqual(Object.keys(persisted).sort(), [...SWITCH_KEYS].sort(), "十一个键都要落盘");
 	} finally {
 		restore();
 	}
@@ -1566,12 +1679,12 @@ await check("十项全关：插件所有入口都不渲染，设置区块本身�
 	for (const key of SWITCH_KEYS) toggleSetting(key, true);
 	assert.equal(readSettings(render).every((entry) => entry.control.props.checked === true), true, "全部改回开后设置区块应跟着更新");
 });
-await check("九项全都长了一行说明，一行不少；整页不再有顶部说明段", async () => {
+await check("十项全都长了一行说明，一行不少；整页不再有顶部说明段", async () => {
 	const section = render(SETTINGS_ID, { t });
 	assert.equal(findByAttr(section, "className", "dsm-settings-title").props.children, "settings.title");
 	assert.equal(findByAttr(section, "className", "dsm-settings-desc"), void 0, "顶部那行说明应整段删掉");
 	const rows = readSettings(render);
-	assert.equal(rows.length, 9, "九项都要渲染出来");
+	assert.equal(rows.length, 10, "十项都要渲染出来");
 	for (const { key, row } of rows) {
 		const column = childNodes(row.props.children[0]);
 		const hint = findByAttr(row, "className", "dsm-settings-hint");
@@ -2795,5 +2908,427 @@ await check("Esc 退出；主视图不是这个会话时拒绝进入，也不留
 	assert.equal(selectionBar(), null, "没打开该会话就不该进模式");
 	for (const row of transcriptRows) assert.equal(boxesOf(row).length, 0);
 });
+console.log("# 13. 平台差异：打开方式清单合并 / 应用命名 / 在资源管理器中显示");
+
+/**
+ * Run one case with the host stub reporting another platform.
+ *
+ * The plugin asks `hostPlatform()` once per mount and keeps the answer in module state, so a platform switch
+ * needs a fresh instance (`bootInstance` above); the stub is restored right after the case.
+ * @param platform - `win32` / `darwin`.
+ * @param fn - callback.
+ */
+const withHostPlatform = async (platform, fn) => {
+	const previous = hostPlatformValue;
+	hostPlatformValue = platform;
+	try {
+		return await fn();
+	} finally {
+		hostPlatformValue = previous;
+	}
+};
+
+/**
+ * Run one case with the official Launch Services list replaced.
+ * @param entries - the `workspacePathApplications` value.
+ * @param fn - callback.
+ */
+const withOfficialApplications = async (entries, fn) => {
+	const original = services.remote.session.workspacePathApplications;
+	services.remote.session.workspacePathApplications = async () => {
+		calls.apps += 1;
+		return { ok: true, value: entries };
+	};
+	try {
+		return await fn();
+	} finally {
+		services.remote.session.workspacePathApplications = original;
+	}
+};
+
+/** Render the open-with submenu of an instance and wait for the async application list to land. */
+const openWithOf = async (instance) => {
+	instance.render("session-menu-open-with", submenuProps);
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	return openSubmenu("session-menu-open-with", instance.render);
+};
+
+await check("宿主是 win32：不合并官方系统列表（MiniMax Code 之类漏不进来），只列宿主清单", async () => {
+	await withHostPlatform("win32", async () => {
+		const instance = await bootInstance();
+		const previousCatalog = catalogApplications;
+		catalogApplications = [
+			{ id: "C:\\Users\\leon\\AppData\\Local\\Programs\\Trae CN\\Trae CN.exe", name: "Trae CN", kind: "editor", icon: "" },
+			{ id: "C:\\Windows\\System32\\cmd.exe", name: "命令提示符", kind: "terminal", icon: "" }
+		];
+		try {
+			await withOfficialApplications([
+				{ id: "C:\\Windows\\explorer.exe", name: "Windows 资源管理器", default: true, icon: null },
+				{ id: "C:\\Program Files\\MiniMax Code\\MiniMax Code.exe", name: "MiniMax Code", default: false, icon: null },
+				{ id: "C:\\Tools\\Trae CN.exe", name: "TRAE CN", default: false, icon: null }
+			], async () => {
+				const askedBefore = calls.apps;
+				const { items } = await openWithOf(instance);
+				assert.equal(calls.apps, askedBefore, "win32 上官方列表按扩展名列，对目录没有意义，必须整个不查");
+				assert.deepEqual(items.map((item) => item.props.children), [
+					'menu.openWith|{"name":"Trae CN"}',
+					'menu.openWith|{"name":"app.commandPrompt"}'
+				], "子菜单只该有宿主清单两项，顺序照清单");
+				assert.equal(items.some((item) => String(item.props.children).includes("MiniMax Code")), false, "MiniMax Code 命中旧名字正则（code），正是 win32 必须跳过官方列表的原因");
+				assert.equal(items.some((item) => String(item.props.children).includes("explorer")), false, "官方列表的默认项（资源管理器）也不该混进来");
+				assert.equal(items.every((item) => item.props.key.startsWith("C:")), true, "每一项都来自宿主探测到的绝对 .exe 路径");
+			});
+		} finally {
+			catalogApplications = previousCatalog;
+			instance.unmount();
+		}
+	});
+});
+await check("宿主是 darwin：官方列表照旧合并（默认项 → 宿主清单 → 系统里的开发类应用，按 id 去重）", async () => {
+	await withHostPlatform("darwin", async () => {
+		const instance = await bootInstance();
+		const previousCatalog = catalogApplications;
+		catalogApplications = [
+			{ id: "/Applications/Xcode.app", name: "Xcode", kind: "editor", icon: "" },
+			{ id: "/System/Applications/Utilities/Terminal.app", name: "终端", kind: "terminal", icon: "" }
+		];
+		try {
+			await withOfficialApplications([
+				{ id: "/System/Library/CoreServices/Finder.app", name: "访达", default: true, icon: null },
+				{ id: "/Applications/Xcode.app", name: "Xcode", default: false, icon: null },
+				{ id: "/Applications/Sublime Text.app", name: "Sublime Text", default: false, icon: null },
+				{ id: "/Applications/Shadowrocket.app", name: "Shadowrocket", default: false, icon: null }
+			], async () => {
+				const askedBefore = calls.apps;
+				const { items } = await openWithOf(instance);
+				assert.equal(calls.apps, askedBefore + 1, "darwin 上仍要问一次官方 Launch Services 列表");
+				assert.deepEqual(items.map((item) => item.props.children), [
+					'menu.openWith|{"name":"app.finder"}',
+					'menu.openWith|{"name":"Xcode"}',
+					'menu.openWith|{"name":"app.terminal"}',
+					'menu.openWith|{"name":"Sublime Text"}'
+				], "顺序：官方默认项 → 宿主清单 → 官方列表里像开发工具的那条；Xcode 两张表都有，去重后只剩一项");
+				assert.equal(items.filter((item) => String(item.props.children).includes("Xcode")).length, 1, "同 id 的两条必须去重");
+				assert.equal(items.some((item) => String(item.props.children).includes("Shadowrocket")), false, "不命中开发工具正则的系统应用仍被过滤");
+			});
+		} finally {
+			catalogApplications = previousCatalog;
+			instance.unmount();
+		}
+	});
+});
+await check("win32 应用名：绝对 .exe 路径取文件名，explorer / wt / cmd / powershell 走新字典键", async () => {
+	await withHostPlatform("win32", async () => {
+		const previousCatalog = catalogApplications;
+		catalogApplications = [
+			{ id: "C:\\Users\\leon\\AppData\\Local\\Programs\\Trae CN\\Trae CN.exe", name: "TRAE CN（宿主系统名）", kind: "editor", icon: "" },
+			{ id: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", name: "Windows PowerShell（宿主系统名）", kind: "terminal", icon: "" },
+			{ id: "C:\\Windows\\System32\\cmd.exe", name: "命令提示符（宿主系统名）", kind: "terminal", icon: "" },
+			{ id: "C:\\Users\\leon\\AppData\\Local\\Microsoft\\WindowsApps\\wt.exe", name: "Windows Terminal（宿主系统名）", kind: "terminal", icon: "" },
+			{ id: "C:\\Windows\\explorer.exe", name: "Windows 资源管理器（宿主系统名）", kind: "fileManager", icon: "" },
+			{ id: "C:\\Users\\leon\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe", name: "Visual Studio Code（宿主系统名）", kind: "editor", icon: "" }
+		];
+		const instance = await bootSettingsInstance();
+		try {
+			const block = childBlock(instance.render, "openWith");
+			assert.deepEqual(
+				block.props.children.map((row) => row.props["data-session-menu-child"]),
+				catalogApplications.map((entry) => `openWith:${entry.id}`),
+				"二级开关的 key 仍是宿主给的绝对路径"
+			);
+			assert.deepEqual(
+				block.props.children.map((row) => row.props.children[0].props.children),
+				["Trae CN", "app.powershell", "app.commandPrompt", "app.windowsTerminal", "app.explorer", "Code"],
+				"名字取 .exe 文件名（与系统语言无关），已知程序走界面语言字典，不照抄宿主报的系统名"
+			);
+			const { zh, en } = dictionaries[0].dicts;
+			for (const key of ["app.explorer", "app.windowsTerminal", "app.commandPrompt", "app.powershell"]) {
+				assert.equal(typeof zh[key], "string", `${key} 缺中文文案`);
+				assert.equal(typeof en[key], "string", `${key} 缺英文文案`);
+				assert.notEqual(zh[key].trim(), "", `${key} 的中文文案不能为空`);
+				assert.notEqual(en[key].trim(), "", `${key} 的英文文案不能为空`);
+			}
+			/* Powershell 的产品名中英一致，其余三项必须真的翻译过。 */
+			assert.notEqual(zh["app.explorer"], en["app.explorer"]);
+			assert.notEqual(zh["app.windowsTerminal"], en["app.windowsTerminal"]);
+			assert.notEqual(zh["app.commandPrompt"], en["app.commandPrompt"]);
+		} finally {
+			catalogApplications = previousCatalog;
+			instance.unmount();
+		}
+	});
+});
+await check("宿主是 win32：菜单里那句「在访达中显示」改成「在文件资源管理器中显示」", async () => {
+	await withHostPlatform("win32", async () => {
+		const instance = await bootInstance();
+		try {
+			assert.equal(instance.render("session-menu-reveal", menuProps).props.children, "menu.revealExplorer", "win32 走 menu.revealExplorer");
+		} finally {
+			instance.unmount();
+		}
+	});
+});
+
+console.log("# 14. 项目菜单：⋯ 换成插件菜单，编辑项目，移除与归档");
+/** 项目元数据存储键：与 client.js 的 PROJECT_KEY 逐字一致。 */
+const PROJECT_KEY = "dsh.session-menu.projects.v1";
+/**
+ * 项目菜单用一份独立实例：它自己的开关、存储与 body 上的捕获监听。
+ * 最后一节才启动，所以它覆盖掉主实例的 body 监听不会影响前面的用例。
+ */
+const projectInstance = await bootInstance("{}");
+/* 本节要断言写入：把实例启动时那份假存储重新挂上，直到本节结束。 */
+globalThis.localStorage = projectInstance.storage;
+const projectRender = (id, props) => projectInstance.render(id, props);
+const ALPHA = "/Users/leon/projects/alpha";
+const BETA = "/Users/leon/projects/beta";
+const GAMMA = "/Users/leon/projects/gamma";
+const projectItems = [
+	{ workspaceId: "w-alpha", path: ALPHA, title: "Alpha", sessionIds: ["p1", "p2"], createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" },
+	{ workspaceId: "w-gamma", path: GAMMA, title: "Gamma", sessionIds: ["p3"], createdAt: "2026-01-02T00:00:00.000Z", updatedAt: "2026-01-02T00:00:00.000Z" }
+];
+/** 项目存储的当前内容（没写过就是 null）。 */
+const projectStoreRaw = () => {
+	const raw = projectInstance.storage.raw(PROJECT_KEY);
+	return raw === null ? null : JSON.parse(raw);
+};
+/** 点一下项目行的 ⋯：事件走安装器挂在 body 上的捕获监听。 */
+const clickProjectTrigger = (trigger) => {
+	const listener = document.body.listeners?.click;
+	assert.equal(typeof listener, "function", "安装器应当在 body 上挂捕获监听");
+	let prevented = 0;
+	let stopped = 0;
+	listener({ target: trigger, preventDefault: () => { prevented += 1; }, stopPropagation: () => { stopped += 1; } });
+	return { prevented, stopped };
+};
+/** 取当前打开的项目菜单：面板是 Fragment(遮罩, MenuSurface)，六行菜单项挂在 MenuSurface 下。 */
+const mountProjectMenu = () => {
+	const host = projectRender("session-menu-project-menu", { t });
+	assert.ok(host !== null && host !== void 0, "菜单应当是打开的");
+	const panel = renderComponent(host.type, host.props);
+	const [backdrop, surface] = childNodes(panel);
+	return { backdrop, surface, items: childNodes(surface) };
+};
+/** 编辑弹窗：名称输入框、源文件夹列表（每行已渲染成 div）与底部两个按钮。 */
+const editDialog = () => {
+	const host = projectRender("session-menu-project-edit", { t });
+	if (host === null || host === void 0) return null;
+	const form = renderComponent(host.type, host.props);
+	const list = form.props.children[1].props.children[1];
+	const nodes = childNodes(list);
+	return {
+		form,
+		list,
+		rows: nodes.filter((element) => element.type !== "button").map((element) => renderComponent(element.type, element.props)),
+		add: nodes.find((element) => element.type === "button")
+	};
+};
+/** 取某一源文件夹行里写着指定文案的那个按钮。 */
+const folderAction = (row, label) => {
+	const actions = childNodes(row)[2];
+	return childNodes(actions).find((element) => element.props?.children === label);
+};
+/** 开关键：每次都重新渲染设置区块，不拿过期节点。 */
+const setProjectMenuSwitch = (enabled) => {
+	const control = readSettings(projectInstance.render).find((entry) => entry.key === "projectMenu").control;
+	control.props.onChange(enabled);
+};
+
+await check("⋯ 打开的是插件菜单：六行、顺序固定、没有未读时「全部标为已读」不可点", async () => {
+	const rows = setProjectView(projectItems);
+	assert.deepEqual(clickProjectTrigger(rows[0].trigger), { prevented: 1, stopped: 1 }, "⋯ 必须被拦下来，内核菜单才不弹");
+	const { backdrop, items } = mountProjectMenu();
+	assert.equal(items.length, 6, "菜单就这六项");
+	assert.deepEqual(items.map((item) => item.props.children), [
+		"project.pin",
+		"project.edit",
+		"menu.revealFinder",
+		"project.markAllRead",
+		'project.archiveAllCount|{"n":2}',
+		"project.remove"
+	]);
+	assert.equal(items[3].props.disabled, true, "一条未读都没有时不该能点");
+	assert.equal(items[3].props.separatorBefore, true, "「全部标为已读」前画分隔线");
+	assert.equal(items[4].props.disabled, false);
+	assert.equal(items[5].props.danger, true, "移除项目是危险项");
+	backdrop.props.onPointerDown();
+	assert.equal(projectRender("session-menu-project-menu", { t }), null, "点遮罩就收起来");
+});
+
+await check("只有 ⋯ 这一个按钮会拦下来：新建会话、标题、未分组行都放行", async () => {
+	const rows = setProjectView(projectItems);
+	assert.deepEqual(clickProjectTrigger(rows[0].newSession), { prevented: 0, stopped: 0 }, "新建会话按钮不该被拦");
+	assert.deepEqual(clickProjectTrigger(rows[0].title), { prevented: 0, stopped: 0 }, "标题本身不是按钮");
+	const ungrouped = new FakeNode("div");
+	ungrouped.setAttribute("data-row-key", "workspace:");
+	const button = new FakeNode("button");
+	const actions = new FakeNode("span");
+	actions.className = "JoiKIa_rowActions";
+	actions.onQuery = (selector) => (selector === "button" ? button : null);
+	actions.appendChild(button);
+	ungrouped.appendChild(actions);
+	ungrouped.onQuery = (selector) => (selector.includes("rowActions") ? actions : null);
+	assert.deepEqual(clickProjectTrigger(button), { prevented: 0, stopped: 0 }, "「未分组」没有项目可管");
+});
+
+await check("置顶：按路径写进项目存储，并把钉住的项目挪到最前", async () => {
+	const rows = setProjectView([projectItems[1], projectItems[0]]);
+	clickProjectTrigger(rows[1].trigger);
+	let menu = mountProjectMenu();
+	assert.equal(menu.items[0].props.children, "project.pin", "还没钉住时是「置顶项目」");
+	menu.items[0].props.onSelect();
+	assert.deepEqual(projectStoreRaw().pinned, [ALPHA], "钉的是路径，不是会变的 workspaceId");
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	assert.deepEqual(calls.workspace.inserted, [["w-alpha", "w-gamma"]], "把 alpha 挪到最前只调一次 insertBefore");
+	assert.equal(rows[1].row.getAttribute("data-session-menu-project-pinned"), "true", "行上要有钉住标记");
+	assert.equal(rows[1].text.children.some((node) => String(node.className).includes("dsm-project-pin")), true, "标题前要有钉图标");
+	clickProjectTrigger(rows[1].trigger);
+	menu = mountProjectMenu();
+	assert.equal(menu.items[0].props.children, "project.unpin", "钉住之后同一项变成「取消置顶」");
+	menu.backdrop.props.onPointerDown();
+});
+
+await check("全部标为已读：一条命令清掉这个项目里所有未读", async () => {
+	const rows = setProjectView(projectItems);
+	projectRender("session-menu-mark-unread", { sessionId: "p2", displayTitle: "会话三", t, useMenuOpenState: () => [false, () => {}] }).props.onSelect();
+	assert.ok(projectRender("session-menu-unread-mark", { sessionId: "p2", t }) !== null, "先把 p2 标成未读");
+	clickProjectTrigger(rows[0].trigger);
+	let menu = mountProjectMenu();
+	assert.equal(menu.items[3].props.disabled, false, "有未读时可以点");
+	menu.items[3].props.onSelect();
+	assert.equal(projectRender("session-menu-unread-mark", { sessionId: "p2", t }), null, "未读点要消失");
+	assert.deepEqual(JSON.parse(projectInstance.storage.raw("dsh.session-menu.unread.v1")).ids, [], "存储里也不能留下未读");
+	clickProjectTrigger(rows[0].trigger);
+	menu = mountProjectMenu();
+	assert.equal(menu.items[3].props.disabled, true, "清空之后又变灰");
+	menu.backdrop.props.onPointerDown();
+});
+
+await check("移除项目：确认后只摘登记，会话与项目元数据都留着", async () => {
+	const rows = setProjectView(projectItems);
+	clickProjectTrigger(rows[0].trigger);
+	mountProjectMenu().items[5].props.onSelect();
+	const host = projectRender("session-menu-project-confirm", { t });
+	const form = renderComponent(host.type, host.props);
+	assert.equal(form.props.title, "project.removeTitle");
+	assert.match(form.props.description, /project\.removeDesc/);
+	const [, confirm] = childNodes(form.props.footer);
+	await confirm.props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	assert.deepEqual(calls.workspace.deleted, ["w-alpha"], "移除 = 只调 workspace delete");
+	assert.deepEqual(calls.workspace.archived, [], "移除项目不该归档任何会话");
+	assert.equal(projectRender("session-menu-project-confirm", { t }), null, "成功之后弹窗要关");
+	assert.match(projectInstance.storage.raw(PROJECT_KEY) ?? "", /alpha/, "元数据要留着，重新加回文件夹时才能恢复");
+});
+
+await check("全部归档：逐个归档并停止活动，失败时给一条提示", async () => {
+	const rows = setProjectView(projectItems);
+	clickProjectTrigger(rows[1].trigger);
+	mountProjectMenu().items[4].props.onSelect();
+	let host = projectRender("session-menu-project-confirm", { t });
+	let form = renderComponent(host.type, host.props);
+	assert.equal(form.props.title, "project.archiveTitle");
+	assert.match(form.props.description, /"n":1/);
+	await childNodes(form.props.footer)[1].props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	assert.deepEqual(calls.workspace.archived, [["p3", { stopActivity: true }]], "每个会话一次 archive，带上停止活动");
+	workspaceArchiveFailure = new Error("boom");
+	clickProjectTrigger(rows[1].trigger);
+	mountProjectMenu().items[4].props.onSelect();
+	host = projectRender("session-menu-project-confirm", { t });
+	form = renderComponent(host.type, host.props);
+	await childNodes(form.props.footer)[1].props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	const toast = projectRender("session-menu-open-toast", {});
+	assert.ok(toast !== null, "归档失败要弹提示");
+	assert.match(toast.props.text, /project\.archiveFailed/);
+	toast.props.onDone();
+	workspaceArchiveFailure = null;
+});
+
+await check("编辑项目：改名、加文件夹，换主文件夹 = 新登记 + 旧文件夹降级", async () => {
+	const rows = setProjectView([projectItems[0], projectItems[1]]);
+	clickProjectTrigger(rows[0].trigger);
+	mountProjectMenu().items[1].props.onSelect();
+	let edit = editDialog();
+	assert.ok(edit !== null, "「编辑项目」要打开弹窗");
+	assert.equal(edit.rows.length, 1, "一开始只有主文件夹那一行");
+	const input = findByAttr(edit.form, "className", "dsm-project-input");
+	assert.equal(input.props.value, "Alpha", "名称预填当前标题");
+	input.props.onChange({ target: { value: "   " } });
+	childNodes(edit.form.props.footer)[1].props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	edit = editDialog();
+	const errorLine = findByAttr(edit.form, "className", "dsm-error-text");
+	assert.ok(errorLine !== void 0, "空名称要拦下来");
+	assert.equal(JSON.stringify(errorLine.props.children).includes("project.nameRequired"), true);
+	findByAttr(edit.form, "className", "dsm-project-input").props.onChange({ target: { value: "Alpha 2" } });
+	childNodes(edit.form.props.footer)[1].props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.deepEqual(calls.workspace.renamed.at(-1), ["w-alpha", "Alpha 2"], "改名走 workspace rename");
+	assert.equal(editDialog(), null, "保存成功要关弹窗");
+	clickProjectTrigger(rows[0].trigger);
+	mountProjectMenu().items[1].props.onSelect();
+	findByAttr(editDialog().form, "className", "dsm-project-input").props.onChange({ target: { value: "Alpha 2" } });
+	directoryPickerValue = BETA;
+	editDialog().add.props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	edit = editDialog();
+	assert.equal(edit.rows.length, 2, "主文件夹 + 一个额外文件夹");
+	assert.equal(childNodes(edit.rows[1])[1].props.children[0].props.children, "beta", "行上显示文件夹名");
+	const promote = folderAction(edit.rows[1], "project.setPrimary");
+	assert.ok(promote !== void 0, "额外文件夹能给「设为主要」");
+	promote.props.onClick();
+	edit = editDialog();
+	folderAction(edit.rows[1], "project.primaryConfirmAction").props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.deepEqual(calls.workspace.created, [{ path: BETA }], "换主文件夹 = 给新路径登记一个工作区");
+	assert.equal(calls.workspace.deleted.at(-1), "w-alpha", "旧登记随后摘掉");
+	assert.deepEqual(calls.workspace.renamed.at(-1), ["w-created-1", "Alpha 2"], "新登记要用项目自己的名字");
+	const stored = projectStoreRaw();
+	assert.deepEqual(stored.pinned, [BETA], "钉标记跟着主文件夹走");
+	assert.deepEqual(stored.folders[BETA], [ALPHA], "旧主文件夹降级成额外文件夹");
+	directoryPickerValue = GAMMA;
+	editDialog().add.props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	edit = editDialog();
+	folderAction(edit.rows[2], "project.setPrimary").props.onClick();
+	edit = editDialog();
+	folderAction(edit.rows[2], "project.primaryConfirmAction").props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	edit = editDialog();
+	const taken = findByAttr(edit.form, "className", "dsm-error-text");
+	assert.ok(taken !== void 0, "抢别人的目录要报错");
+	assert.equal(JSON.stringify(taken.props.children).includes("project.primaryTaken"), true);
+	assert.equal(calls.workspace.created.length, 1, "被占用时不该再登记");
+	childNodes(edit.form.props.footer)[0].props.onClick();
+	assert.equal(editDialog(), null, "取消后弹窗关闭");
+});
+
+await check("开关关掉：⋯ 还给内核菜单，钉标记也一并撤掉", async () => {
+	const rows = setProjectView([projectItems[0], projectItems[1], {
+		workspaceId: "w-created-1",
+		path: BETA,
+		title: "Alpha 2",
+		sessionIds: [],
+		createdAt: "2026-01-03T00:00:00.000Z",
+		updatedAt: "2026-01-03T00:00:00.000Z"
+	}]);
+	assert.equal(rows[2].row.getAttribute("data-session-menu-project-pinned"), "true", "钉住的项目本来有标记");
+	setProjectMenuSwitch(false);
+	assert.equal(rows[2].row.getAttribute("data-session-menu-project-pinned"), null, "关掉开关要撤掉钉标记");
+	assert.equal(rows[2].text.children.some((node) => String(node.className).includes("dsm-project-pin")), false, "图标也要拿掉");
+	assert.deepEqual(clickProjectTrigger(rows[0].trigger), { prevented: 0, stopped: 0 }, "关掉之后 ⋯ 不再被拦");
+	assert.equal(projectRender("session-menu-project-menu", { t }), null, "关掉之后也不会弹插件菜单");
+	setProjectMenuSwitch(true);
+	assert.equal(rows[2].row.getAttribute("data-session-menu-project-pinned"), "true", "再打开标记回来");
+});
+
+await check("卸载后不留监听与装饰", async () => {
+	projectInstance.unmount();
+	assert.equal(document.body.listeners.click, void 0, "卸载要摘掉 body 上的捕获监听");
+	delete globalThis.localStorage;
+});
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures === 0 ? 0 : 1);

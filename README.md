@@ -6,9 +6,14 @@
 
 **English** | [简体中文](README.zh.md) | [繁體中文](README.zh-TW.md)
 
-Adds mark-unread, copy session info, export a session (Markdown / HTML / print to PDF), reveal in Finder or
-open with your IDE, and permanent delete to the DSH (DeepSeek Harness) sidebar session menu — plus status
-dots, hover-card details and one-click delete for archived rows.
+Adds mark-unread, copy session info, export a session (Markdown / HTML / print to PDF), reveal the session in
+your file manager (Finder on macOS, File Explorer on Windows) or open the folder with your IDE, and permanent
+delete to the DSH (DeepSeek Harness) sidebar session menu — plus status dots, hover-card details and one-click
+delete for archived rows.
+
+The project (workspace) row's ⋯ menu grows from two items to six: pin / unpin, edit the project (rename, switch the
+primary folder, keep extra source folders), reveal it in the file manager, mark all as read, archive all, and remove
+the project (its folder and session logs are kept, so it can be added back).
 
 The interface ships in **English and Chinese** and follows the language you set in DSH.
 
@@ -16,7 +21,7 @@ The interface ships in **English and Chinese** and follows the language you set 
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-0.2.0--rc.2%2B-%234D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 
-[UI](#ui) · [Install](#install) · [Uninstall](#uninstall) · [Settings](#settings) · [Configuration](#configuration)
+[UI](#ui) · [Install](#install) · [Uninstall](#uninstall) · [Settings](#settings) · [Platform support](#platform-support) · [Configuration](#configuration)
 
 </div>
 
@@ -51,6 +56,11 @@ All three ways install the `dsh-session-menu` package from npm.
 3. Type `dsh-session-menu` and click **Install**
 4. **Restart the DSH app**
 
+> **Windows, before the next npm release:** `0.1.2` on npm predates Windows support. Install
+> from a local checkout instead: **Plugins → Add plugin**, paste the absolute path of this
+> repository (a local absolute path is a supported install spec), install, then restart. The
+> dependency stays a `link:`, so later source edits apply after a restart.
+
 ### Option 2 — let the Agent install it
 
 Send this to the Agent inside DSH:
@@ -62,14 +72,18 @@ Install the plugin dsh-session-menu with the plugin manager, then remind me to r
 ### Option 3 — install it from the terminal
 
 If you are comfortable with a command line: open macOS's **Terminal** app (`⌘ + Space`, search
-"Terminal"), paste this line and press Enter.
+"Terminal") or, on Windows, **Windows PowerShell**; paste this line and press Enter.
 
 ```sh
 dsh plugin --profile desktop add dsh-session-menu
 ```
 
-Replace `desktop` with your own profile name (`ls ~/.dsh/profiles` lists them; `desktop` and `web`
-are the common ones). Either way, **restart the DSH app** afterwards.
+Replace `desktop` with your own profile name (`ls ~/.dsh/profiles` lists them on macOS,
+`dir %USERPROFILE%\.dsh\profiles` in cmd / PowerShell; `desktop` and `web` are the common ones).
+Either way, **restart the DSH app** afterwards.
+
+This assumes the `dsh` command is on your `PATH`; if the shell does not know it, call the CLI from
+the folder where DSH is installed instead.
 
 ## Uninstall
 
@@ -119,6 +133,33 @@ truncated — that text is what you paste into a bug report.
 
 > Running a community build that already ships some of these? Turn the duplicates off here.
 
+## Platform support
+
+| Platform | Status | What **Open with ›** contains |
+|---|---|---|
+| macOS | tested, behavior unchanged | apps probed in `/Applications` and `~/Applications` (IDEs, editors, AI apps, Terminal), plus the entries the system reports as able to open a folder |
+| Windows 10/11 | tested | apps probed at their usual install locations (`%LOCALAPPDATA%`, `%PROGRAMFILES%`, `%SYSTEMROOT%`): File Explorer, VS Code / Insiders, Cursor, Windsurf, Zed, Trae / Trae CN, IntelliJ IDEA, Android Studio, Sublime Text, Notepad++, ChatGPT, Claude, Windows Terminal, Windows PowerShell, cmd, Git Bash, WezTerm, Alacritty — **only the ones actually installed** |
+| Linux | not tested | nothing built in: only what the DSH kernel itself reports (often nothing), so the row may well stay disabled |
+
+- **What "open with" does per platform.** Editors and IDEs get the session's working directory as
+  their argument; File Explorer opens it; Windows Terminal opens it with `-d`; Windows PowerShell,
+  cmd and Git Bash start a new **visible** console with that folder as its working directory. On
+  macOS every entry still goes through `open -a`.
+- **Icons.** macOS asks the system for display names and 32×32 icons in one JXA batch; Windows
+  extracts each executable's icon with one PowerShell batch (same 32×32 PNG). Both cache the
+  result for 10 minutes. If PowerShell is missing or blocked, the Windows list still works — only
+  the icons fall back to the generic arrow.
+- **Reveal** uses Finder on macOS (`open -R`) and `explorer /select,` on Windows. The menu wording
+  follows the **host** platform — "Reveal in Finder" on macOS, "Show in File Explorer" on Windows —
+  so it stays right when you drive a remote DSH from another system.
+- **Windows also skips the kernel's own list on purpose.** On Windows that list is built from file
+  extension handlers, and a folder has no extension — it would either come back empty (disabled
+  row) or, for a folder whose name ends in a dot, list unrelated handlers such as Notepad. The
+  plugin's own catalog drives the submenu there instead.
+- **Cold start.** Like every host half the catalog is built at startup, and the first enumeration
+  after a restart runs PowerShell once for the icons, so the row can be briefly grey — open the
+  menu once more (or refresh) and it fills in.
+
 ## Configuration
 
 The apps inside the **Open with ›** submenu are configurable. Add a block to your profile's
@@ -135,8 +176,30 @@ config:
         - /System/Applications/Utilities/Terminal.app
 ```
 
+On Windows the same block takes absolute `.exe` paths or `%VAR%` templates, expanded when probing:
+
+```yaml
+config:
+  applications:
+    - kind: fileManager
+      paths:
+        - '%SYSTEMROOT%\explorer.exe'
+    - kind: editor
+      paths:
+        - '%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe'
+        - '%PROGRAMFILES%\Microsoft VS Code\Code.exe'
+    - kind: terminal
+      paths:
+        - '%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe'
+        - '%SYSTEMROOT%\System32\WindowsPowerShell\v1.0\powershell.exe'
+```
+
 Each entry takes the **first path that exists**, and only the matching one shows up in the menu.
-`config` **replaces the whole list**, it does not append. Restart DSH after editing.
+`config` **replaces the whole list**, it does not append — on every platform, so a macOS-only
+configuration simply matches nothing on Windows (and the other way round); keep one block per
+machine in its own profile. `kind` also selects the Windows launch strategy: `fileManager` opens
+the folder with Explorer, `terminal` opens a console / terminal in it, `editor` and `ai` pass the
+folder to the app. Restart DSH after editing.
 
 ## License
 

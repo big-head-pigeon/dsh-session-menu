@@ -5,9 +5,8 @@
  * 真协议认不认」。这一套专门补那个缺口 —— 它会把 index.js 复制到临时目录、
  * 把 node_modules 指向从 app.asar 里解出来的真包，然后用真 Context 启动服务。
  *
- * 需要先解包一次（/tmp 会被系统清理）：
- *   python3 /tmp/asar.py extract /dsh/node_modules/@deepseek-ai/dsh-typert-protocol/package.json \
- *     /tmp/dsm-real/node_modules/@deepseek-ai/dsh-typert-protocol/package.json   # lib/ 同理
+ * 需要先解包一次（系统临时目录会被清理；解包脚本两个平台通用）：
+ *   python3 test/extract-asar-pkgs.py
  *   …更省事的做法见 test/README.md 的「真协议验证」一节。
  *
  * 没有解包目录时本套测试直接跳过（退出码 0），不影响另外两套。
@@ -21,7 +20,9 @@ import { kernelVersion } from "./kernel.mjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const ROOT = join(HERE, "..");
-const PKGS = process.env.DSH_TYPERT_PKGS ?? "/tmp/dsm-real/node_modules";
+// The extractor writes its snapshot under the OS temp directory; the stage directory
+// below uses the same root, so default both from `tmpdir()` instead of a fixed /tmp.
+const PKGS = process.env.DSH_TYPERT_PKGS ?? join(tmpdir(), "dsm-real", "node_modules");
 
 let passes = 0;
 let failures = 0;
@@ -72,7 +73,8 @@ if (await exists(STAMP)) {
 const stage = await mkdtemp(join(tmpdir(), "dsm-real-"));
 await mkdir(join(stage, "plugin"), { recursive: true });
 await copyFile(join(ROOT, "index.js"), join(stage, "plugin/index.js"));
-await symlink(PKGS, join(stage, "node_modules"), "dir");
+/* A directory junction needs no admin rights on Windows, unlike a plain dir symlink. */
+await symlink(PKGS, join(stage, "node_modules"), process.platform === "win32" ? "junction" : "dir");
 
 const { Context, symbols } = await import(pathToFileURL(join(PKGS, "@deepseek-ai/cordis/lib/index.js")).href);
 const { remoteMethods } = await import(pathToFileURL(protocolEntry).href);

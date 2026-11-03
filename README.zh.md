@@ -5,7 +5,11 @@
 # dsh-session-menu
 
 给 DSH（DeepSeek Harness）侧边栏的会话右键菜单补上标记未读、复制会话信息、导出会话（Markdown / HTML / 打印成 PDF）、
-在访达中显示或换 IDE 打开、永久删除会话；每行会话还加了状态点、悬浮卡信息和归档后的一键删除。
+在文件管理器中显示（macOS 是访达，Windows 是文件资源管理器）或换 IDE 打开工作目录、永久删除会话；
+每行会话还加了状态点、悬浮卡信息和归档后的一键删除。
+
+项目（工作区）行右侧的 ⋯ 菜单也扩成了六项：置顶 / 取消置顶、编辑项目（改名、换主文件夹、管理额外的源文件夹）、
+在访达或资源管理器中显示、全部标为已读、全部归档、移除项目（文件夹与会话记录都保留，可恢复）。
 
 插件界面提供**中英文**两套文案，跟随你在 DSH 里选的界面语言。
 
@@ -15,7 +19,7 @@
 
 [English](README.md) | **简体中文** | [繁體中文](README.zh-TW.md)
 
-[界面](#界面) · [安装](#安装) · [卸载](#卸载) · [设置](#设置) · [配置](#配置)
+[界面](#界面) · [安装](#安装) · [卸载](#卸载) · [设置](#设置) · [平台支持](#平台支持) · [配置](#配置)
 
 </div>
 
@@ -50,6 +54,10 @@
 3. 输入框里填 `dsh-session-menu`，点 **安装**
 4. **重启 DSH 应用**
 
+> **Windows：下一个 npm 版本发布之前**：npm 上的 `0.1.2` 还没有 Windows 支持。改为从本地源码安装：
+> **插件 → 添加插件**，粘贴本仓库的绝对路径（本地绝对路径是支持的安装形式），安装后重启应用。
+> 这样装出来的是 `link:`，以后改源码重启即生效。
+
 ### 方式二：让 Agent 装
 
 把下面这句发给 DSH 里的 Agent：
@@ -60,14 +68,17 @@
 
 ### 方式三：用终端装
 
-会用命令行的话：打开 macOS 的「**终端**」应用（`⌘ + 空格` 搜「终端」），粘贴这行回车。
+会用命令行的话：打开 macOS 的「**终端**」应用（`⌘ + 空格` 搜「终端」），Windows 上则打开
+**Windows PowerShell**；粘贴这行回车。
 
 ```sh
 dsh plugin --profile desktop add dsh-session-menu
 ```
 
-把 `desktop` 换成你自己的 profile 名（`ls ~/.dsh/profiles` 能看到，常见的是 `desktop` 或 `web`）。
-装完同样要**重启 DSH 应用**。
+把 `desktop` 换成你自己的 profile 名（macOS 用 `ls ~/.dsh/profiles` 看，cmd / PowerShell 里用
+`dir %USERPROFILE%\.dsh\profiles`；常见的是 `desktop` 或 `web`）。装完同样要**重启 DSH 应用**。
+
+这一步默认 `dsh` 命令已经在 `PATH` 里；如果提示找不到命令，就用 DSH 安装目录里的 CLI。
 
 ## 卸载
 
@@ -109,6 +120,28 @@ dsh plugin --profile desktop add dsh-session-menu
 
 > 如果你的 DSH 是自带同名功能的社区版，在这里把重复的几项关掉就行。
 
+## 平台支持
+
+| 平台 | 状态 | 「打开方式 ›」里有什么 |
+|---|---|---|
+| macOS | 已实测，行为不变 | 按已知安装位置探测 `/Applications` 与 `~/Applications`（IDE / 编辑器 / AI 助手 / 终端），再并入系统声明「能打开文件夹」的那些应用 |
+| Windows 10/11 | 已实测 | 按已知安装位置探测（`%LOCALAPPDATA%`、`%PROGRAMFILES%`、`%SYSTEMROOT%`）：文件资源管理器、VS Code / Insiders、Cursor、Windsurf、Zed、Trae / Trae CN、IntelliJ IDEA、Android Studio、Sublime Text、Notepad++、ChatGPT、Claude、Windows 终端、Windows PowerShell、cmd、Git Bash、WezTerm、Alacritty —— **只列真正装了的** |
+| Linux | 未实测 | 没有内置清单：只有内核自己报的应用（往往一个都没有），所以这一行很可能一直是灰的 |
+
+- **各平台的打开语义**：编辑器和 IDE 收到会话的工作目录作为参数；文件资源管理器直接打开它；
+  Windows 终端用 `-d <目录>` 打开；Windows PowerShell、cmd、Git Bash 会起一个**可见的新控制台**，
+  工作目录已经是这个会话的目录。macOS 上所有条目仍走 `open -a`，没有改动。
+- **图标**：macOS 用一次 JXA 批量问系统要显示名和 32×32 图标；Windows 用一次 PowerShell 批处理
+  抽每个 exe 的图标（同样是 32×32 PNG）。两边的结果都缓存 10 分钟。PowerShell 不在或被策略拦住时
+  Windows 清单照常可用，只是没有图标、退回通用箭头。
+- **在文件管理器中显示**：macOS 走 `open -R`，Windows 走 `explorer /select,`。菜单文字跟**宿主平台**走
+  （macOS「在访达中显示」/ Windows「在文件资源管理器中显示」），所以用浏览器远程连另一台机器时也不会串。
+- **Windows 上故意不合并内核那份列表**：内核在 Windows 上是按**文件扩展名**枚举 Shell 关联的，
+  而目录没有扩展名 —— 那份列表要么是空的（整行变灰），要么在「目录名最后一段带点」时放出记事本之类
+  跟这个目录毫无关系的处理器。所以 Windows 上由插件自己的宿主清单撑起这个子菜单。
+- **冷启动**：跟所有宿主半一样，清单在应用启动时才算；重启后第一次枚举要跑一次 PowerShell 抽图标，
+  这一小段时间里那一行可能还是灰的 —— 关掉菜单再打开一次（或刷新页面）就补齐了。
+
 ## 配置
 
 「打开方式」二级菜单里的应用可以自己配。在 profile 的 `cordis.patch.yml` 里加一段：
@@ -124,7 +157,28 @@ config:
         - /System/Applications/Utilities/Terminal.app
 ```
 
-每项按顺序取**第一个存在的路径**，命中的那个才会出现在菜单里。`config` 是**整段替换**，不是追加。改完重启 DSH。
+Windows 上同一段换成 `.exe` 绝对路径或用 `%VAR%` 模板（探测时才展开）：
+
+```yaml
+config:
+  applications:
+    - kind: fileManager
+      paths:
+        - '%SYSTEMROOT%\explorer.exe'
+    - kind: editor
+      paths:
+        - '%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe'
+        - '%PROGRAMFILES%\Microsoft VS Code\Code.exe'
+    - kind: terminal
+      paths:
+        - '%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe'
+        - '%SYSTEMROOT%\System32\WindowsPowerShell\v1.0\powershell.exe'
+```
+
+每项按顺序取**第一个存在的路径**，命中的那个才会出现在菜单里。`config` 是**整段替换**，不是追加 ——
+**每个平台都一样**，所以只写了 macOS 路径的配置在 Windows 上一项都命中不了（反过来也一样）：
+一台机器一份，写在各自的 profile 里。`kind` 在 Windows 上还决定启动方式：`fileManager` 用资源管理器
+打开目录，`terminal` 在其中开一个终端 / 控制台，`editor` 与 `ai` 把目录交给应用。改完重启 DSH。
 
 ## 许可
 
