@@ -83,6 +83,29 @@ window.__ModuleLoader__.load({
 			"project.removeFolder": "从列表里去掉这个文件夹",
 			"settings.projectMenu.label": "项目菜单",
 			"settings.projectMenu.hint": "把项目行右侧的 ⋯ 换成置顶、编辑项目、归档与移除，并管理额外的源文件夹。",
+			"relink.button": "重新链接未分组的会话",
+			"relink.title": "重新链接会话",
+			"relink.desc": "这些会话不在任何项目里（原文件夹可能已经改名或删除）。选一个项目文件夹，把它们接回去。",
+			"relink.listTitle": "待链接的会话",
+			"relink.source": "会话来源",
+			"relink.allSources": "全部未分组会话（{n}）",
+			"relink.target": "链接到",
+			"relink.choose": "选择一个项目…",
+			"relink.noTargetPath": "还没有选择文件夹",
+			"relink.noFolder": "原文件夹已不存在",
+			"relink.otherFolder": "选择其他文件夹…",
+			"relink.untitled": "未命名会话",
+			"relink.empty": "现在没有落在「未分组」里的会话。",
+			"relink.confirmCount": "重新链接 {n} 个会话",
+			"relink.busy": "正在重新链接…",
+			"relink.done": "已重新链接 {linked} 个会话",
+			"relink.failed": "{failed} 个会话没能链接",
+			"relink.failedShort": "重新链接失败",
+			"relink.noTarget": "先选一个文件夹再重新链接",
+			"relink.unavailable": "宿主接口还没准备好，请重启 DSH 后再试。",
+			"host.workspaceUnavailable": "当前宿主无法移动会话，请升级 DSH 后再试。",
+			"host.workspaceCreateFailed": "宿主拒绝在这个文件夹上建项目。",
+			"host.relinkFailed": "有会话没能重新链接。",
 			"hover.unread": "已标记为未读",
 			"hover.copyError": "复制报错",
 			"hover.copied": "已复制",
@@ -252,6 +275,29 @@ window.__ModuleLoader__.load({
 			"project.removeFolder": "Drop this folder from the list",
 			"settings.projectMenu.label": "Project menu",
 			"settings.projectMenu.hint": "Turns the ⋯ on a project row into pin, edit project, archive and remove, and manages extra source folders.",
+			"relink.button": "Relink ungrouped sessions",
+			"relink.title": "Relink sessions",
+			"relink.desc": "These sessions belong to no project (their folder may have been renamed or removed). Pick a project folder to move them into.",
+			"relink.listTitle": "Sessions to relink",
+			"relink.source": "Sessions from",
+			"relink.allSources": "All ungrouped sessions ({n})",
+			"relink.target": "Relink to",
+			"relink.choose": "Choose a project…",
+			"relink.noTargetPath": "No folder chosen yet",
+			"relink.noFolder": "the original folder is gone",
+			"relink.otherFolder": "Choose another folder…",
+			"relink.untitled": "Untitled session",
+			"relink.empty": "Nothing is stranded in “Ungrouped” right now.",
+			"relink.confirmCount": "Relink {n} session(s)",
+			"relink.busy": "Relinking…",
+			"relink.done": "Relinked {linked} session(s)",
+			"relink.failed": "{failed} session(s) could not be relinked",
+			"relink.failedShort": "Relinking failed",
+			"relink.noTarget": "Choose a folder before relinking",
+			"relink.unavailable": "The host endpoint is not ready; restart DSH and try again.",
+			"host.workspaceUnavailable": "This host cannot move sessions; update DSH and try again.",
+			"host.workspaceCreateFailed": "The host refused to create a project on that folder.",
+			"host.relinkFailed": "Some sessions could not be relinked.",
 			"hover.unread": "Marked as unread",
 			"hover.copyError": "Copy error",
 			"hover.copied": "Copied",
@@ -420,6 +466,15 @@ window.__ModuleLoader__.load({
 			'.dsm-project-add{display:flex;align-items:center;gap:6px;width:100%;padding:8px 10px;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}',
 			'.dsm-project-add:hover:not(:disabled){color:var(--dsw-alias-label-primary)}',
 			'.dsm-project-hint{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}',
+			'.dsm-relink-button{-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27black%27%20d=%27M10%2013a5%205%200%200%200%207.07%200l3-3a5%205%200%200%200-7.07-7.07l-1.72%201.71a1%201%200%200%200%201.41%201.42l1.72-1.71a3%203%200%200%201%204.24%204.24l-3%203a3%203%200%200%201-4.24%200%201%201%200%200%200-1.41%201.41zm4-2a5%205%200%200%200-7.07%200l-3%203a5%205%200%200%200%207.07%207.07l1.71-1.71a1%201%200%200%200-1.41-1.42l-1.71%201.71a3%203%200%200%201-4.24-4.24l3-3a3%203%200%200%201%204.24%200%201%201%200%200%200%201.41-1.41z%27/%3E%3C/svg%3E") center/14px 14px no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27black%27%20d=%27M10%2013a5%205%200%200%200%207.07%200l3-3a5%205%200%200%200-7.07-7.07l-1.72%201.71a1%201%200%200%200%201.41%201.42l1.72-1.71a3%203%200%200%201%204.24%204.24l-3%203a3%203%200%200%201-4.24%200%201%201%200%200%200-1.41%201.41zm4-2a5%205%200%200%200-7.07%200l-3%203a5%205%200%200%200%207.07%207.07l1.71-1.71a1%201%200%200%200-1.41-1.42l-1.71%201.71a3%203%200%200%201-4.24-4.24l3-3a3%203%200%200%201%204.24%200%201%201%200%200%200%201.41-1.41z%27/%3E%3C/svg%3E") center/14px 14px no-repeat;color:var(--dsw-alias-menu-icon)}',
+			'.dsm-relink-button:hover{color:var(--dsw-alias-label-primary)}',
+			'.dsm-relink-modal.dsm-relink-modal{width:min(560px,100%)}',
+			'.dsm-relink-list{display:flex;flex-direction:column;max-height:220px;overflow:auto;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md)}',
+			'.dsm-relink-row{display:flex;flex-direction:column;gap:1px;padding:6px 10px;border-top:.5px solid var(--dsw-alias-border-l2)}',
+			'.dsm-relink-row:first-child{border-top:0}',
+			'.dsm-relink-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px;color:var(--dsw-alias-label-primary)}',
+			'.dsm-relink-path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
+			'.dsm-relink-empty{padding:10px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
 			'.dsm-hover-lines{display:flex;flex-direction:column;gap:8px}',
 			'.dsm-hover-path{overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:16px;white-space:nowrap}',
 			'.dsm-hover-status{display:flex;align-items:center;gap:8px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:20px}',
@@ -1731,7 +1786,10 @@ window.__ModuleLoader__.load({
 			"export-path-invalid": "host.exportPathInvalid",
 			"export-name-invalid": "host.exportNameInvalid",
 			"export-write-failed": "host.exportWriteFailed",
-			"reveal-failed": "host.revealFailed"
+			"reveal-failed": "host.revealFailed",
+			"workspace-unavailable": "host.workspaceUnavailable",
+			"workspace-create-failed": "host.workspaceCreateFailed",
+			"relink-failed": "host.relinkFailed"
 		};
 
 		/**
@@ -3367,6 +3425,402 @@ window.__ModuleLoader__.load({
 						}
 					}
 				}
+			};
+		}
+		// #endregion
+
+		// #region Relink
+		/*
+		 * 未分组 is not a workspace: the bullet list has no workspace record, so its header renders without the ⋯
+		 * menu, and a session lands there when its stored header cwd matches no workspace path (the folder was
+		 * renamed, or the workspace registration was lost). The kernel has no "move a session into a workspace"
+		 * call, so the host half rewrites that one header frame and attaches the session (see index.js
+		 * `relinkSessions`). This region only finds the stranded rows and asks where they should go.
+		 */
+
+		/** Marker class on the button this plugin injects into the 未分组 header row. */
+		const RELINK_BUTTON_CLASS = "dsm-relink-button";
+
+		/** The 未分组 row: the kernel keys every project row by its workspace id, and the ungrouped bucket has none. */
+		const UNGROUPED_ROW_SELECTOR = '[data-row-key="workspace:"]';
+
+		/**
+		 * Sessions that belong to no workspace at all.
+		 *
+		 * Accounting is the only reliable signal: a session may have a perfectly valid cwd and still be stranded,
+		 * and a session whose folder disappeared is stranded too, so this compares ids with every workspace's
+		 * `sessionIds` instead of comparing paths.
+		 *
+		 * @returns `[{ id, title, cwd }]`, in snapshot order.
+		 */
+		function orphanSessions() {
+			const snapshot = sessionsList?.getSnapshot?.();
+			const byId = snapshot?.byId;
+			if (byId === null || byId === void 0 || typeof byId !== "object") return [];
+			const accounted = new Set();
+			for (const workspace of workspaceViews()) {
+				for (const id of Array.isArray(workspace.sessionIds) ? workspace.sessionIds : []) accounted.add(id);
+			}
+			const archived = archivedSnapshot();
+			const rows = [];
+			for (const [id, row] of Object.entries(byId)) {
+				if (accounted.has(id) || archived.has(id)) continue;
+				if (row === null || typeof row !== "object") continue;
+				/* Match the sidebar's own visibility rule: subagent sessions and the provisional blank row never get a row. */
+				if (row.origin === "subagent") continue;
+				if (row.blank === true) continue;
+				rows.push({
+					id,
+					title: typeof row.title === "string" ? row.title : "",
+					cwd: typeof row.cwd === "string" ? row.cwd : ""
+				});
+			}
+			return rows;
+		}
+
+		/**
+		 * The folder the dialog starts with: the one project whose path is the common folder of every stranded
+		 * session, when there is exactly one.
+		 *
+		 * @param sessions - the orphan rows.
+		 * @returns a workspace path, or `""`.
+		 */
+		function defaultRelinkTarget(sessions) {
+			const folders = new Set(sessions.map((entry) => entry.cwd).filter((cwd) => cwd !== ""));
+			if (folders.size !== 1) return "";
+			const [folder] = [...folders];
+			const match = workspaceViews().find((workspace) => typeof workspace.path === "string" && workspace.path === folder);
+			return match === void 0 ? "" : match.path;
+		}
+
+		/** Select value meaning "every stranded session", because `""` is a real cwd (a session with no folder). */
+		const RELINK_ALL_SOURCES = "__all";
+
+		/**
+		 * The distinct source folders of the stranded sessions, most populated first.
+		 *
+		 * The rows a user means are almost always one folder's: after a rename, every conversation from the old
+		 * folder shares the stale cwd, while unrelated orphans keep their own. Filtering by source keeps the list
+		 * down to that folder instead of every session the ledger ever lost track of.
+		 *
+		 * @param sessions - the orphan rows.
+		 * @returns `[{ cwd, count }]`.
+		 */
+		function relinkSources(sessions) {
+			const counts = new Map();
+			for (const entry of sessions) counts.set(entry.cwd, (counts.get(entry.cwd) ?? 0) + 1);
+			return [...counts.entries()].map(([cwd, count]) => ({ cwd, count })).sort((left, right) => right.count - left.count);
+		}
+
+		/**
+		 * The source the dialog starts on: the busiest folder that is not a registered project, which is what a
+		 * renamed (or deleted) project folder looks like from here.
+		 *
+		 * @param sources - `relinkSources(sessions)`.
+		 * @returns a cwd, or `RELINK_ALL_SOURCES`.
+		 */
+		function defaultRelinkSource(sources) {
+			const known = new Set();
+			for (const workspace of workspaceViews()) if (typeof workspace.path === "string" && workspace.path !== "") known.add(workspace.path);
+			const stale = sources.find((entry) => !known.has(entry.cwd));
+			return stale === void 0 ? RELINK_ALL_SOURCES : stale.cwd;
+		}
+
+		/** The open relink dialog request, or null. */
+		let relinkRequest = null;
+		let relinkSeq = 0;
+		const relinkListeners = new Set();
+
+		function publishRelink() {
+			for (const listener of [...relinkListeners]) {
+				try {
+					listener();
+				} catch (_error) {
+					/* A broken listener must not stop the others. */
+				}
+			}
+		}
+
+		function subscribeRelink(listener) {
+			relinkListeners.add(listener);
+			return () => {
+				relinkListeners.delete(listener);
+			};
+		}
+
+		function readRelink() {
+			return relinkRequest;
+		}
+
+		/** Open the dialog with a fresh snapshot of the stranded sessions. */
+		function openRelinkDialog() {
+			const sessions = orphanSessions();
+			const sources = relinkSources(sessions);
+			relinkSeq += 1;
+			relinkRequest = {
+				seq: relinkSeq,
+				sessions,
+				sources,
+				source: defaultRelinkSource(sources),
+				target: defaultRelinkTarget(sessions),
+				busy: false,
+				error: null
+			};
+			publishRelink();
+		}
+
+		/**
+		 * The rows the dialog is currently about: the whole list, or one source folder's.
+		 * @param request - the open request.
+		 * @returns the orphan rows to relink.
+		 */
+		function relinkChosen(request) {
+			if (request.source === RELINK_ALL_SOURCES) return request.sessions;
+			return request.sessions.filter((entry) => entry.cwd === request.source);
+		}
+
+		function closeRelinkDialog() {
+			if (relinkRequest === null) return;
+			relinkRequest = null;
+			publishRelink();
+		}
+
+		function updateRelink(patch) {
+			if (relinkRequest === null) return;
+			relinkRequest = { ...relinkRequest, ...patch };
+			publishRelink();
+		}
+
+		/**
+		 * Ask for a folder with the host picker and use it as the target.
+		 * @param t - the string function.
+		 */
+		async function chooseRelinkFolder(t) {
+			if (relinkRequest === null || relinkRequest.busy) return;
+			try {
+				const picked = await pickDirectory(t);
+				if (typeof picked === "string" && picked !== "") updateRelink({ target: picked, error: null });
+			} catch (error) {
+				updateRelink({ error: t("project.failedWith", { message: error instanceof Error ? error.message : String(error) }) });
+			}
+		}
+
+		/**
+		 * Run the relink: hand the ids and the target folder to the host, then close and report the counts.
+		 * @param t - the string function.
+		 */
+		async function saveRelink(t) {
+			const request = relinkRequest;
+			if (request === null || request.busy) return;
+			if (request.target.trim() === "") {
+				updateRelink({ error: t("relink.noTarget") });
+				return;
+			}
+			updateRelink({ busy: true, error: null });
+			const remote = sessionMenuRemote;
+			if (remote === void 0 || typeof remote.relinkSessions !== "function") {
+				updateRelink({ busy: false, error: t("relink.unavailable") });
+				return;
+			}
+			const chosen = relinkChosen(request);
+			if (chosen.length === 0) {
+				updateRelink({ busy: false, error: t("relink.empty") });
+				return;
+			}
+			const ids = chosen.map((entry) => entry.id);
+			const result = await callHost(() => remote.relinkSessions(ids, request.target.trim()));
+			if (!result.ok) {
+				updateRelink({ busy: false, error: t("project.failedWith", { message: result.message }) });
+				return;
+			}
+			const value = result.value;
+			const linked = typeof value?.linked === "number" ? value.linked : 0;
+			if (value?.ok !== true && linked === 0) {
+				const reason = businessFailure(value, t);
+				updateRelink({ busy: false, error: reason === "" ? t("relink.failedShort") : t("project.failedWith", { message: reason }) });
+				return;
+			}
+			const failed = typeof value.failed === "number" ? value.failed : 0;
+			closeRelinkDialog();
+			showOpenFailure(failed > 0 ? `${t("relink.done", { linked })} · ${t("relink.failed", { failed })}` : t("relink.done", { linked }));
+		}
+
+		/** One stranded session line inside the dialog. */
+		function RelinkSessionRow({ entry, t }) {
+			const label = entry.title !== "" ? entry.title : t("relink.untitled");
+			return h("div", { className: "dsm-relink-row" }, h("span", { className: "dsm-relink-title" }, label), h("span", {
+				className: "dsm-relink-path"
+			}, entry.cwd !== "" ? entry.cwd : t("relink.noFolder")));
+		}
+
+		/** The relink dialog body: the stranded rows, the target folder, and the two footer buttons. */
+		function RelinkForm({ request, t }) {
+			const workspaces = workspaceViews();
+			const target = request.target;
+			const known = workspaces.some((workspace) => workspace.path === target);
+			const options = workspaces.map((workspace) => h("option", {
+				key: workspace.workspaceId,
+				value: typeof workspace.path === "string" ? workspace.path : ""
+			}, `${typeof workspace.title === "string" ? workspace.title : ""} — ${typeof workspace.path === "string" ? workspace.path : ""}`));
+			const chosen = relinkChosen(request);
+			const sources = request.sources ?? [];
+			const list = chosen.length === 0
+				? [h("div", { className: "dsm-relink-empty" }, t("relink.empty"))]
+				: chosen.map((entry) => h(RelinkSessionRow, { key: entry.id, entry, t }));
+			return h(primitives.Modal, {
+				open: true,
+				onClose: closeRelinkDialog,
+				closeLabel: t("close"),
+				title: t("relink.title"),
+				description: t("relink.desc"),
+				className: "dsm-relink-modal",
+				footer: h(Fragment, null, h(primitives.Button, {
+					variant: "outline",
+					disabled: request.busy,
+					onClick: closeRelinkDialog
+				}, t("project.cancel")), h(primitives.Button, {
+					variant: "outline",
+					disabled: request.busy || chosen.length === 0 || target === "",
+					onClick: () => {
+						void saveRelink(t);
+					}
+				}, request.busy ? t("relink.busy") : t("relink.confirmCount", { n: chosen.length }))),
+				children: [
+					h("div", { className: "dsm-project-field" }, h("span", { className: "dsm-project-label" }, t("relink.source")), h("select", {
+						className: "dsm-project-input",
+						value: request.source,
+						disabled: request.busy,
+						"aria-label": t("relink.source"),
+						onChange: (event) => {
+							const value = event.target.value;
+							const match = workspaces.find((workspace) => workspace.path === value);
+							updateRelink(match === void 0 ? { source: value } : { source: value, target: value });
+						}
+					}, [h("option", { key: "__all", value: RELINK_ALL_SOURCES }, t("relink.allSources", { n: request.sessions.length })), ...sources.map((entry) => h("option", {
+						key: entry.cwd === "" ? "__none" : entry.cwd,
+						value: entry.cwd
+					}, `${entry.cwd !== "" ? entry.cwd : t("relink.noFolder")} · ${entry.count}`))])),
+					h("div", { className: "dsm-project-field" }, h("span", { className: "dsm-project-label" }, t("relink.listTitle")), h("div", {
+						className: "dsm-relink-list"
+					}, list)),
+					h("div", { className: "dsm-project-field" }, h("span", { className: "dsm-project-label" }, t("relink.target")), h("select", {
+						className: "dsm-project-input",
+						value: known ? target : "",
+						disabled: request.busy,
+						"aria-label": t("relink.target"),
+						onChange: (event) => updateRelink({ target: event.target.value })
+					}, [h("option", { key: "", value: "" }, t("relink.choose")), ...options, known || target === "" ? null : h("option", {
+						key: "__picked",
+						value: target
+					}, target)]), h("div", { className: "dsm-project-folder-path" }, target !== "" ? target : t("relink.noTargetPath")), h("button", {
+						type: "button",
+						className: "dsm-project-link",
+						disabled: request.busy,
+						onClick: () => {
+							void chooseRelinkFolder(t);
+						}
+					}, t("relink.otherFolder"))),
+					request.error === null ? null : h("div", { className: "dsm-error-text", role: "alert" }, request.error)
+				]
+			});
+		}
+
+		/** Overlay host: renders the dialog only while a request exists. */
+		function RelinkDialog({ t }) {
+			const request = React.useSyncExternalStore(subscribeRelink, readRelink, readRelink);
+			if (request === null) return null;
+			return h(RelinkForm, { key: request.seq, request, t });
+		}
+
+		/**
+		 * Put a relink button on the 未分组 header row (the one row the kernel gives no ⋯ menu), and keep it in
+		 * sync: it exists only while there is something to relink.
+		 *
+		 * @param ctx - plugin context.
+		 * @returns cleanup.
+		 */
+		function installRelinkButton(ctx) {
+			const body = typeof document === "undefined" ? null : document?.body ?? null;
+			if (body === null || typeof body.addEventListener !== "function") return () => {};
+			const t = typeof ctx?.locale?.bind === "function" ? ctx.locale.bind(NS) : (key) => zh[key] ?? key;
+
+			const onClick = (event) => {
+				const target = event?.target;
+				if (target === null || target === void 0 || typeof target !== "object") return;
+				const element = typeof target.closest === "function" ? target : target.parentElement;
+				if (element === null || element === void 0 || typeof element.closest !== "function") return;
+				if (element.closest(`.${RELINK_BUTTON_CLASS}`) === null) return;
+				if (typeof event.preventDefault === "function") event.preventDefault();
+				if (typeof event.stopPropagation === "function") event.stopPropagation();
+				openRelinkDialog();
+			};
+
+			/** Create the row button (detached): an icon button next to the kernel's own "new session" one. */
+			const createButton = () => {
+				const button = document.createElement("button");
+				button.type = "button";
+				button.className = `dsm-icon-button ${RELINK_BUTTON_CLASS}`;
+				button.title = t("relink.button");
+				if (typeof button.setAttribute === "function") button.setAttribute("aria-label", t("relink.button"));
+				return button;
+			};
+
+			/**
+			 * Idempotent: exactly one button inside the current 未分组 row while stranded sessions exist, none
+			 * anywhere else. Stale buttons are removed instead of being reused, because the kernel may re-render
+			 * the row (and keep the old element unnoticed).
+			 */
+			const sync = () => {
+				const row = typeof document.querySelector === "function" ? document.querySelector(UNGROUPED_ROW_SELECTOR) : null;
+				const wanted = orphanSessions().length > 0;
+				const buttons = typeof document.querySelectorAll === "function" ? document.querySelectorAll(`.${RELINK_BUTTON_CLASS}`) : [];
+				for (const button of buttons) {
+					if (button === null || typeof button !== "object") continue;
+					const inside = row !== null && typeof row.contains === "function" && row.contains(button);
+					if (inside && wanted) continue;
+					if (typeof button.remove === "function") button.remove();
+				}
+				if (!wanted || row === null || typeof row !== "object") return;
+				const existing = typeof row.querySelector === "function" ? row.querySelector(`.${RELINK_BUTTON_CLASS}`) : null;
+				if (existing !== null) return;
+				if (typeof document.createElement !== "function") return;
+				const actions = typeof row.querySelector === "function" ? row.querySelector(WORKSPACE_ACTIONS_SELECTOR) : null;
+				const holder = actions !== null && typeof actions.appendChild === "function" ? actions : row;
+				const button = createButton();
+				if (typeof holder.insertBefore === "function" && holder.firstChild !== null && holder.firstChild !== void 0) holder.insertBefore(button, holder.firstChild);
+				else if (typeof holder.appendChild === "function") holder.appendChild(button);
+			};
+
+			let frame = 0;
+			const schedule = () => {
+				if (frame !== 0) return;
+				if (typeof requestAnimationFrame !== "function") {
+					sync();
+					return;
+				}
+				frame = requestAnimationFrame(() => {
+					frame = 0;
+					sync();
+				});
+			};
+
+			body.addEventListener("click", onClick, true);
+			const observer = typeof MutationObserver === "function" ? new MutationObserver(() => schedule()) : null;
+			if (observer !== null) observer.observe(body, { childList: true, subtree: true });
+			const unsubscribes = [subscribeItems(schedule), subscribeRelink(schedule)];
+			if (sessionsList !== void 0 && typeof sessionsList.subscribe === "function") unsubscribes.push(sessionsList.subscribe(schedule));
+			if (workspacesList !== void 0 && typeof workspacesList.subscribe === "function") unsubscribes.push(workspacesList.subscribe(schedule));
+			if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("resize", schedule);
+			sync();
+			return () => {
+				body.removeEventListener("click", onClick, true);
+				if (observer !== null) observer.disconnect();
+				for (const unsubscribe of unsubscribes) unsubscribe();
+				if (typeof window !== "undefined" && typeof window.removeEventListener === "function") window.removeEventListener("resize", schedule);
+				if (frame !== 0 && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+				closeRelinkDialog();
+				const buttons = typeof document.querySelectorAll === "function" ? document.querySelectorAll(`.${RELINK_BUTTON_CLASS}`) : [];
+				for (const button of buttons) if (button !== null && typeof button.remove === "function") button.remove();
 			};
 		}
 		// #endregion
@@ -5014,6 +5468,25 @@ window.__ModuleLoader__.load({
 					codec: strictCodec(`${PKG}#${REMOTE_NS}/revealPath:param:path`)
 				}],
 				result: strictCodec(`${PKG}#${REMOTE_NS}/revealPath:result`)
+			}, {
+				/* Relink stranded sessions into a project folder; the parameter names match index.js's `relinkSessions(sessionIds, targetPath)` verbatim. */
+				id: `${PKG}#${REMOTE_NS}/relinkSessions`,
+				service: REMOTE_NS,
+				namespace: REMOTE_NS,
+				method: "relinkSessions",
+				invocation: { kind: "direct" },
+				parameters: [{
+					name: "sessionIds",
+					wire: "sessionIds",
+					source: "json",
+					codec: strictCodec(`${PKG}#${REMOTE_NS}/relinkSessions:param:sessionIds`)
+				}, {
+					name: "targetPath",
+					wire: "targetPath",
+					source: "json",
+					codec: strictCodec(`${PKG}#${REMOTE_NS}/relinkSessions:param:targetPath`)
+				}],
+				result: strictCodec(`${PKG}#${REMOTE_NS}/relinkSessions:result`)
 			}]
 		};
 
@@ -5147,6 +5620,12 @@ window.__ModuleLoader__.load({
 					order: 67,
 					locale: NS
 				}, ProjectConfirmDialog);
+				yield ctx.slots.register({
+					name: "shell.overlay",
+					id: "session-menu-relink",
+					order: 68,
+					locale: NS
+				}, RelinkDialog);
 			});
 
 			ctx.slots.inject("sidebar.workspaces.session.menu.item", function* () {
@@ -5201,6 +5680,8 @@ window.__ModuleLoader__.load({
 			ctx.effect(() => installSelectionControls(ctx), `${PKG}: message selection`);
 
 			ctx.effect(() => installProjectMenu(ctx), `${PKG}: project menu`);
+
+			ctx.effect(() => installRelinkButton(ctx), `${PKG}: relink button`);
 
 			ctx.slots.inject("sidebar.workspaces.session.row.action", function* () {
 				yield ctx.slots.register({

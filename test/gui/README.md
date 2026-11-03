@@ -178,3 +178,14 @@ headless Chrome 的合成鼠标事件点不中「hover 才出现」的 ⋯；用
 
 下次要做自动化时：`Input.dispatchMouseEvent` 之前先把项目行 hover 起来，或者直接用 DOM `button.click()`——
 插件的拦截器挂在 `document.body` 的 capture 阶段，DOM click 同样会走到。
+
+## 未分组重新链接（2026-11-03，手工验收）
+
+同一份临时 web 实例（6824）里手工跑的：构造一条 `cwd` 指向不存在文件夹的会话 → 打开「未分组」→ 点注入的
+链接按钮 → 弹窗里选目标项目 → 确认。
+
+- `artifacts/relink-dialog.jpg`：弹窗（「会话来源」下拉 + 待链接列表 + 「重新链接到」下拉 + 取消 / 重新链接）
+- `artifacts/relink-done.jpg`：确认后的提示条，会话已出现在目标项目下
+
+搬目录 + 改头帧之后冷启动过（`corrupt session log` 不再出现），`storages/workspace.json` 里目标项目的
+`sessionIds` 含这条会话，`sessions/<新段落>/<id>/` 下有 `<日志>.cwd-backup.json`。

@@ -272,6 +272,32 @@ P2/P3 要用的三份契约已按**运行中的宿主**核对过一遍（`cordis
 测试：`test/client.test.mjs` 第 14 节覆盖菜单项与禁用态、拦截边界（新建会话 / 标题 / 未分组不拦）、置顶写盘 + `insertBefore` 顺序、
 全部已读、移除只删注册、归档失败提示、编辑弹窗（改名 / 加文件夹 / 设为主要 / 冲突 / 取消）、关掉开关恢复原生、卸载清理监听。
 
+### 4.6 未分组重新链接（2026-11-03）：为什么必须宿主改会话头
+
+内核的分组条件是 `header.cwd === workspace.path`（`workspace/types_index.js` 的 `indexHeader` → `sessionPaths`，
+`WorkspaceEntity.candidateMatches`），而 `attachSession` 在 `workspace/types_entity.js:57` 还会再校验一次
+`cwd === record.path`，不一致就抛 `cannot attach session ...`。上游只在创建 / 分叉会话时调它，没有「移动会话」的 RPC。
+所以客户端给不了这个能力，只能由宿主半改写会话头：
+
+1. 读冷会话头（`sessionQuery.listSessions` 的快照），确认目标文件夹存在；
+2. 会话日志按 `cwd` 分段落目录（`projectKey(cwd)` + `encodeSegment(id)`，见 jsonl 后端的 `generationLogPath`）。
+   只改头会留下「日志在旧段落、头说新段落」，冷启动时 `assertStoredIdentity` 直接抛 `corrupt session log`，
+   整个 `workspace` 服务都不激活（实测过）。所以先把整个会话目录 `rename` 到新段落，再改头；
+3. 只重写 zstd 的**第 0 帧**：用帧头描述符 + 块头算出边界，`zstdDecompressSync` 解码、改 `cwd`、带校验和重编码，
+   再 `Buffer.concat([新头帧, 原字节.subarray(帧尾)])`；纯 jsonl 只换第一行；
+4. 先写 `<日志>.cwd-backup.json`（`{sessionId, previousCwd, rewrittenAt}`），再写临时文件并 `rename` 覆盖；
+   写完回读校验，不一致就还原原字节；
+5. `registry.indexHeaders(改过的头)` 只刷新这几条（`replaceHeaderIndex` 会清掉 live 会话的路径映射，故意不用）；
+6. `entity = await registry.create(target)`（幂等）+ `entity.attachSession(id)` 挂账；
+7. 冷启动的标题来自 `storages/session_projcache/sessions/<id>.json`，它的 `identity` 只在 `cwd` 等四项相等时才命中。
+   所以最后把缓存里的 `identity.cwd` 一起改掉（失败只算缓存未命中，不影响正确性）。
+
+客户端侧：`installRelinkButton` 在 `document.body` 的 capture 阶段认 `.dsm-relink-button`，同步函数只在
+存在滞留会话时把按钮塞进未分组行的 `.rowActions`（未分组行的 `data-row-key` 是 `workspace:`，没有 workspaceId）。
+
+测试：`test/host.test.mjs` 第 12 节（纯 jsonl / zstd 头帧 / 索引只刷改过的 / 运行中跳过 / 目标已存在 / 缓存 identity），
+`test/client.test.mjs` 第 15 节（按钮只出现在未分组行、弹窗来源过滤与目标选择、确认只发当前来源的 id、失败留弹窗、卸载清理）。
+
 ## 5. 分期与验收
 
 | 阶段 | 内容 | 验收 | 状态 |

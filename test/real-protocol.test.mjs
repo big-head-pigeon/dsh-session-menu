@@ -131,7 +131,8 @@ await check("手写的 Remote 标记被真协议读成 direct 端点", async () 
 		{ method: "workspaceApplications", invocation: { kind: "direct" } },
 		{ method: "openWorkspaceWith", invocation: { kind: "direct" } },
 		{ method: "writeExportFile", invocation: { kind: "direct" } },
-		{ method: "revealPath", invocation: { kind: "direct" } }
+		{ method: "revealPath", invocation: { kind: "direct" } },
+		{ method: "relinkSessions", invocation: { kind: "direct" } }
 	]);
 });
 

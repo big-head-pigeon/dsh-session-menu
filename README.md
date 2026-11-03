@@ -15,6 +15,10 @@ The project (workspace) row's ⋯ menu grows from two items to six: pin / unpin,
 primary folder, keep extra source folders), reveal it in the file manager, mark all as read, archive all, and remove
 the project (its folder and session logs are kept, so it can be added back).
 
+Sessions stranded in Ungrouped after their project folder was renamed get a relink button on that row: pick a
+target project and they move back under it (the session log moves to the new folder and a
+`<log>.cwd-backup.json` copy keeps the previous location).
+
 The interface ships in **English and Chinese** and follows the language you set in DSH.
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)

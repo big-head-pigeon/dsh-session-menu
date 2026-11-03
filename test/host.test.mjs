@@ -40,6 +40,7 @@ childProcess.spawn = (...args) => (spawnOverride === null ? realSpawn(...args) :
 fsPromises.rm = (...args) => (rmOverride === null ? realRm(...args) : rmOverride(...args));
 
 const { apply, inject } = await import("../index.js");
+const { zstdCompressSync, zstdDecompressSync, constants: zstdConstants } = await import("node:zlib");
 const { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } = await import("node:fs/promises");
 
 const REMOTE_METHODS_KEY = "@deepseek-ai/dsh-typert-protocol/remote-methods";
@@ -116,7 +117,23 @@ function makeCtx(options = {}) {
 				return { kind: "jsonl", path: join(options.root, PROJECT_SEGMENT, meta.id, "session.v4.jsonl.zstd") };
 			}
 		},
+		created: [],
+		attached: [],
+		indexed: [],
 		workspaceRegistry: {
+			create: async (path) => {
+				ctx.created.push(path);
+				if (options.createThrows === true) throw new Error("create exploded");
+				return options.entity ?? {
+					attachSession: async (id) => {
+						ctx.attached.push(id);
+					}
+				};
+			},
+			list: () => options.workspaces ?? [],
+			indexHeaders: async (headers) => {
+				ctx.indexed.push(...headers);
+			},
 			unarchiveSession: async (id) => {
 				ctx.ledger.push(`unarchiveSession:${id}`);
 			},
@@ -363,7 +380,7 @@ await check("schema.parse 只接受合法形状", async () => {
 });
 
 console.log("# 2. Remote 标记与绑定");
-await check("原型标记等价于 @Remote：七个方法逐个 direct 端点", async () => {
+await check("原型标记等价于 @Remote：八个方法逐个 direct 端点", async () => {
 	const ctx = makeCtx({ root: "/nonexistent" });
 	apply(ctx);
 	const marker = Object.getPrototypeOf(ctx.service)[REMOTE_METHODS_KEY];
@@ -375,7 +392,8 @@ await check("原型标记等价于 @Remote：七个方法逐个 direct 端点", 
 		"workspaceApplications",
 		"openWorkspaceWith",
 		"writeExportFile",
-		"revealPath"
+		"revealPath",
+		"relinkSessions"
 	]);
 	for (const entry of marker.methods) assert.deepEqual(entry.invocation, { kind: "direct" });
 });
@@ -1250,6 +1268,146 @@ await check("语料超过上限就不缓存（有界），不会把超大语料�
 	assert.deepEqual(await ctx.service.deleteSessions(["ghost-a", "ghost-b"]), { ok: true, deleted: 0, failed: 0, error: "" });
 	assert.equal(state.reads, 2, "超长语料不该进缓存（上限生效）");
 	await rm(root, { recursive: true, force: true });
+});
+
+console.log("# 12. 重新链接：搬到新文件夹、改写 header、刷索引、挂账");
+
+/**
+ * 造一个「未分组」的冷会话：日志在旧段落目录下，header 的 cwd 指向已经不存在的旧文件夹。
+ *
+ * @param home - 临时 DSH 主目录（日志根是 `<home>/sessions`）。
+ * @param id - 会话 id。
+ * @param options - `{ zstd }` 决定日志是纯 jsonl 还是 zstd 帧序列。
+ */
+async function makeStrandedSession(home, id, options = {}) {
+	const root = join(home, "sessions");
+	const previousCwd = join(home, "old-project");
+	const directory = join(root, "old-segment", id);
+	await mkdir(directory, { recursive: true });
+	const header = { type: "session", version: 4, id, createdAt: 1, cwd: previousCwd, isSeeded: false };
+	const headerLine = `${JSON.stringify(header)}\n`;
+	const tailLine = `${JSON.stringify({ type: "message", text: "kept" })}\n`;
+	let bytes;
+	if (options.zstd === true) {
+		bytes = Buffer.concat([zstdCompress(headerLine), zstdCompress(tailLine)]);
+	} else {
+		bytes = Buffer.from(`${headerLine}${tailLine}`, "utf8");
+	}
+	const name = options.zstd === true ? "session.v4.jsonl.zstd" : "session.v4.jsonl";
+	await writeFile(join(directory, name), bytes);
+	return { root, directory, header, name, bytes, tailLine, previousCwd };
+}
+
+/** zstd 帧（带校验和），与 jsonl 后端的写入参数一致。 */
+function zstdCompress(text) {
+	return zstdCompressSync(Buffer.from(text, "utf8"), { params: { [zstdConstants.ZSTD_c_checksumFlag]: 1 } });
+}
+
+/** 只按 cwd 分段落目录的 locate 替身：旧 cwd → old-segment，新 cwd → new-segment。 */
+function relinkLocate(root, target, name = "session.v4.jsonl") {
+	return (meta) => ({ kind: "jsonl", path: join(root, meta.cwd === target ? "new-segment" : "old-segment", meta.id, name) });
+}
+
+await check("纯 jsonl：目录搬到目标段落，header 的 cwd 改写，正文尾部保持原样", async () => {
+	const home = await mkdtemp(join(tmpdir(), "dsm-relink-"));
+	const id = "relink-plain";
+	const target = await makeDirectory(home, "new-project");
+	const made = await makeStrandedSession(home, id);
+	const ctx = makeCtx({ root: made.root, records: [{ header: made.header }], locate: relinkLocate(made.root, target, made.name) });
+	apply(ctx);
+	const result = await ctx.service.relinkSessions([id], target);
+	assert.deepEqual({ ok: result.ok, linked: result.linked, skipped: result.skipped, failed: result.failed }, { ok: true, linked: 1, skipped: 0, failed: 0 });
+	const moved = join(made.root, "new-segment", id, made.name);
+	assert.equal(await exists(moved), true, "日志应搬到与 cwd 对应的段落目录");
+	assert.equal(await exists(made.directory), false, "旧段落目录不该留下");
+	const text = await readFile(moved, "utf8");
+	const [first, second] = text.split("\n");
+	assert.equal(JSON.parse(first).cwd, target, "header 的 cwd 必须指向新文件夹");
+	assert.equal(JSON.parse(first).id, id, "改写 header 不能动 id");
+	assert.equal(`${second}\n`, made.tailLine, "header 之后的事件必须逐字保留");
+	await rm(home, { recursive: true, force: true });
+});
+await check("zstd：只重写头帧，其余帧字节完全不变", async () => {
+	const home = await mkdtemp(join(tmpdir(), "dsm-relink-"));
+	const id = "relink-zstd";
+	const target = await makeDirectory(home, "new-project");
+	const made = await makeStrandedSession(home, id, { zstd: true });
+	const ctx = makeCtx({ root: made.root, records: [{ header: made.header }], locate: relinkLocate(made.root, target, made.name) });
+	apply(ctx);
+	const result = await ctx.service.relinkSessions([id], target);
+	assert.equal(result.ok, true);
+	assert.equal(result.linked, 1);
+	const moved = join(made.root, "new-segment", id, made.name);
+	const bytes = await readFile(moved);
+	const header = JSON.parse(zstdDecompressSync(bytes).toString("utf8").trim());
+	assert.equal(header.cwd, target);
+	assert.equal(header.id, id);
+	const tailFrame = zstdCompress(made.tailLine);
+	assert.deepEqual(bytes.subarray(bytes.length - tailFrame.length), tailFrame, "头帧之后必须逐字节保留");
+	const backup = JSON.parse(await readFile(`${moved}.cwd-backup.json`, "utf8"));
+	assert.equal(backup.previousCwd, made.previousCwd, "备份要记下改之前的 cwd");
+	await rm(home, { recursive: true, force: true });
+});
+await check("索引只刷新改过的那几条，并调用 attachSession 挂到目标工作区", async () => {
+	const home = await mkdtemp(join(tmpdir(), "dsm-relink-"));
+	const id = "relink-index";
+	const target = await makeDirectory(home, "new-project");
+	const made = await makeStrandedSession(home, id);
+	const ctx = makeCtx({ root: made.root, records: [{ header: made.header }], locate: relinkLocate(made.root, target, made.name) });
+	apply(ctx);
+	await ctx.service.relinkSessions([id], target);
+	assert.deepEqual(ctx.created, [target], "目标文件夹要按地址注册一次");
+	assert.equal(ctx.indexed.length, 1, "只刷新被改写的会话头");
+	assert.equal(ctx.indexed[0].cwd, target);
+	assert.deepEqual(ctx.attached, [id], "改写成功之后才挂账");
+	await rm(home, { recursive: true, force: true });
+});
+await check("运行中的会话直接跳过：不读日志、不改文件、不算失败", async () => {
+	const home = await mkdtemp(join(tmpdir(), "dsm-relink-"));
+	const id = "relink-live";
+	const target = await makeDirectory(home, "new-project");
+	const made = await makeStrandedSession(home, id);
+	const ctx = makeCtx({ root: made.root, records: [{ header: made.header }], locate: relinkLocate(made.root, target, made.name), liveId: id, live: { header: made.header } });
+	apply(ctx);
+	const result = await ctx.service.relinkSessions([id], target);
+	assert.deepEqual({ ok: result.ok, linked: result.linked, skipped: result.skipped, failed: result.failed }, { ok: true, linked: 0, skipped: 1, failed: 0 });
+	assert.deepEqual(result.details, [{ sessionId: id, reason: "running" }]);
+	assert.equal(await exists(made.directory), true, "跳过时原目录必须原地不动");
+	assert.deepEqual(ctx.attached, [], "跳过时不挂账");
+	await rm(home, { recursive: true, force: true });
+});
+await check("目标段落里已经有同名会话目录：拒绝搬迁，原日志与旧目录都保持原样", async () => {
+	const home = await mkdtemp(join(tmpdir(), "dsm-relink-"));
+	const id = "relink-clash";
+	const target = await makeDirectory(home, "new-project");
+	const made = await makeStrandedSession(home, id);
+	await mkdir(join(made.root, "new-segment", id), { recursive: true });
+	const ctx = makeCtx({ root: made.root, records: [{ header: made.header }], locate: relinkLocate(made.root, target, made.name) });
+	apply(ctx);
+	const result = await ctx.service.relinkSessions([id], target);
+	assert.equal(result.ok, false);
+	assert.equal(result.failed, 1);
+	assert.equal(result.details[0].reason, "rewrite-failed");
+	assert.match(result.details[0].message, /already exists/, "失败原因要写清目标已存在");
+	assert.equal(await exists(join(made.directory, made.name)), true, "原来那条日志不能被删掉");
+	assert.equal(await exists(join(made.root, "new-segment", id, made.name)), false);
+	await rm(home, { recursive: true, force: true });
+});
+await check("投影缓存里的 cwd 跟着改写：冷启动还能显示原标题", async () => {
+	const home = await mkdtemp(join(tmpdir(), "dsm-relink-"));
+	const id = "relink-cache";
+	const target = await makeDirectory(home, "new-project");
+	const made = await makeStrandedSession(home, id);
+	const cacheFile = join(home, "storages", "session_projcache", "sessions", `${id}.json`);
+	await mkdir(dirname(cacheFile), { recursive: true });
+	await writeFile(cacheFile, JSON.stringify({ version: 7, record: { identity: { formatVersion: 4, createdAt: 1, cwd: made.previousCwd, isSeeded: false, inheritedEventCount: 0 }, rows: { title: { val: "旧标题" } } } }));
+	const ctx = makeCtx({ root: made.root, records: [{ header: made.header }], locate: relinkLocate(made.root, target, made.name) });
+	apply(ctx);
+	await ctx.service.relinkSessions([id], target);
+	const cached = JSON.parse(await readFile(cacheFile, "utf8"));
+	assert.equal(cached.record.identity.cwd, target, "缓存 identity 的 cwd 必须一起改");
+	assert.deepEqual(cached.record.rows, { title: { val: "旧标题" } }, "缓存里的行数据不能丢");
+	await rm(home, { recursive: true, force: true });
 });
 
 console.log(`\n${passes} passed, ${failures} failed`);

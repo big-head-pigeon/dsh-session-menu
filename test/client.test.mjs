@@ -147,6 +147,9 @@ const matchesSelector = (node, selector) => {
 		const key = typeof node.getAttribute === "function" ? node.getAttribute("data-row-key") : null;
 		return typeof key === "string" && key.startsWith("workspace:");
 	}
+	if (selector.startsWith(".")) {
+		return String(node.className ?? "").split(/\s+/).includes(selector.slice(1));
+	}
 	return false;
 };
 
@@ -183,10 +186,17 @@ class FakeNode {
 		delete this.attributes[name];
 	}
 	addEventListener(type, listener) {
-		this.listeners[type] = listener;
+		const list = this.listeners[type] ?? (this.listeners[type] = []);
+		if (!list.includes(listener)) list.push(listener);
 	}
-	removeEventListener(type) {
-		delete this.listeners[type];
+	removeEventListener(type, listener) {
+		const list = this.listeners[type];
+		if (list === void 0) return;
+		this.listeners[type] = list.filter((entry) => entry !== listener);
+	}
+	/** 触发这个节点上挂的某一类监听（替身里监听是数组，真 DOM 里应当是多个监听同时生效）。 */
+	emit(type, event) {
+		for (const listener of this.listeners[type] ?? []) listener(event);
 	}
 	contains(node) {
 		if (this === node) return true;
@@ -212,6 +222,17 @@ class FakeNode {
 	getBoundingClientRect() {
 		return fakeRect;
 	}
+}
+
+/** 收集工作区行里注入的「重新链接」按钮（行 → rowActions → button）。 */
+function collectRelinkButtons(nodes) {
+	const found = [];
+	const walk = (node) => {
+		if (String(node.className ?? "").split(/\s+/).includes("dsm-relink-button")) found.push(node);
+		for (const child of node.children ?? []) walk(child);
+	};
+	for (const node of nodes) walk(node);
+	return found;
 }
 
 /**
@@ -249,7 +270,13 @@ globalThis.document = {
 	createElement: (tag) => new FakeNode(tag),
 	head: new FakeNode("head"),
 	body: new FakeNode("body"),
-	querySelector: (selector) => (selector.includes("sectionHeader") && headerPresent ? headerRow : null),
+	querySelector: (selector) => {
+		if (selector.includes("sectionHeader") && headerPresent) return headerRow;
+		if (selector === '[data-row-key="workspace:"]') {
+			return visibleWorkspaceRows.find((row) => row.getAttribute("data-row-key") === "workspace:") ?? null;
+		}
+		return null;
+	},
 	querySelectorAll: (selector) => {
 		/* jobs 面板先于工作区（真实页面里它 position:fixed，文档序不保证）——旧实现会选中它。 */
 		if (selector.includes("sectionHeader")) return headerPresent ? [jobsHeaderRow, headerRow] : [jobsHeaderRow];
@@ -258,6 +285,7 @@ globalThis.document = {
 		if (selector.includes('[role="dialog"]')) return settingsNavButtons;
 		if (selector.includes(NAV_MARKER)) return settingsNavButtons.filter((button) => button.getAttribute(NAV_MARKER) !== null);
 		if (selector.includes("data-chat-flow-kind")) return transcriptRows;
+		if (selector.includes("dsm-relink-button")) return collectRelinkButtons(visibleWorkspaceRows);
 		return [];
 	}
 };
@@ -347,12 +375,14 @@ const workspacesListeners = new Set();
 const publishWorkspaces = () => {
 	for (const listener of [...workspacesListeners]) listener();
 };
-const calls = { mounted: 0, deleted: [], bulkDeleted: [], opened: [], openedWith: [], apps: 0, catalog: 0, clearedMain: 0, exportFiles: [], revealed: [], projections: 0, pages: 0, picked: 0, workspace: { created: [], renamed: [], deleted: [], inserted: [], archived: [] } };
+const calls = { mounted: 0, deleted: [], bulkDeleted: [], opened: [], openedWith: [], apps: 0, catalog: 0, clearedMain: 0, exportFiles: [], revealed: [], projections: 0, pages: 0, picked: 0, workspace: { created: [], renamed: [], deleted: [], inserted: [], archived: [] }, relink: [] };
 /** 项目操作用到的失败注入：null 表示照常成功。 */
 let workspaceCreateFailure = null;
 let workspaceRenameFailure = null;
 let workspaceDeleteFailure = null;
 let workspaceArchiveFailure = null;
+/** 重新链接的失败注入：null 表示照常成功。 */
+let relinkFailure = null;
 /**
  * 失败注入：null 表示照常成功。失败用例直接换成宿主/协议真会返回的形状：
  * - 业务失败：`{ ok: true, value: { ok: false, error } }`（宿主把失败放在内层）
@@ -580,6 +610,11 @@ const services = {
 				calls.revealed.push(path);
 				if (revealFailure !== null) return revealFailure;
 				return { ok: true, value: { ok: true } };
+			},
+			relinkSessions: async (sessionIds, targetPath) => {
+				calls.relink.push({ sessionIds: [...sessionIds], targetPath });
+				if (relinkFailure !== null) return relinkFailure;
+				return { ok: true, value: { ok: true, linked: sessionIds.length, skipped: 0, failed: 0, details: [], error: "" } };
 			}
 		},
 		/**
@@ -709,6 +744,7 @@ await check("插槽 / id / order 与设计一致", async () => {
 		"shell.overlay#session-menu-project-confirm@67",
 		"shell.overlay#session-menu-project-edit@66",
 		"shell.overlay#session-menu-project-menu@65",
+		"shell.overlay#session-menu-relink@68",
 		"shell.overlay#session-menu-selection-bar@64",
 		"sidebar.session.row.hover#session-menu-hover-info@20",
 		"sidebar.session.row.leading#session-menu-unread-mark@20",
@@ -795,6 +831,7 @@ await check("effect 覆盖样式 / 文案 / 插槽 / 已读 / remote / 标题行
 		`${PKG}: header button`,
 		`${PKG}: message selection`,
 		`${PKG}: project menu`,
+		`${PKG}: relink button`,
 		`${PKG}: settings nav icon`
 	]);
 	assert.equal(calls.mounted, 1);
@@ -1217,6 +1254,9 @@ const makeWorkspaceRow = (workspaceId) => {
 		if (selector.includes("dsm-project-pin")) {
 			return text.children.find((node) => String(node.className).includes("dsm-project-pin")) ?? null;
 		}
+		if (selector.includes("dsm-relink-button")) {
+			return actions.children.find((node) => String(node.className).includes("dsm-relink-button")) ?? null;
+		}
 		return null;
 	};
 	return { row, trigger, newSession, text, title, actions };
@@ -1244,7 +1284,7 @@ await check("归档视图里标题行出现按钮：阻止冒泡、提示带数�
 	assert.equal(button.getAttribute("aria-label"), button.title);
 	assert.equal(button.getAttribute("data-tone"), "danger");
 	let stopped = false;
-	button.listeners.click({ stopPropagation: () => { stopped = true; } });
+	button.emit("click", { stopPropagation: () => { stopped = true; } });
 	assert.equal(stopped, true, "点按钮不该把事件冒泡给会话行");
 	const host = render("session-menu-delete-dialog", { t });
 	const form = renderComponent(host.type, host.props);
@@ -1265,7 +1305,7 @@ await check("点「全部删除」→ 调宿主 deleteSessions → 关弹窗", a
 });
 await check("批量部分失败时报出「已删除 x 个，y 个失败」，并把弹窗留着", async () => {
 	setArchivedView(["s1"], ["s1"]);
-	headerButton().listeners.click({ stopPropagation: () => {} });
+	headerButton().emit("click", { stopPropagation: () => {} });
 	deleteFailure = { ok: true, value: { ok: true, deleted: 1, failed: 1, error: "1 session(s) could not be deleted" } };
 	const host = render("session-menu-delete-dialog", { t });
 	const form = renderComponent(host.type, host.props);
@@ -1480,6 +1520,9 @@ const unmountLiveInstances = () => {
  */
 async function bootInstance(raw, fail = false, childRaw) {
 	const { storage, restore } = useStorage(raw, fail, childRaw);
+	/* 每个实例都换一块干净的 body：真页面上一个插件只挂一次，替身里多个实例共用 body 会互相看见对方的监听。 */
+	const previousBody = globalThis.document?.body;
+	if (previousBody !== void 0 && previousBody !== null && typeof globalThis.document === "object") globalThis.document.body = new FakeNode("body");
 	try {
 		await import(`../client.js?case=${instanceSeq += 1}`);
 		const spec = loaded[loaded.length - 1];
@@ -1512,6 +1555,7 @@ async function bootInstance(raw, fail = false, childRaw) {
 			/** 卸载这个实例：跑掉它自己的 effect 清理函数。 */
 			unmount: () => {
 				for (const cleanup of disposers) cleanup();
+				if (previousBody !== void 0 && previousBody !== null) globalThis.document.body = previousBody;
 				const at = liveInstances.indexOf(handle);
 				if (at >= 0) liveInstances.splice(at, 1);
 			}
@@ -2685,7 +2729,7 @@ const boxOf = (row) => boxesOf(row)[0];
 /** 点一下行上的勾选框：替身直接调 click 处理器，`stopPropagation` 记到事件对象上供断言。 */
 const clickBox = (box) => {
 	const stopped = [];
-	box.listeners.click({ stopPropagation: () => stopped.push(true) });
+	box.emit("click", { stopPropagation: () => stopped.push(true) });
 	return stopped;
 };
 /** 元素树里所有 React 元素（字符串标签与组件都算），按深度优先顺序。 */
@@ -3094,11 +3138,11 @@ const projectStoreRaw = () => {
 };
 /** 点一下项目行的 ⋯：事件走安装器挂在 body 上的捕获监听。 */
 const clickProjectTrigger = (trigger) => {
-	const listener = document.body.listeners?.click;
-	assert.equal(typeof listener, "function", "安装器应当在 body 上挂捕获监听");
+	const listeners = document.body.listeners?.click ?? [];
+	assert.equal(listeners.length > 0, true, "安装器应当在 body 上挂捕获监听");
 	let prevented = 0;
 	let stopped = 0;
-	listener({ target: trigger, preventDefault: () => { prevented += 1; }, stopPropagation: () => { stopped += 1; } });
+	for (const listener of listeners) listener({ target: trigger, preventDefault: () => { prevented += 1; }, stopPropagation: () => { stopped += 1; } });
 	return { prevented, stopped };
 };
 /** 取当前打开的项目菜单：面板是 Fragment(遮罩, MenuSurface)，六行菜单项挂在 MenuSurface 下。 */
@@ -3325,8 +3369,128 @@ await check("开关关掉：⋯ 还给内核菜单，钉标记也一并撤掉", 
 });
 
 await check("卸载后不留监听与装饰", async () => {
+	const instanceBody = globalThis.document.body;
+	assert.equal((instanceBody.listeners.click ?? []).length > 0, true, "卸载前 body 上应当挂着捕获监听");
 	projectInstance.unmount();
-	assert.equal(document.body.listeners.click, void 0, "卸载要摘掉 body 上的捕获监听");
+	assert.deepEqual([...(instanceBody.listeners.click ?? [])], [], "卸载要摘掉自己挂的捕获监听");
+	delete globalThis.localStorage;
+});
+
+console.log("# 15. 未分组：重新链接按钮与弹窗");
+
+/*
+ * 未分组行没有工作区记录，所以内核不给它 ⋯ 菜单；插件在那一行注入一个链接按钮，弹窗里选目标文件夹后
+ * 交给宿主改写会话头。这里只管「按钮出现在哪一行」「弹窗给了什么选择」「确认时发了什么」。
+ */
+const RELINK_TARGET = "/Users/leon/Z_AI_WorkSpace/01_Projects/dsh-session-menu";
+const RELINK_OLD = "/Users/leon/legacy-project";
+rows.o1 = { id: "o1", title: "公众号图片滑动交互优化", cwd: RELINK_OLD, running: false, blank: false, origin: "user", retainedBy: {}, projectionValues: {} };
+rows.o2 = { id: "o2", title: "", cwd: RELINK_OLD, running: false, blank: false, origin: "user", retainedBy: {}, projectionValues: {} };
+rows.o3 = { id: "o3", title: "接手 skill-hub 并统一到 Magpie 管理", cwd: "", running: false, blank: false, origin: "user", retainedBy: {}, projectionValues: {} };
+sessionsSnapshot.ids = ["s1", "o1", "o2", "o3"];
+const relinkItems = [
+	{ workspaceId: "w-target", path: RELINK_TARGET, title: "dsh-session-menu", sessionIds: ["s1"] },
+	{ workspaceId: "", path: "", title: "未分组", sessionIds: [] }
+];
+const relinkRows = setProjectView(relinkItems);
+const relinkInstance = await bootInstance("{}");
+globalThis.localStorage = relinkInstance.storage;
+publishSessions();
+const [groupedRow, ungroupedRow] = relinkRows;
+const relinkButtons = () => ungroupedRow.actions.children.filter((node) => String(node.className).includes("dsm-relink-button"));
+/** 弹窗当前渲染出来的 Modal 元素；没打开时是 null。 */
+const relinkForm = () => {
+	const host = relinkInstance.render("session-menu-relink", { t });
+	if (host === null) return null;
+	const form = renderComponent(host.type, host.props);
+	return renderComponent(form.type, form.props);
+};
+/** 打开弹窗：点那一行注入的按钮（捕获监听挂在 body 上）。 */
+const openRelink = () => {
+	const [button] = relinkButtons();
+	let prevented = 0;
+	let stopped = 0;
+	globalThis.document.body.emit("click", { target: button, preventDefault: () => { prevented += 1; }, stopPropagation: () => { stopped += 1; } });
+	return { prevented, stopped };
+};
+const relinkSelects = (form) => ({
+	source: form.props.children[0].props.children[1],
+	list: form.props.children[1].props.children[1],
+	target: form.props.children[2].props.children[1],
+	folder: form.props.children[2].props.children[2]
+});
+
+await check("未分组行出现唯一的链接按钮，普通项目行一个都不多", async () => {
+	assert.equal(relinkButtons().length, 1, "未分组行只有一个按钮");
+	assert.equal(collectRelinkButtons([groupedRow.row]).length, 0, "普通项目行不注入按钮");
+	assert.equal(relinkButtons()[0].getAttribute("aria-label"), "relink.button", "无障碍名字走文案键");
+	assert.equal(relinkButtons()[0].getAttribute("data-nothing"), null);
+	const click = openRelink();
+	assert.deepEqual(click, { prevented: 1, stopped: 1 }, "点插件按钮要阻止内核默认行为");
+	const form = relinkForm();
+	assert.ok(form !== null, "点完要弹窗");
+	assert.equal(form.props.title, "relink.title");
+	assert.equal(form.props.className, "dsm-relink-modal");
+	const { source, list, target, folder } = relinkSelects(form);
+	assert.equal(source.props.value, RELINK_OLD, "默认来源 = 最忙的那个已失效文件夹");
+	assert.deepEqual(childNodes(source).map((option) => option.props.value), ["__all", RELINK_OLD, ""], "全部 + 两个来源");
+	assert.equal(list.props.children.length, 2, "只列当前来源的两条");
+	assert.equal(target.props.value, "", "没有共同目标时不预选");
+	assert.equal(folder.props.children, "relink.noTargetPath");
+	const [cancelButton, confirmButton] = childNodes(form.props.footer);
+	assert.equal(cancelButton.props.children, "project.cancel");
+	assert.equal(confirmButton.props.disabled, true, "没选目标不能确认");
+	assert.equal(confirmButton.props.children, `relink.confirmCount|{"n":2}`);
+});
+
+await check("换目标文件夹 + 换来源：确认时只发当前来源的 id", async () => {
+	let form = relinkForm();
+	const { source, target } = relinkSelects(form);
+	target.props.onChange({ target: { value: RELINK_TARGET } });
+	form = relinkForm();
+	assert.equal(relinkSelects(form).target.props.value, RELINK_TARGET);
+	assert.equal(relinkSelects(form).folder.props.children, RELINK_TARGET);
+	assert.equal(childNodes(form.props.footer)[1].props.disabled, false, "选了目标就能确认");
+	relinkSelects(form).source.props.onChange({ target: { value: "__all" } });
+	form = relinkForm();
+	assert.equal(relinkSelects(form).list.props.children.length, 3, "全部来源时三条都在");
+	relinkSelects(form).source.props.onChange({ target: { value: RELINK_OLD } });
+	form = relinkForm();
+	assert.equal(relinkSelects(form).list.props.children.length, 2);
+	childNodes(form.props.footer)[1].props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.deepEqual(calls.relink, [{ sessionIds: ["o1", "o2"], targetPath: RELINK_TARGET }], "只发当前来源的两条");
+	assert.equal(relinkForm(), null, "成功后弹窗关闭");
+});
+
+await check("宿主失败：弹窗留着并显示错误；关掉失败注入后恢复", async () => {
+	openRelink();
+	relinkSelects(relinkForm()).target.props.onChange({ target: { value: RELINK_TARGET } });
+	relinkFailure = { ok: false, error: new Error("host offline") };
+	childNodes(relinkForm().props.footer)[1].props.onClick();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	const failed = relinkForm();
+	assert.ok(failed !== null, "失败时不能关掉弹窗");
+	const error = findByAttr(failed, "className", "dsm-error-text");
+	assert.ok(error !== void 0, "要显示错误行");
+	assert.equal(JSON.stringify(error.props.children).includes("host offline"), true);
+	relinkFailure = null;
+	childNodes(failed.props.footer)[0].props.onClick();
+	assert.equal(relinkForm(), null, "取消后关闭");
+});
+
+await check("没有滞留会话时按钮自己消失；卸载后 body 上不留监听", async () => {
+	delete rows.o1;
+	delete rows.o2;
+	delete rows.o3;
+	sessionsSnapshot.ids = ["s1"];
+	publishSessions();
+	assert.equal(collectRelinkButtons(relinkRows.map((entry) => entry.row)).length, 0, "没东西可链接就不该留按钮");
+	const instanceBody = globalThis.document.body;
+	assert.ok((instanceBody.listeners.click ?? []).length >= 1, "这一行按钮的捕获监听还在");
+	relinkInstance.unmount();
+	assert.deepEqual([...(instanceBody.listeners.click ?? [])], [], "卸载要摘掉捕获监听");
+	assert.equal(collectRelinkButtons(relinkRows.map((entry) => entry.row)).length, 0, "卸载后按钮也撤掉");
 	delete globalThis.localStorage;
 });
 

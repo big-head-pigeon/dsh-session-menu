@@ -5,8 +5,9 @@
  * not carry them). The catalog, the probing and the launch command are platform-specific.
  */
 import { execFile, spawn } from "node:child_process";
-import { access, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
+import { zstdCompressSync, zstdDecompressSync, constants as zstdConstants } from "node:zlib";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { TypertRemoteService } from "@deepseek-ai/dsh-typert-protocol";
 
@@ -575,6 +576,70 @@ function markRemoteMethod(prototype, method) {
   });
 }
 
+/** zstd frame magic number, little endian, as written by the persistence backends. */
+const ZSTD_MAGIC = 0xfd2fb528;
+
+/** Names a session log may have inside its directory (the compressed one is the default). */
+const SESSION_LOG_NAMES = ["session.v4.jsonl.zstd", "session.v4.jsonl"];
+
+/**
+ * Node only ships the zstd bindings on recent runtimes; relinking refuses cleanly instead of crashing when
+ * they are missing, so an older host keeps working.
+ */
+const HAS_ZSTD = typeof zstdDecompressSync === "function" && typeof zstdCompressSync === "function";
+
+/**
+ * The end offset of the zstd frame that starts at `start`, computed from the frame header and the block
+ * table (the same structure the jsonl reader walks). A session log is a concatenation of frames, so this is
+ * what lets the header frame be replaced while every later byte stays untouched.
+ *
+ * @param buffer - file contents.
+ * @param start - offset of the frame magic.
+ * @returns the offset just past the frame, or -1 when the bytes are not one complete frame.
+ */
+function zstdFrameEnd(buffer, start = 0) {
+  if (buffer.length - start < 9 || buffer.readUInt32LE(start) !== ZSTD_MAGIC) return -1;
+  let cursor = start + 4;
+  const descriptor = buffer[cursor];
+  cursor += 1;
+  const contentSizeFlag = descriptor >> 6;
+  const singleSegment = (descriptor >> 5) & 1;
+  const hasChecksum = (descriptor >> 2) & 1;
+  const dictionaryFlag = descriptor & 3;
+  /* Window descriptor (single-segment frames fold it into the content size), dictionary id, then the optional frame content size. */
+  if (singleSegment === 0) cursor += 1;
+  cursor += [0, 1, 2, 4][dictionaryFlag];
+  cursor += contentSizeFlag === 0 ? (singleSegment === 1 ? 1 : 0) : [0, 2, 4, 8][contentSizeFlag];
+  if (cursor > buffer.length) return -1;
+  for (;;) {
+    if (cursor + 3 > buffer.length) return -1;
+    const header = buffer[cursor] | (buffer[cursor + 1] << 8) | (buffer[cursor + 2] << 16);
+    cursor += 3;
+    const last = header & 1;
+    const type = (header >> 1) & 3;
+    const size = header >>> 3;
+    /* An RLE block stores its repeated byte once no matter how large the decoded block is. */
+    cursor += type === 1 ? 1 : size;
+    if (cursor > buffer.length) return -1;
+    if (last === 1) break;
+  }
+  if (hasChecksum === 1) cursor += 4;
+  return cursor <= buffer.length ? cursor : -1;
+}
+
+/**
+ * Serialize the same header with a different cwd.
+ *
+ * @param text - the original header line (JSON, possibly with its trailing newline).
+ * @param cwd - the new working directory.
+ * @returns the replacement line, newline included.
+ */
+function headerLineWithCwd(text, cwd) {
+  const parsed = JSON.parse(text);
+  parsed.cwd = cwd;
+  return `${JSON.stringify(parsed)}${text.endsWith("\n") ? "\n" : ""}`;
+}
+
 /**
  * Host service for permanent session deletion; the service key is also the wire namespace (client side
  * `ctx.remote.sessionMenu.*`).
@@ -1080,6 +1145,269 @@ class SessionMenuService extends TypertRemoteService {
    * not in the set.
    * @param id - session id.
    */
+  /**
+   * Relink sessions that fell into "未分组" back into a project (remote entry).
+   *
+   * The kernel groups a session into a workspace by its **stored header cwd**, so a session whose folder was
+   * renamed (or whose workspace registration was lost) can never be attached as long as that cwd differs
+   * from the workspace path. This is the missing "move session into workspace": the header frame of the log is
+   * rewritten to the target folder (the rest of the log stays byte-identical, and the previous cwd is kept in
+   * a small backup file next to it), the registry header index is refreshed for exactly those sessions, and
+   * each one is attached to the workspace that owns the target folder. A workspace is created for the folder
+   * when there is none yet, which is what makes "point these conversations at that project" a single step.
+   *
+   * Sessions that are live, already accounted or unreadable are left alone and reported as skipped/failed.
+   *
+   * @param sessionIds - ids of the stranded sessions.
+   * @param targetPath - existing directory the sessions should be moved to.
+   * @returns `{ ok, linked, skipped, failed, details, error }`; on failure there is an extra translatable
+   *          `code` (`session-ids-required` / `path-unverified` / `workspace-unavailable` /
+   *          `workspace-create-failed` / `relink-failed`).
+   */
+  async relinkSessions(sessionIds, targetPath) {
+    if (!Array.isArray(sessionIds)) return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "session-ids-required", error: "session ids are required" };
+    const ids = [...new Set(sessionIds.filter((value) => typeof value === "string" && value.trim() !== "").map((value) => value.trim()))].slice(0, BATCH_LIMIT);
+    if (ids.length === 0) return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "session-ids-required", error: "session ids are required" };
+    const target = await this.verifyWorkspacePath(targetPath);
+    if (target === void 0) return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "path-unverified", error: "the target folder is not an existing directory" };
+    const registry = this.ctx.workspaceRegistry;
+    if (registry === void 0 || typeof registry.create !== "function" || typeof registry.indexHeaders !== "function") {
+      return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "workspace-unavailable", error: "the workspace registry cannot relink sessions on this host" };
+    }
+    let entity;
+    try {
+      entity = await registry.create(target);
+    } catch (error) {
+      return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "workspace-create-failed", error: String(error?.message ?? error) };
+    }
+    if (entity === void 0 || typeof entity.attachSession !== "function") {
+      return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "workspace-unavailable", error: "the workspace registry cannot attach sessions on this host" };
+    }
+    /*
+     * The registry stores the canonical path (`realpath`), and `attachSession` compares the session header's
+     * cwd against exactly that. Rewrite to the canonical form too, otherwise a folder reached through a symlink
+     * would pass the existence check but fail every attach.
+     */
+    const destination = typeof entity.path === "string" && entity.path !== "" ? entity.path : target;
+    let accounted = new Set();
+    try {
+      for (const workspace of registry.list()) for (const id of workspace.record?.sessionIds ?? []) accounted.add(id);
+    } catch (_error) {
+      /* An unreadable ledger only costs an idempotent attach; every attach is harmless when the id is already there. */
+      accounted = new Set();
+    }
+    const pending = [];
+    const details = [];
+    let skipped = 0;
+    for (const id of ids) {
+      if (accounted.has(id)) {
+        skipped += 1;
+        continue;
+      }
+      if (this.ctx.sessions.get(id) !== void 0) {
+        /* A live session owns an open handle; rewriting its log under that handle would be lost at the next flush. */
+        details.push({ sessionId: id, reason: "running" });
+        skipped += 1;
+        continue;
+      }
+      let header;
+      try {
+        header = await this.coldHeader(id);
+      } catch (_error) {
+        header = void 0;
+      }
+      if (header === void 0 || typeof header.cwd !== "string" || header.cwd === "") {
+        details.push({ sessionId: id, reason: "unreadable" });
+        continue;
+      }
+      const nextHeader = { ...header, cwd: destination };
+      if (header.cwd === destination) {
+        pending.push({ id, header: nextHeader });
+        continue;
+      }
+      const file = await this.transcriptFile(header);
+      if (file === void 0) {
+        details.push({ sessionId: id, reason: "unverified-path" });
+        continue;
+      }
+      try {
+        await this.relinkTranscript(file, header, destination);
+        pending.push({ id, header: nextHeader });
+      } catch (error) {
+        details.push({ sessionId: id, reason: "rewrite-failed", message: String(error?.message ?? error) });
+      }
+    }
+    let linked = 0;
+    if (pending.length > 0) {
+      try {
+        /* Only these headers changed, so refreshing exactly them keeps every other mapping (live sessions included) intact. */
+        await registry.indexHeaders(pending.map((entry) => entry.header));
+      } catch (error) {
+        return { ok: false, linked: 0, skipped, failed: details.length + pending.length, details, code: "relink-failed", error: `the header index could not be refreshed: ${String(error?.message ?? error)}` };
+      }
+      for (const entry of pending) {
+        try {
+          await entity.attachSession(entry.id);
+          linked += 1;
+        } catch (error) {
+          details.push({ sessionId: entry.id, reason: "attach-failed", message: String(error?.message ?? error) });
+        }
+      }
+    }
+    const failed = details.filter((entry) => entry.reason !== "running").length;
+    if (linked === 0 && failed > 0) {
+      return { ok: false, linked, skipped, failed, details: details.slice(0, 8), code: "relink-failed", error: `${failed} session(s) could not be relinked` };
+    }
+    return { ok: failed === 0, linked, skipped, failed, details: details.slice(0, 8), error: failed > 0 ? `${failed} session(s) could not be relinked` : "" };
+  }
+
+  /**
+   * The log file of a cold session, verified to sit in a directory named after the session id.
+   *
+   * @param header - session header.
+   * @returns the absolute file path, or undefined.
+   */
+  async transcriptFile(header) {
+    let directory = this.transcriptDirectory(header);
+    if (directory === void 0) directory = await this.scanTranscriptDirectory(header);
+    if (directory === void 0 || basename(directory) !== header.id) return void 0;
+    for (const name of SESSION_LOG_NAMES) {
+      const candidate = join(directory, name);
+      try {
+        await access(candidate);
+        return candidate;
+      } catch (_error) {
+        /* Try the next layout name. */
+      }
+    }
+    return void 0;
+  }
+
+  /**
+   * Rewrite the header frame of one session log so that it carries a new cwd.
+   *
+   * The header is the first frame / first line, so everything after it is copied verbatim: a rewritten log
+   * stays a valid session log with the same events. The previous cwd goes into a tiny backup file next to the
+   * log, which is what makes this reversible without keeping a multi-megabyte copy.
+   *
+   * @param file - the session log path.
+   * @param header - the header before the change.
+   * @param cwd - the new working directory.
+   */
+  /**
+   * Move one session log to the storage folder that its new cwd names, then rewrite its header.
+   *
+   * The persistence layer derives the project folder from the header cwd, so a header rewritten inside the
+   * old folder leaves a log whose location denies its own content: the next boot rejects it as a corrupt
+   * session log and the workspace registry refuses to start. Both halves therefore have to happen together.
+   *
+   * @param file - the current log file.
+   * @param header - the stored header.
+   * @param cwd - the target folder.
+   * @returns the log path after the move.
+   */
+  async relinkTranscript(file, header, cwd) {
+    const sourceDir = dirname(file);
+    let targetPath;
+    try {
+      const located = this.ctx.sessionPersistence?.locate?.({ id: header.id, cwd });
+      if (typeof located?.path === "string" && located.path !== "") targetPath = located.path;
+    } catch (_error) {
+      targetPath = void 0;
+    }
+    if (targetPath === void 0) {
+      /* Without a locator the header rewrite still works; the caller reports the session as unverified. */
+      await this.rewriteSessionHeader(file, header, cwd);
+      return file;
+    }
+    const destinationDir = dirname(targetPath);
+    if (destinationDir === sourceDir) {
+      await this.rewriteSessionHeader(file, header, cwd);
+      return file;
+    }
+    const occupied = await stat(destinationDir).then(() => true, () => false);
+    if (occupied) throw new Error(`the destination session folder already exists: ${destinationDir}`);
+    await mkdir(dirname(destinationDir), { recursive: true });
+    await rename(sourceDir, destinationDir);
+    try {
+      await this.rewriteSessionHeader(targetPath, header, cwd);
+    } catch (error) {
+      /* Put the folder back: a half-relinked log would be rejected by the next boot. */
+      await rename(destinationDir, sourceDir).catch(() => void 0);
+      throw error;
+    }
+    await this.patchProjectionCache(dirname(dirname(sourceDir)), header.id, header.cwd, cwd);
+    return targetPath;
+  }
+
+  /**
+   * Point a session's projection cache entry at its new folder.
+   *
+   * The cache is identity-checked by `(formatVersion, createdAt, cwd, isSeeded)` only, so a stale cwd drops the
+   * cached rows - the displayed title included - even though the log still holds them. Rewriting the cached
+   * identity keeps the row named until the next fold. This is cosmetic: any failure leaves a cache miss.
+   *
+   * @param sessionsRoot - the persistence root (`<dsh home>/sessions`).
+   * @param id - session id.
+   * @param previousCwd - the cwd the cached record was folded under.
+   * @param cwd - the new cwd.
+   */
+  async patchProjectionCache(sessionsRoot, id, previousCwd, cwd) {
+    const file = join(dirname(sessionsRoot), "storages", "session_projcache", "sessions", `${id}.json`);
+    let parsed;
+    try {
+      parsed = JSON.parse(await readFile(file, "utf8"));
+    } catch (_error) {
+      return;
+    }
+    const record = parsed?.record;
+    if (record === void 0 || record.identity?.cwd !== previousCwd) return;
+    record.identity.cwd = cwd;
+    try {
+      const temporary = `${file}.relink-tmp`;
+      await writeFile(temporary, `${JSON.stringify(parsed)}\n`, "utf8");
+      await rename(temporary, file);
+    } catch (_error) {
+      /* The cached title is only a nicety; a cache miss must not fail the relink. */
+    }
+  }
+
+  async rewriteSessionHeader(file, header, cwd) {
+    const original = await readFile(file);
+    let next;
+    if (original.length >= 4 && original.readUInt32LE(0) === ZSTD_MAGIC) {
+      if (!HAS_ZSTD) throw new Error("this host runtime has no zstd support");
+      const end = zstdFrameEnd(original);
+      if (end < 0) throw new Error("the session log header frame is incomplete");
+      const line = headerLineWithCwd(zstdDecompressSync(original.subarray(0, end)).toString("utf8"), cwd);
+      /* The reader decodes every frame on its own, so a checksum-flagged frame of the same text is enough. */
+      const frame = zstdCompressSync(Buffer.from(line, "utf8"), { params: { [zstdConstants.ZSTD_c_checksumFlag]: 1 } });
+      next = Buffer.concat([frame, original.subarray(end)]);
+    } else {
+      const text = original.toString("utf8");
+      const breakAt = text.indexOf("\n");
+      if (breakAt < 0) throw new Error("the session log has no header line");
+      next = Buffer.from(`${headerLineWithCwd(text.slice(0, breakAt), cwd)}\n${text.slice(breakAt + 1)}`, "utf8");
+    }
+    const backup = `${file}.cwd-backup.json`;
+    const record = { sessionId: header.id, previousCwd: header.cwd, rewrittenAt: new Date().toISOString() };
+    await writeFile(backup, `${JSON.stringify(record)}\n`, "utf8");
+    const temporary = `${file}.relink-tmp`;
+    await writeFile(temporary, next);
+    await rename(temporary, file);
+    /* Read the header back: a log that cannot be read again is restored before the caller hears "linked". */
+    try {
+      const written = await readFile(file);
+      const verify = written.length >= 4 && written.readUInt32LE(0) === ZSTD_MAGIC
+        ? zstdDecompressSync(written.subarray(0, zstdFrameEnd(written))).toString("utf8")
+        : written.toString("utf8").split("\n", 1)[0];
+      if (JSON.parse(verify).cwd !== cwd) throw new Error("the rewritten header does not carry the new cwd");
+    } catch (error) {
+      await writeFile(file, original);
+      throw error;
+    }
+  }
+
   async forget(id) {
     for (const method of ["unarchiveSession", "unpinSession"]) {
       try {
@@ -1098,6 +1426,7 @@ markRemoteMethod(SessionMenuService.prototype, "workspaceApplications");
 markRemoteMethod(SessionMenuService.prototype, "openWorkspaceWith");
 markRemoteMethod(SessionMenuService.prototype, "writeExportFile");
 markRemoteMethod(SessionMenuService.prototype, "revealPath");
+markRemoteMethod(SessionMenuService.prototype, "relinkSessions");
 
 /** The host services this plugin needs. */
 export const inject = ["sessionProjections"];
