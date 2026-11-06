@@ -213,6 +213,12 @@ headless Chrome 的合成鼠标事件点不中「hover 才出现」的 ⋯；用
 最后取消置顶，置顶区消失、section 复原。置顶项目行量到 `JoiKIa_projectRow`（34px / padding 9px / font 14），
 folder 用 `dsw-icon-folder-open-regular`，shelf x=8 与工作区表头同列；「项目」小节头文字完整（不被 flex 压扁）。
 
+分组标题的折叠箭头（2026-11-06 补）：表头左边**不再**有三角。静止时 `header` 里没有可见箭头（工作区箭头按钮
+`opacity=0`）；用 `CSS.forcePseudoState` 强制 `[class*="sectionHeader"]:hover` 后，箭头按钮 `opacity=1`，
+它排在 `[class*="sectionLabel"]` 之后（实测 x=66，紧跟「工作区」二字）；置顶表头同理，强制 `.dsm-shelf-head:hover`
+后箭头 `opacity=1`、`transform` 是 45°（展开态 `⌄`）。注意 headless 下 `Input.dispatchMouseEvent` 不会触发 `:hover`，
+必须用 `CSS.forcePseudoState`。
+
 状态位（2026-11-06 补）：钉住项目后读 `.dsm-shelf-session .dsm-shelf-status`——每条会话行行首都有一格 16×20，
 有历史错误的会话显示红点且 `aria-label` 是「上次运行出错」，与内核行首的 `sidebar.session.row.leading` 一致。
 「运行中 → 转圈」「等你批准 → 黄点」两种状态由离线用例覆盖（临时实例跑不出模型回合，见 `docs/STATUS.md`）。
@@ -220,4 +226,7 @@ folder 用 `dsw-icon-folder-open-regular`，shelf x=8 与工作区表头同列�
 截图：`artifacts/pinned-shelf-rest.png`（静止态：工作区表头 → 置顶 → 置顶项目行 → 项目小节头 → 原生项目列表）、
 `artifacts/project-pinned-shelf.png`（悬停态：底色变浅、箭头替换文件夹、右边 ⋯）、
 `artifacts/pinned-shelf-menu.png`（⋯ 打开的六项菜单，紧贴按钮下方）、
-`artifacts/pinned-session.png`（单独钉住的会话行）。
+`artifacts/pinned-session.png`（单独钉住的会话行）、
+`artifacts/section-fold-rest.png`（静止：工作区/置顶左边没有三角）、
+`artifacts/section-fold-hover.png`（悬停「工作区」：文字右边出现 `⌄`）、
+`artifacts/shelf-head-hover.png`（悬停「置顶」：文字右边出现 `⌄`，下面就是置顶项目行）。

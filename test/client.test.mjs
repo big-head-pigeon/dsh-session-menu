@@ -3330,6 +3330,9 @@ await check("置顶区：钉住的项目搬进「置顶」，工作区里藏起�
 	const foldOf = (node) => node.querySelectorAll(".dsm-shelf-fold")[0];
 	assert.equal(caretOf(head).getAttribute("data-open"), "true", "展开时箭头朝下");
 	assert.ok(foldOf(head) !== void 0, "表头有折叠按钮");
+	const headFold = foldOf(head);
+	assert.equal(headFold.children[0].textContent, "shelf.title", "标题在左");
+	assert.equal(typeof headFold.children[1].getAttribute("data-open"), "string", "折叠箭头跟在标题右边（悬停才露出来）");
 	assert.equal(head.querySelectorAll(".dsm-shelf-title")[0].textContent, "shelf.title", "表头写着「置顶」");
 	assert.equal(head.querySelectorAll(".dsm-shelf-action").length, 0, "表头干干净净：只有一个折叠箭头，没有排序入口");
 	const classes = [];

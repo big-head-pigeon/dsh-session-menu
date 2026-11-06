@@ -539,6 +539,14 @@ window.__ModuleLoader__.load({
 			`.dsm-shelf-chevron{display:inline-block;flex:none;width:12px;height:12px;background:currentColor;-webkit-mask:${SHELF_CARET_ICON} center/contain no-repeat;mask:${SHELF_CARET_ICON} center/contain no-repeat;transition:transform .15s var(--ds-ease-in-out)}`,
 			'.dsm-shelf-chevron[data-open="true"]{transform:rotate(90deg)}',
 			'.dsm-shelf-title{flex:none;min-width:0}',
+			// The section chevron only shows while the header is hovered, like the reference grouping header.
+			'.dsm-shelf-head .dsm-shelf-chevron{width:6px;height:6px;background:none;-webkit-mask:none;mask:none;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);opacity:0;transition:opacity .12s var(--ds-ease-in-out),transform .15s var(--ds-ease-in-out)}',
+			'.dsm-shelf-head .dsm-shelf-chevron[data-open="true"]{transform:rotate(45deg)}',
+			'.dsm-shelf-head:hover .dsm-shelf-chevron,.dsm-shelf-head:focus-within .dsm-shelf-chevron{opacity:1}',
+			'.dsm-shelf-section-fold{display:inline-flex;flex:none;align-items:center;justify-content:center;width:16px;height:18px;padding:0;border:0;background:none;color:var(--dsw-alias-label-caption);cursor:pointer;opacity:0;transition:opacity .12s var(--ds-ease-in-out)}',
+			'.dsm-shelf-section-fold:focus-visible,[class*="sectionHeader"]:hover .dsm-shelf-section-fold,[class*="sectionHeader"]:focus-within .dsm-shelf-section-fold{opacity:1}',
+			'.dsm-shelf-section-chevron{display:block;flex:none;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s var(--ds-ease-in-out)}',
+			'.dsm-shelf-section-chevron[data-open="true"]{transform:rotate(45deg)}',
 			'.dsm-shelf-group{display:flex;flex-direction:column;gap:1px}',
 
 			'.dsm-shelf-row{display:flex;align-items:center;gap:2px;border-radius:var(--dsw-radius-md)}',
@@ -4209,8 +4217,8 @@ window.__ModuleLoader__.load({
 			fold.setAttribute("aria-label", shelfState.collapsed ? t("shelf.unfold") : t("shelf.fold"));
 			const caret = shelfElement("span", `${SHELF_PREFIX}-chevron`);
 			caret.setAttribute("data-open", shelfState.collapsed ? "false" : "true");
-			fold.appendChild(caret);
 			fold.appendChild(shelfElement("span", `${SHELF_PREFIX}-title`, t("shelf.title")));
+			fold.appendChild(caret);
 			fold.addEventListener("click", () => setShelfCollapsed(!shelfState.collapsed));
 			head.appendChild(fold);
 			root.appendChild(head);
@@ -4272,18 +4280,20 @@ window.__ModuleLoader__.load({
 			if (root === null || header === null || typeof header.insertBefore !== "function") return;
 			let button = typeof header.querySelector === "function" ? header.querySelector(`[${SECTION_FOLD_MARKER}]`) : null;
 			if (button === null) {
-				button = shelfElement("button", `${SHELF_PREFIX}-fold`);
+				button = shelfElement("button", `${SHELF_PREFIX}-section-fold`);
 				button.setAttribute("type", "button");
 				button.setAttribute(SECTION_FOLD_MARKER, "true");
-				const caret = shelfElement("span", `${SHELF_PREFIX}-chevron`);
+				const caret = shelfElement("span", `${SHELF_PREFIX}-section-chevron`);
 				caret.setAttribute("data-open", shelfState.workspacesCollapsed ? "false" : "true");
 				button.appendChild(caret);
 				button.addEventListener("click", () => setWorkspacesCollapsed(!shelfState.workspacesCollapsed));
-				header.insertBefore(button, header.firstChild ?? null);
+				const label = typeof header.querySelector === "function" ? header.querySelector('[class*="sectionLabel"]') : null;
+				if (label !== null && typeof label.insertAdjacentElement === "function") label.insertAdjacentElement("afterend", button);
+				else header.appendChild(button);
 			}
 			button.setAttribute("aria-label", shelfState.workspacesCollapsed ? t("shelf.unfoldWorkspaces") : t("shelf.foldWorkspaces"));
 			button.setAttribute("title", button.getAttribute("aria-label"));
-			const caret = typeof button.querySelector === "function" ? button.querySelector(`.${SHELF_PREFIX}-chevron`) : null;
+			const caret = typeof button.querySelector === "function" ? button.querySelector(`.${SHELF_PREFIX}-section-chevron`) : null;
 			if (caret !== null) caret.setAttribute("data-open", shelfState.workspacesCollapsed ? "false" : "true");
 			const list = typeof root.querySelector === "function" ? root.querySelector('[class*="listArea"]') : null;
 			if (list !== null && typeof list.style === "object") list.style.display = shelfState.workspacesCollapsed ? "none" : "";

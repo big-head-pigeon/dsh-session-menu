@@ -341,7 +341,7 @@ P2/P3 要用的三份契约已按**运行中的宿主**核对过一遍（`cordis
   装不出「置顶 / 工作区」两段结构。
 - 0.2.2 的侧边栏：唯一 `[class*="sectionHeader"]` 是工作区表头（搜索 / 视图 / 新建），父节点是浏览器 root；
   root 里 `[role="tree"]` 的每个孩子是一个 `[class*="groupSection"]`，包着项目行与会话行 —— 隐藏整个项目 = 隐藏这个容器。
-- 表头里没有折叠控件，所以折叠「工作区」= 插件在表头最前面插一个箭头 + 把表头后面的 `[class*="listArea"]` 收起。
+- 表头里没有折叠控件，所以折叠「工作区」= 插件在 `[class*="sectionLabel"]` 之后插一个 16×18 的箭头按钮（默认 `opacity:0`，表头 `:hover`/`:focus-within` 才显示），并把表头后面的 `[class*="listArea"]` 收起；置顶表头同理，箭头排在「置顶」文字右边。
 - 置顶区用命令式 DOM 渲染（seed 包里没有 portal）：`shelfSignature` 只含折叠位 + 项目/会话 id + 展开位，
   避免 MutationObserver 因为自己插入节点而反复重建；同步整体包 try/catch，侧边栏改结构也不能把插件其它功能带崩。
 - 打开置顶里的会话优先走 `ctx.get("uiWorkspace").openSession(id)`（`UiWorkspaceService`），拿不到服务时退回点内核隐藏行。
