@@ -309,6 +309,31 @@ P2/P3 要用的三份契约已按**运行中的宿主**核对过一遍（`cordis
 - **设为主要**：目标路径上已有空登记（0 个会话）时直接接管；旧登记仍占着项目名时先把它改成 `原名（旧）`，再改新登记，
   失败时改回去；`create` 返回的恰好是当前项目时（符号链接指向自己）直接关弹窗，绝不再走删除。
 
+### 4.7 设置导航图标（2026-11-06）：从改 DOM 换成公开插槽
+
+0.2.2 之前内核不给外部设置分区发图标：`settings.section` 的注册只认 `{id, order, label}`，导航行的图标由
+`navIcon(id)` 的封闭表决定，表里没有的 id 一律给齿轮。插件当时的做法是「按本地化标题找到那个导航按钮，打标记
+`data-dsh-session-menu-settings-nav`，再用 CSS 藏掉它的 `<svg>`、用 `::before` 加自己的图标」。
+
+0.2.2 的结构变了：图标被包进 `span.navIcon` 里（`button.navCell > [span.navIcon > svg, span.navLabel]`），
+`[标记] > svg` 不再命中 → 齿轮留着、`::before` 又加一个 → 两个图标叠在一起。同时内核新增了公开插槽
+`settings.section.icon`（`{kind:"list", scope:"root", inline:true}`，owner props `{size, active}`，
+**注册 id 必须等于设置分区的 id**，没有注册时才退回 `navIcon(id)` 的默认齿轮）。
+
+现在的实现：`client.js` 注册 `{name:"settings.section.icon", id:"session-menu", order:30}` →
+`SettingsNavIcon({size})` 渲染 `span.dsm-settings-nav-glyph`（mask 图标，`size` 缺省 16）；
+标记、`::before`、`markSettingsNav` 全部删掉。注意注册顺序：`settings.section` 必须排在前面，
+否则测试里按 id 找第一条会先命中图标。
+
+兼容：旧内核（0.2.0-rc.2 / 0.2.1-rc.x）根本没有这个插槽，`slots.inject` 对「还没人声明的键」是等待而不是报错，
+所以回调不会执行、导航行保持内置齿轮 —— 丢的只是自定义图标，菜单项照常。`test/compat.test.mjs` 用
+`OPTIONAL_SLOTS` 白名单表达这件事：可选插槽要求「至少一个内核里声明过」，必需插槽仍旧要求每个内核都有。
+
+另注：同类叠图标还出现在 专家（`@michengai/dsh-agency-agents`）、技能（`@michengai/dsh-skills-manager`）、
+插件市场（`dshmarket`）、通用设置侧（`dsh-better-sidebar`）——它们装的是同一个旧写法（`data-aag-nav-icon` /
+`data-dssm-nav-icon` / `data-dsh-market-nav-icon` / `data-dsh-better-sidebar-settings-nav` + `> svg{display:none}`），
+不在本插件范围内，要各自修。
+
 ## 5. 分期与验收
 
 | 阶段 | 内容 | 验收 | 状态 |

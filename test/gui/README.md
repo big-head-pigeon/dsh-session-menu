@@ -189,3 +189,13 @@ headless Chrome 的合成鼠标事件点不中「hover 才出现」的 ⋯；用
 
 搬目录 + 改头帧之后冷启动过（`corrupt session log` 不再出现），`storages/workspace.json` 里目标项目的
 `sessionIds` 含这条会话，`sessions/<新段落>/<id>/` 下有 `<日志>.cwd-backup.json`。
+
+## 设置导航图标（2026-11-06，无头 Chrome 自动核）
+
+这次是脚本化的：新建一份 `DSH_HOME`（`profiles/web` 里 `link:` 本仓库、`cordis.patch.yml` 打开插件）→
+`dsh web --no-open --port 6827` → headless Chrome（`--headless=new --no-sandbox --remote-debugging-port`）通过 CDP
+打开 token 链接 → 关掉首启弹窗 → 点「账号菜单 → 设置」→ 读 `button` 里含「会话菜单」的那一行。
+
+断言（实际返回）：`navIcon` 里只有一个 `span.dsm-settings-nav-glyph`（16px、`display: block`），整行 `<svg>` 数量为 0。
+截图：`artifacts/settings-nav-glyph.png`（设置面板左侧，`会话菜单` 行只有列表图标，齿轮不再叠加）。
+脚本是一次性的，没有入库；要重跑就照上面五步。

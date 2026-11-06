@@ -412,8 +412,8 @@ window.__ModuleLoader__.load({
 			"close": "Close"
 		};
 
-		/** Marks this plugin's own row in the settings nav; the "Settings nav icon" region explains why a marker is needed at all. */
-		const SETTINGS_NAV_MARKER = "data-dsh-session-menu-settings-nav";
+		/** Class of this plugin's own settings-nav glyph; the section contributes it through `settings.section.icon`. */
+		const SETTINGS_NAV_GLYPH_CLASS = "dsm-settings-nav-glyph";
 
 		/** The plugin icon (icon.svg: three session rows plus the trailing dots) as a single-colour CSS mask — only the alpha channel is used, the colour comes from currentColor. */
 		const SETTINGS_NAV_ICON = "url(\"data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20x='3.5'%20y='6.8'%20width='17'%20height='2.8'%20rx='1.4'%20fill='%23000'/%3E%3Crect%20x='3.5'%20y='14.6'%20width='17'%20height='2.8'%20rx='1.4'%20fill='%23000'/%3E%3Crect%20x='3.5'%20y='22.4'%20width='10.5'%20height='2.8'%20rx='1.4'%20fill='%23000'/%3E%3Ccircle%20cx='26'%20cy='8.2'%20r='1.9'%20fill='%23000'/%3E%3Ccircle%20cx='26'%20cy='16'%20r='1.9'%20fill='%23000'/%3E%3Ccircle%20cx='26'%20cy='23.8'%20r='1.9'%20fill='%23000'/%3E%3C/svg%3E\")";
@@ -550,9 +550,8 @@ window.__ModuleLoader__.load({
 			'.dsm-selection-primary{color:var(--dsw-alias-state-business-primary);font-weight:600;white-space:nowrap}',
 			'.dsm-selection-rule{flex:none;width:1px;height:18px;background:var(--dsw-alias-border-l2)}',
 			'.dsm-selection-error{flex-basis:100%;color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px;overflow-wrap:anywhere}',
-			// The settings-nav glyph is picked upstream from a closed list of built-in section ids, so this plugin's own row is marked (see markSettingsNav) and the fallback gear is replaced here.
-			`[${SETTINGS_NAV_MARKER}]>svg{display:none}`,
-			`[${SETTINGS_NAV_MARKER}]::before{display:block;flex:none;width:16px;height:16px;background:currentColor;content:"";-webkit-mask:${SETTINGS_NAV_ICON} center/16px 16px no-repeat}`
+			// The settings nav renders this plugin's own glyph through the `settings.section.icon` slot (see SettingsNavIcon); the mask keeps it a currentColor shape so hover and selection tint it like the shipped icons.
+			`.${SETTINGS_NAV_GLYPH_CLASS}{display:block;flex:none;background:currentColor;-webkit-mask:${SETTINGS_NAV_ICON} center/contain no-repeat;mask:${SETTINGS_NAV_ICON} center/contain no-repeat}`
 		].join("\n");
 
 		// #region Unread mark storage
@@ -1474,51 +1473,25 @@ window.__ModuleLoader__.load({
 
 		// #region Settings nav icon
 		/**
-		 * Mark the settings-nav button that carries this plugin's label, so the CSS above can swap the
-		 * fallback gear for the plugin icon.
+		 * Navigation glyph for this plugin's own settings section.
 		 *
-		 * DSH 0.1.x reads only `id`, `order` and `label` from a `settings.section` registration and
-		 * chooses the glyph inside the settings shell from a closed list of built-in ids (`navIcon()` in
-		 * @deepseek-ai/dsh-client-ui-settings-general), where every unknown id falls back to the gear.
-		 * Until that public contract grows an icon field, the row is recognised here after the dialog
-		 * mounts, by the visible text of the same localized label the section registers. The marker owns
-		 * no shell structure and is removed on fiber disposal, so the adaptation stays HMR-safe.
+		 * DSH 0.2.2 declares the list slot `settings.section.icon` (root scope, inline): an entry is
+		 * addressed by the id of the `settings.section` it belongs to, the shell keeps owning the button
+		 * and the label, and a section without an entry keeps the shipped glyph. Contributing here
+		 * therefore replaces the fallback gear instead of stacking a second glyph beside it — the
+		 * DOM-marker plus `::before` workaround this plugin used on 0.2.1 is gone.
 		 *
-		 * A label that matches nothing is the normal case before the dialog opens: then nothing is marked
-		 * and nothing happens.
-		 *
-		 * @param label - locale-aware label resolver, i.e. the same value the section registration returns for `label`.
-		 * @returns a cleanup function that disconnects the observer and removes every marker this call set.
+		 * @param props.size - square edge in pixels requested by the settings nav row.
+		 * @param props.active - whether the settings row is the selected one; the glyph only uses currentColor, so it follows the shell.
+		 * @returns the plugin glyph as a single-colour mask box.
 		 */
-		function markSettingsNav(label) {
-			if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return () => {};
-			if (document.body === void 0 || document.body === null) return () => {};
-			let disposed = false;
-			const sync = () => {
-				if (disposed) return;
-				let buttons;
-				try {
-					buttons = document.querySelectorAll('[role="dialog"] nav button');
-				} catch (_error) {
-					return;
-				}
-				const current = String(label() ?? "").trim();
-				for (const button of buttons) {
-					if (current.length > 0 && button.textContent?.trim() === current) button.setAttribute(SETTINGS_NAV_MARKER, "");
-					else button.removeAttribute(SETTINGS_NAV_MARKER);
-				}
-			};
-			sync();
-			/* The dialog mounts, unmounts and re-renders (language switches included) long after this effect runs, so the marker follows the DOM. */
-			const observer = typeof MutationObserver === "function" ? new MutationObserver(sync) : null;
-			if (observer !== null) observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-			return () => {
-				disposed = true;
-				if (observer !== null) observer.disconnect();
-				document.querySelectorAll(`[${SETTINGS_NAV_MARKER}]`).forEach((element) => {
-					element.removeAttribute(SETTINGS_NAV_MARKER);
-				});
-			};
+		function SettingsNavIcon({ size }) {
+			const edge = typeof size === "number" && size > 0 ? size : 16;
+			return h("span", {
+				className: SETTINGS_NAV_GLYPH_CLASS,
+				"aria-hidden": "true",
+				style: { width: `${edge}px`, height: `${edge}px` }
+			});
 		}
 		// #endregion
 
@@ -5734,10 +5707,6 @@ window.__ModuleLoader__.load({
 				}, SessionRowLeadingMark);
 			});
 
-			/* The nav row shows the same text the section registers as `label`, so both resolve through the one dictionary key (no new key, no hard-coded title). */
-			const settingsLabel = () => (typeof ctx.locale?.bind === "function" ? ctx.locale.bind(NS)("settings.title") : "");
-			ctx.effect(() => markSettingsNav(settingsLabel), `${PKG}: settings nav icon`);
-
 			ctx.slots.inject("settings.section", function* () {
 				return ctx.slots.register({
 					name: "settings.section",
@@ -5746,6 +5715,16 @@ window.__ModuleLoader__.load({
 					label: () => ctx.locale.bind(NS)("settings.title"),
 					locale: NS
 				}, SettingsSection);
+			});
+
+			/* Registered after the section so `settings.section` stays the first entry carrying this id. */
+			ctx.slots.inject("settings.section.icon", function* () {
+				return ctx.slots.register({
+					name: "settings.section.icon",
+					id: "session-menu",
+					order: 30,
+					locale: NS
+				}, SettingsNavIcon);
 			});
 		}
 		// #endregion

@@ -337,12 +337,27 @@ check("从 client.js 读出用到的原语", primitiveUses.length > 0, "正则�
 check("从 client.js 读出注册的插槽", slotUses.length > 0, "正则没匹配到 ctx.slots.inject(...) —— 自检本身失效了");
 console.log(`  symbols: ${slotUses.length} slots, ${primitiveUses.length} primitives`);
 
+/**
+ * 装饰性插槽：内核只在部分版本声明它。`slots.inject` 对「还没人声明的键」是等待而不是报错，
+ * 所以旧内核里回调根本不执行，导航行保持内置齿轮 —— 丢的只是自定义图标，菜单项不会消失。
+ * 这里的白名单只放这种插槽；必需插槽仍旧要求每个内核里都有。
+ */
+const OPTIONAL_SLOTS = new Map([
+	["settings.section.icon", "0.2.2 才声明；旧内核里回调不执行，设置行保持内置齿轮"],
+]);
+/** 每个可选插槽在至少一个内核里存在过没有 —— 防止把拼错的键名当成「可选」蒙混过去。 */
+const optionalSeen = new Map([...OPTIONAL_SLOTS.keys()].map((slot) => [slot, false]));
+
 for (const kernel of kernels) {
 	if (!kernel.asar) continue;
 	// Slot names are kernel-owned strings, so a hit anywhere in the archive counts.
 	const slotHits = scanAsar(kernel.asar, slotUses);
 	for (const slot of slotUses) {
 		const owners = [...slotHits.get(slot).keys()].filter((owner) => owner !== "(asar root)");
+		if (OPTIONAL_SLOTS.has(slot)) {
+			if (owners.length > 0) optionalSeen.set(slot, true);
+			continue;
+		}
 		check(
 			`插槽还在: ${slot} @ ${kernel.app}`,
 			owners.length > 0,
@@ -362,6 +377,14 @@ for (const kernel of kernels) {
 			`内核的客户端 UI 层里已经没人用这个名字了，客户端渲染很可能抛错`,
 		);
 	}
+}
+
+for (const [slot, reason] of OPTIONAL_SLOTS) {
+	check(
+		`可选插槽至少有一个内核声明它: ${slot}`,
+		optionalSeen.get(slot) === true,
+		`所有内核里都找不到这个键（${reason}）—— 多半是拼错了，或者内核把它改名了`,
+	);
 }
 
 /* ---------------------------------------------------------------- report */

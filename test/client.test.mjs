@@ -258,10 +258,6 @@ workspaceSection.appendChild(headerRow);
 let visibleSessionRows = [];
 /** 当前 DOM 里渲染出来的项目行（`data-row-key="workspace:<id>"`），项目菜单用例里直接换。 */
 let visibleWorkspaceRows = [];
-/** 设置对话框导航行（`[role="dialog"] nav button`）：导航图标标记只认这些按钮，测试里直接换。 */
-let settingsNavButtons = [];
-/** 导航图标标记属性：与 client.js 的 SETTINGS_NAV_MARKER 逐字一致。 */
-const NAV_MARKER = "data-dsh-session-menu-settings-nav";
 let headerPresent = true;
 
 /** The row checkbox (item 4): only rows carrying `data-chat-flow-kind` get one. */
@@ -283,7 +279,6 @@ globalThis.document = {
 		if (selector.includes("workspace:")) return visibleWorkspaceRows;
 		if (selector.includes("data-row-key")) return visibleSessionRows;
 		if (selector.includes('[role="dialog"]')) return settingsNavButtons;
-		if (selector.includes(NAV_MARKER)) return settingsNavButtons.filter((button) => button.getAttribute(NAV_MARKER) !== null);
 		if (selector.includes("data-chat-flow-kind")) return transcriptRows;
 		if (selector.includes("dsm-relink-button")) return collectRelinkButtons(visibleWorkspaceRows);
 		return [];
@@ -744,6 +739,7 @@ await check("插槽 / id / order 与设计一致", async () => {
 	const table = registrations.map((entry) => `${entry.name}#${entry.id}@${entry.order}`).sort();
 	assert.deepEqual(table, [
 		"settings.section#session-menu@30",
+		"settings.section.icon#session-menu@30",
 		"shell.overlay#session-menu-delete-dialog@60",
 		"shell.overlay#session-menu-export-dialog@62",
 		"shell.overlay#session-menu-export-result@63",
@@ -828,7 +824,7 @@ await check("设置面板文案就是定好的那张表：十项开关各一条�
 		assert.equal(en[dropped], void 0, `${dropped} 不该再留在英文包里`);
 	}
 });
-await check("effect 覆盖样式 / 文案 / 插槽 / 已读 / remote / 标题行按钮 / 消息选择 / 设置导航图标", async () => {
+await check("effect 覆盖样式 / 文案 / 插槽 / 已读 / remote / 标题行按钮 / 消息选择", async () => {
 	assert.deepEqual(effects, [
 		`${PKG}: style`,
 		`${PKG}: dictionaries`,
@@ -838,8 +834,7 @@ await check("effect 覆盖样式 / 文案 / 插槽 / 已读 / remote / 标题行
 		`${PKG}: header button`,
 		`${PKG}: message selection`,
 		`${PKG}: project menu`,
-		`${PKG}: relink button`,
-		`${PKG}: settings nav icon`
+		`${PKG}: relink button`
 	]);
 	assert.equal(calls.mounted, 1);
 });
@@ -1748,40 +1743,22 @@ await check("十项全都长了一行说明，一行不少；整页不再有顶�
 	}
 });
 
-console.log("# 7. 设置导航图标（按标题认行、打标记、卸载清干净）");
+console.log("# 7. 设置导航图标（走公开的 settings.section.icon 插槽）");
 
-/** Fake settings-nav row; the real button's text is the glyph plus the localized label. */
-const navButton = (text) => {
-	const button = new FakeNode("button");
-	button.textContent = text;
-	return button;
-};
-
-await check("只给标题等于当前语言 label 的那一行打标记，顺手清掉别人身上的标记", async () => {
-	settingsNavButtons = [navButton("账号"), navButton("settings.title"), navButton("技能")];
-	settingsNavButtons[0].setAttribute(NAV_MARKER, "");
+await check("图标注册在 settings.section.icon 上，id 与设置区一致，按 size 出方块", async () => {
 	const instance = await bootInstance();
-	assert.equal(settingsNavButtons[1].getAttribute(NAV_MARKER), "", "标题匹配的那一行应被打上标记");
-	assert.equal(settingsNavButtons[0].getAttribute(NAV_MARKER), null, "标题不匹配的行不许留标记");
-	assert.equal(settingsNavButtons[2].getAttribute(NAV_MARKER), null, "认不出自己那行时也不能乱标记");
+	const entry = instance.registrations.find((item) => item.name === "settings.section.icon");
+	assert.ok(entry !== void 0, "应注册 settings.section.icon，而不是改 DOM");
+	assert.equal(entry.id, "session-menu", "id 必须等于设置区的 id，内核按它配对");
+	assert.equal(entry.order, 30, "顺序跟随设置区");
+	assert.equal(typeof entry.Component, "function", "要交出图标组件");
+	const icon = entry.Component({ size: 18, active: true });
+	assert.equal(icon.props.className, "dsm-settings-nav-glyph");
+	assert.equal(icon.props["aria-hidden"], "true");
+	assert.deepEqual(icon.props.style, { width: "18px", height: "18px" }, "尺寸跟随内核给的 size");
+	const fallback = entry.Component({});
+	assert.deepEqual(fallback.props.style, { width: "16px", height: "16px" }, "没给 size 时退回 16px");
 	instance.unmount();
-	assert.equal(settingsNavButtons[1].getAttribute(NAV_MARKER), null, "卸载后标记要摘干净");
-	settingsNavButtons = [];
-});
-await check("没有 MutationObserver 时不抛错，而且仍按当前 DOM 同步一次", async () => {
-	settingsNavButtons = [navButton("settings.title")];
-	const saved = globalThis.MutationObserver;
-	delete globalThis.MutationObserver;
-	let instance;
-	try {
-		instance = await bootInstance();
-	} finally {
-		globalThis.MutationObserver = saved;
-	}
-	assert.equal(settingsNavButtons[0].getAttribute(NAV_MARKER), "", "没有观察器也要先同步一次");
-	instance.unmount();
-	assert.equal(settingsNavButtons[0].getAttribute(NAV_MARKER), null, "卸载后标记要摘干净");
-	settingsNavButtons = [];
 });
 
 console.log("# 8. 二级开关（可展开的分组）");
