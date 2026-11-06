@@ -85,13 +85,12 @@ window.__ModuleLoader__.load({
 			"settings.projectMenu.hint": "把项目行右侧的 ⋯ 换成置顶、编辑项目、归档与移除，并管理额外的源文件夹。",
 			"shelf.title": "置顶",
 			"shelf.untitled": "未命名会话",
-			"shelf.now": "刚刚",
-			"shelf.minutes": "{n} 分钟",
-			"shelf.hours": "{n} 小时",
-			"shelf.days": "{n} 天",
 			"shelf.actions": "项目操作",
 			"shelf.actionsNamed": "{name}的更多操作",
 			"shelf.unpin": "取消置顶",
+			"shelf.sort": "置顶排序",
+			"shelf.sortRecent": "最近更新",
+			"shelf.sortManual": "手动排序",
 			"shelf.foldWorkspaces": "折叠工作区",
 			"shelf.unfoldWorkspaces": "展开工作区",
 			"relink.button": "重新链接未分组的会话",
@@ -288,13 +287,12 @@ window.__ModuleLoader__.load({
 			"settings.projectMenu.hint": "Turns the ⋯ on a project row into pin, edit project, archive and remove, and manages extra source folders.",
 			"shelf.title": "Pinned",
 			"shelf.untitled": "Untitled session",
-			"shelf.now": "just now",
-			"shelf.minutes": "{n} min",
-			"shelf.hours": "{n} h",
-			"shelf.days": "{n} d",
 			"shelf.actions": "Project actions",
 			"shelf.actionsNamed": "More actions for {name}",
 			"shelf.unpin": "Unpin session",
+			"shelf.sort": "Pinned order",
+			"shelf.sortRecent": "Recently updated",
+			"shelf.sortManual": "Manual order",
 			"shelf.foldWorkspaces": "Collapse workspaces",
 			"shelf.unfoldWorkspaces": "Expand workspaces",
 			"relink.button": "Relink ungrouped sessions",
@@ -447,7 +445,6 @@ window.__ModuleLoader__.load({
 		/** Shelf pin mask. */
 		const SHELF_MORE_ICON = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='3' cy='8' r='1.4'/><circle cx='8' cy='8' r='1.4'/><circle cx='13' cy='8' r='1.4'/></svg>")}")`;
 		const SHELF_UNPIN_ICON = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round'><path d='M6 2h4M7 2v4L4 9v1h8v-1l-3-3V2M8 10v4'/><path d='M2 14L14 2'/></svg>")}")`;
-		const SHELF_PIN_ICON = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='currentColor'><path d='M8.6 1.6a1.1 1.1 0 0 1 1.6 0l4.2 4.2a1.1 1.1 0 0 1-.3 1.8l-1.9.7-3 3-.3 2.1a1 1 0 0 1-1.7.5L3.6 10l-2 2-.9-.9 2-2-3.8-3.8a1 1 0 0 1 .5-1.7l2.1-.3 3-3 .7-1.9a1.1 1.1 0 0 1 .3-.4Z'/></svg>")}")`;
 
 		/** Plugin styles injected once; class names all use the dsm- prefix to avoid clashing with other plugins. */
 		const STYLE = [
@@ -476,6 +473,8 @@ window.__ModuleLoader__.load({
 			'.dsm-submenu-bridge{position:fixed;z-index:1100}',
 			'.dsm-project-backdrop{position:fixed;inset:0;z-index:1102;background:transparent}',
 			'.dsm-project-menu{position:fixed;z-index:1103;min-width:196px;max-width:min(320px,calc(100vw - 16px));padding:4px}',
+			// Unchecked rows keep the icon column so both labels stay aligned under the check mark.
+			'.dsm-project-menu-blank{display:inline-block;flex:none;width:16px;height:16px}',
 			'.dsm-project-pin{display:inline-block;flex:none;width:12px;height:12px;margin:0 4px 0 0;vertical-align:-1px;background:var(--dsw-alias-state-business-primary);-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M9.6 1.2 14.8 6.4a.9.9 0 0 1-.5 1.5l-1.9.3-2.7 2.7.2 1.6a.6.6 0 0 1-1 .5L5.6 9.7l-2.6 2.6a.7.7 0 1 1-1-1l2.6-2.6L1.3 5.4a.6.6 0 0 1 .5-1l1.6.2 2.7-2.7.3-1.9a.9.9 0 0 1 1.5-.5z%27/%3E%3C/svg%3E");-webkit-mask-size:12px 12px;-webkit-mask-position:center;-webkit-mask-repeat:no-repeat;mask-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M9.6 1.2 14.8 6.4a.9.9 0 0 1-.5 1.5l-1.9.3-2.7 2.7.2 1.6a.6.6 0 0 1-1 .5L5.6 9.7l-2.6 2.6a.7.7 0 1 1-1-1l2.6-2.6L1.3 5.4a.6.6 0 0 1 .5-1l1.6.2 2.7-2.7.3-1.9a.9.9 0 0 1 1.5-.5z%27/%3E%3C/svg%3E");mask-size:12px 12px;mask-position:center;mask-repeat:no-repeat}',
 			'[data-session-menu-project-menu="true"]{background:var(--dsw-alias-interactive-bg-hover);border-radius:var(--dsw-radius-md)}',
 			'[data-session-menu-project-menu="true"] [class*="rowActions"]{opacity:1}',
@@ -508,32 +507,35 @@ window.__ModuleLoader__.load({
 			'.dsm-relink-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px;color:var(--dsw-alias-label-primary)}',
 			'.dsm-relink-path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
 			'.dsm-relink-empty{padding:10px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
-			'.dsm-shelf{display:flex;flex-direction:column;gap:1px;padding:6px 8px 8px;border-bottom:.5px solid var(--dsw-alias-border-l2)}',
-			'.dsm-shelf-head{display:flex;align-items:center;gap:6px;min-height:24px;padding:0 4px;border:0;border-radius:var(--dsw-radius-sm);background:none;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;text-align:left}',
+			'.dsm-shelf{display:flex;flex-direction:column;gap:1px;padding:6px 0 8px;border-bottom:.5px solid var(--dsw-alias-border-l2)}',
+			'.dsm-shelf-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;padding:0 12px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}',
 			'.dsm-shelf-head:hover{color:var(--dsw-alias-label-secondary)}',
-			'.dsm-shelf-fold{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin:0 6px 0 0;padding:0;border:0;border-radius:4px;background:none;color:var(--dsw-alias-label-caption);cursor:pointer}',
-			'.dsm-shelf-fold:hover{color:var(--dsw-alias-label-secondary)}',
+			'.dsm-shelf-fold{display:inline-flex;align-items:center;gap:4px;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}',
+			// The caret and the ⋯ only appear while the header is hovered or focused, the way the sidebar treats its own section rows.
+			'.dsm-shelf-head .dsm-shelf-chevron,.dsm-shelf-head .dsm-shelf-action{opacity:0;transition:opacity .12s var(--ds-ease-in-out)}',
+			'.dsm-shelf-head:hover .dsm-shelf-chevron,.dsm-shelf-head:hover .dsm-shelf-action,.dsm-shelf-head:focus-within .dsm-shelf-chevron,.dsm-shelf-head:focus-within .dsm-shelf-action{opacity:1}',
 			`.dsm-shelf-chevron{display:inline-block;flex:none;width:12px;height:12px;background:currentColor;-webkit-mask:${SHELF_CARET_ICON} center/contain no-repeat;mask:${SHELF_CARET_ICON} center/contain no-repeat;transition:transform .15s var(--ds-ease-in-out)}`,
 			'.dsm-shelf-chevron[data-open="true"]{transform:rotate(90deg)}',
-			'.dsm-shelf-title{flex:1;min-width:0}',
+			'.dsm-shelf-title{flex:none;min-width:0}',
 			'.dsm-shelf-group{display:flex;flex-direction:column;gap:1px}',
 			'.dsm-shelf-row{display:flex;align-items:center;gap:2px;border-radius:var(--dsw-radius-md)}',
 			'.dsm-shelf-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-			'.dsm-shelf-main{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:34px;padding:0 8px 0 4px;border:0;border-radius:inherit;background:none;color:inherit;font:inherit;font-size:14px;line-height:20px;text-align:left;cursor:pointer}',
+			'.dsm-shelf-main{display:flex;align-items:center;gap:6px;flex:1;min-width:0;min-height:34px;padding:0 8px;border:0;border-radius:inherit;background:none;color:inherit;font:inherit;font-size:14px;line-height:20px;text-align:left;cursor:pointer}',
 			'.dsm-shelf-action{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;margin-right:4px;padding:0;border:0;border-radius:6px;background:none;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:0;transition:opacity .12s var(--ds-ease-in-out)}',
-			'.dsm-shelf-row:hover .dsm-shelf-action,.dsm-shelf-action:focus-visible{opacity:1}',
-			'.dsm-shelf-project .dsm-shelf-action{opacity:.55}',
-			'.dsm-shelf-project:hover .dsm-shelf-action{opacity:1}',
+			'.dsm-shelf-row:hover .dsm-shelf-action,.dsm-shelf-row:focus-within .dsm-shelf-action,.dsm-shelf-action:focus-visible{opacity:1}',
 			'.dsm-shelf-action:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
 			`.dsm-shelf-more{width:14px;height:14px;background:currentColor;-webkit-mask:${SHELF_MORE_ICON} center/contain no-repeat;mask:${SHELF_MORE_ICON} center/contain no-repeat}`,
 			`.dsm-shelf-unpin{width:14px;height:14px;background:currentColor;-webkit-mask:${SHELF_UNPIN_ICON} center/contain no-repeat;mask:${SHELF_UNPIN_ICON} center/contain no-repeat}`,
-			`.dsm-shelf-folder{flex:none;width:16px;height:16px;background:currentColor;color:var(--dsw-alias-label-tertiary);-webkit-mask:${SHELF_FOLDER_ICON} center/contain no-repeat;mask:${SHELF_FOLDER_ICON} center/contain no-repeat}`,
+			'.dsm-shelf-slot{display:inline-flex;flex:none;align-items:center;justify-content:center;width:16px;height:20px;color:var(--dsw-alias-label-tertiary)}',
+			`.dsm-shelf-folder{width:16px;height:16px;background:currentColor;-webkit-mask:${SHELF_FOLDER_ICON} center/contain no-repeat;mask:${SHELF_FOLDER_ICON} center/contain no-repeat}`,
+			'.dsm-shelf-project[data-open="true"] .dsm-shelf-folder{color:var(--dsw-alias-state-business-primary)}',
+			'.dsm-shelf-project .dsm-shelf-chevron{display:none;color:var(--dsw-alias-label-caption)}',
+			'.dsm-shelf-project:hover .dsm-shelf-chevron,.dsm-shelf-project:focus-within .dsm-shelf-chevron{display:inline-flex}',
+			'.dsm-shelf-project:hover .dsm-shelf-folder,.dsm-shelf-project:focus-within .dsm-shelf-folder{display:none}',
 			'.dsm-shelf-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
 			'.dsm-shelf-session .dsm-shelf-main{min-height:32px;padding-left:36px}',
 			'.dsm-shelf-session.dsm-shelf-loose .dsm-shelf-main{padding-left:8px}',
 			'.dsm-shelf-session-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-			'.dsm-shelf-time{flex:0 0 auto;margin-left:2px;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:16px}',
-			`.dsm-shelf-pin{flex:none;width:12px;height:12px;background:currentColor;color:var(--dsw-alias-state-business-primary);-webkit-mask:${SHELF_PIN_ICON} center/contain no-repeat;mask:${SHELF_PIN_ICON} center/contain no-repeat}`,
 			'.dsm-hover-lines{display:flex;flex-direction:column;gap:8px}',
 			'.dsm-hover-path{overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:16px;white-space:nowrap}',
 			'.dsm-hover-status{display:flex;align-items:center;gap:8px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:20px}',
@@ -2673,6 +2675,27 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
+		 * The shelf header's ⋯ menu: which order the pinned rows follow. The mode in effect carries the check mark.
+		 *
+		 * @param t - string function.
+		 * @returns the entry list `{ key, label, icon, run }`.
+		 */
+		function shelfMenuEntries(t) {
+			const entries = [{
+				key: "recent",
+				label: t("shelf.sortRecent"),
+				run: () => setShelfSort("recent")
+			}, {
+				key: "manual",
+				label: t("shelf.sortManual"),
+				run: () => setShelfSort("manual")
+			}];
+			return entries.map((entry) => (entry.key === shelfState.sort
+				? { ...entry, icon: h(primitives.IconCheckOutlineRegular) }
+				: { ...entry, icon: h("span", { className: "dsm-project-menu-blank" }) }));
+		}
+
+		/**
 		 * The rows of one project menu. Session counts are read live, so the labels under the pointer follow the list.
 		 *
 		 * @param request - the open request.
@@ -2681,6 +2704,7 @@ window.__ModuleLoader__.load({
 		 * @returns the entry list `{ key, label, icon, run, danger?, disabled?, separatorBefore? }`.
 		 */
 		function projectMenuEntries(request, t, platform) {
+			if (request.kind === "shelf") return shelfMenuEntries(t);
 			const workspace = findWorkspace(request.workspaceId);
 			const path = typeof workspace?.path === "string" ? workspace.path : request.path;
 			const title = typeof workspace?.title === "string" ? workspace.title : request.title;
@@ -3457,6 +3481,7 @@ window.__ModuleLoader__.load({
 			return {
 				collapsed: false,
 				workspacesCollapsed: false,
+				sort: "manual",
 				expanded: {}
 			};
 		}
@@ -3483,6 +3508,7 @@ window.__ModuleLoader__.load({
 				return {
 					collapsed: parsed.collapsed === true,
 					workspacesCollapsed: parsed.workspacesCollapsed === true,
+					sort: parsed.sort === "recent" ? "recent" : "manual",
 					expanded
 				};
 			} catch {
@@ -3542,6 +3568,16 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
+		 * Order the shelf by the kernel's pin order ("manual") or by last activity ("recent").
+		 *
+		 * @param sort - `"manual"` or `"recent"`.
+		 */
+		function setShelfSort(sort) {
+			const next = sort === "recent" ? "recent" : "manual";
+			if (shelfState.sort !== next) updateShelf({ sort: next });
+		}
+
+		/**
 		 * Fold or unfold the kernel's workspaces section (the plugin's own header fold, not the kernel's).
 		 *
 		 * @param collapsed - true when the tree should be hidden.
@@ -3582,7 +3618,19 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * Pinned projects that still have a workspace row, in pin order.
+		 * Last-activity stamp of a workspace or session row; 0 when the row carries none, so unknown rows sink to
+		 * the bottom of "recently updated" instead of jumping in front of known ones.
+		 *
+		 * @param row - workspace row or session row.
+		 * @returns the stamp.
+		 */
+		function shelfRecency(row) {
+			const stamp = Number(row?.updatedAt);
+			return Number.isFinite(stamp) ? stamp : 0;
+		}
+
+		/**
+		 * Pinned projects that still have a workspace row: in pin order, or newest activity first.
 		 *
 		 * @returns workspace rows.
 		 */
@@ -3592,6 +3640,7 @@ window.__ModuleLoader__.load({
 				const view = workspaceViews().find((item) => samePath(item.path, path));
 				if (view !== void 0) out.push(view);
 			}
+			if (shelfState.sort === "recent") out.sort((left, right) => shelfRecency(right) - shelfRecency(left));
 			return out;
 		}
 
@@ -3617,7 +3666,7 @@ window.__ModuleLoader__.load({
 		 * Sessions pinned on their own (the kernel's own Session pin), excluding ones already under a pinned project.
 		 *
 		 * @param claimed - ids shown under a pinned project.
-		 * @returns Session rows in pin order.
+		 * @returns Session rows in pin order, or newest activity first.
 		 */
 		function shelfLooseSessions(claimed) {
 			const snapshot = workspacesList?.getSnapshot();
@@ -3631,6 +3680,7 @@ window.__ModuleLoader__.load({
 				if (row === void 0 || archived.has(id) || row.origin === "subagent" || row.blank === true) continue;
 				out.push(row);
 			}
+			if (shelfState.sort === "recent") out.sort((left, right) => shelfRecency(right) - shelfRecency(left));
 			return out;
 		}
 
@@ -3646,24 +3696,6 @@ window.__ModuleLoader__.load({
 			if (title !== "") return title;
 			const display = typeof row?.displayTitle === "string" ? row.displayTitle.trim() : "";
 			return display !== "" ? display : t("shelf.untitled");
-		}
-
-		/**
-		 * Relative timestamp for a shelf row ("3 分钟", "2 天").
-		 *
-		 * @param updatedAt - Session timestamp (ms or ISO string).
-		 * @param t - translator.
-		 * @returns the label, or "" when the timestamp is unusable.
-		 */
-		function shelfTimeLabel(updatedAt, t) {
-			const stamp = typeof updatedAt === "number" ? updatedAt : Date.parse(typeof updatedAt === "string" ? updatedAt : "");
-			if (!Number.isFinite(stamp)) return "";
-			const minutes = Math.max(0, Math.floor((Date.now() - stamp) / 60_000));
-			if (minutes < 1) return t("shelf.now");
-			if (minutes < 60) return t("shelf.minutes", { n: minutes });
-			const hours = Math.floor(minutes / 60);
-			if (hours < 24) return t("shelf.hours", { n: hours });
-			return t("shelf.days", { n: Math.floor(hours / 24) });
 		}
 
 		/**
@@ -3701,7 +3733,7 @@ window.__ModuleLoader__.load({
 		 * One Conversation row in the shelf.
 		 *
 		 * @param row - Session row.
-		 * @param loose - true when it is pinned on its own (shows the pin glyph).
+		 * @param loose - true when it is pinned on its own (the row carries the unpin action).
 		 * @param t - translator.
 		 * @returns the button.
 		 */
@@ -3710,10 +3742,7 @@ window.__ModuleLoader__.load({
 			const main = shelfElement("button", `${SHELF_PREFIX}-main`);
 			main.setAttribute("type", "button");
 			main.setAttribute("data-session-id", row.id);
-			if (loose) main.appendChild(shelfElement("span", `${SHELF_PREFIX}-pin`));
 			main.appendChild(shelfElement("span", `${SHELF_PREFIX}-session-title`, shelfSessionLabel(row, t)));
-			const time = shelfTimeLabel(row.updatedAt, t);
-			if (time !== "") main.appendChild(shelfElement("span", `${SHELF_PREFIX}-time`, time));
 			main.addEventListener("click", () => openShelfSession(row.id));
 			holder.appendChild(main);
 			if (loose) holder.appendChild(buildShelfSessionActions(row, t));
@@ -3768,13 +3797,18 @@ window.__ModuleLoader__.load({
 			const open = isShelfProjectOpen(view.path);
 			const holder = shelfElement("div", `${SHELF_PREFIX}-row ${SHELF_PREFIX}-project`);
 			holder.setAttribute("title", view.path);
+			holder.setAttribute("data-open", open ? "true" : "false");
 			const main = shelfElement("button", `${SHELF_PREFIX}-main`);
 			main.setAttribute("type", "button");
 			main.setAttribute("aria-expanded", open ? "true" : "false");
+			const caretSlot = shelfElement("span", `${SHELF_PREFIX}-slot ${SHELF_PREFIX}-chevron-slot`);
 			const caret = shelfElement("span", `${SHELF_PREFIX}-chevron`);
 			caret.setAttribute("data-open", open ? "true" : "false");
-			main.appendChild(caret);
-			main.appendChild(shelfElement("span", `${SHELF_PREFIX}-folder`));
+			caretSlot.appendChild(caret);
+			main.appendChild(caretSlot);
+			const folderSlot = shelfElement("span", `${SHELF_PREFIX}-slot ${SHELF_PREFIX}-folder-slot`);
+			folderSlot.appendChild(shelfElement("span", `${SHELF_PREFIX}-folder`));
+			main.appendChild(folderSlot);
 			const label = typeof view.title === "string" && view.title.trim() !== "" ? view.title : shelfFolderName(view.path);
 			main.appendChild(shelfElement("span", `${SHELF_PREFIX}-label`, label));
 			main.addEventListener("click", () => setShelfProjectOpen(view.path, !open));
@@ -3814,14 +3848,31 @@ window.__ModuleLoader__.load({
 			if (projects.length === 0 && loose.length === 0) return null;
 			const root = shelfElement("div", SHELF_PREFIX);
 			root.setAttribute(SHELF_MARKER, "true");
-			const head = shelfElement("button", `${SHELF_PREFIX}-head`);
-			head.setAttribute("type", "button");
-			head.setAttribute("aria-expanded", shelfState.collapsed ? "false" : "true");
+			const head = shelfElement("div", `${SHELF_PREFIX}-head`);
+			const fold = shelfElement("button", `${SHELF_PREFIX}-fold`);
+			fold.setAttribute("type", "button");
+			fold.setAttribute("aria-expanded", shelfState.collapsed ? "false" : "true");
+			fold.appendChild(shelfElement("span", `${SHELF_PREFIX}-title`, t("shelf.title")));
 			const caret = shelfElement("span", `${SHELF_PREFIX}-chevron`);
 			caret.setAttribute("data-open", shelfState.collapsed ? "false" : "true");
-			head.appendChild(caret);
-			head.appendChild(shelfElement("span", `${SHELF_PREFIX}-title`, t("shelf.title")));
-			head.addEventListener("click", () => setShelfCollapsed(!shelfState.collapsed));
+			fold.appendChild(caret);
+			fold.addEventListener("click", () => setShelfCollapsed(!shelfState.collapsed));
+			head.appendChild(fold);
+			const sort = shelfElement("button", `${SHELF_PREFIX}-action`);
+			sort.setAttribute("type", "button");
+			sort.setAttribute("title", t("shelf.sort"));
+			sort.setAttribute("aria-label", t("shelf.sort"));
+			sort.setAttribute("aria-haspopup", "menu");
+			sort.appendChild(shelfElement("span", `${SHELF_PREFIX}-more`));
+			sort.addEventListener("click", (event) => {
+				event.stopPropagation();
+				const box = typeof sort.getBoundingClientRect === "function" ? sort.getBoundingClientRect() : null;
+				openProjectMenu({
+					kind: "shelf",
+					rect: box === null ? { top: 0, right: 0, bottom: 0, left: 0 } : { top: box.top, right: box.right, bottom: box.bottom, left: box.left }
+				});
+			});
+			head.appendChild(sort);
 			root.appendChild(head);
 			if (!shelfState.collapsed) {
 				for (const view of projects) root.appendChild(buildShelfProject(view, t));
@@ -3840,7 +3891,7 @@ window.__ModuleLoader__.load({
 		function shelfSignature(t) {
 			const projects = shelfProjects();
 			const claimed = new Set();
-			const parts = [String(shelfState.collapsed), String(shelfState.workspacesCollapsed)];
+			const parts = [String(shelfState.collapsed), String(shelfState.workspacesCollapsed), shelfState.sort];
 			for (const view of projects) {
 				const sessions = [];
 				for (const id of Array.isArray(view.sessionIds) ? view.sessionIds : []) claimed.add(id);

@@ -3300,7 +3300,12 @@ await check("置顶区：钉住的项目搬进「置顶」，工作区里藏起�
 	assert.equal(section.style.display, "none", "工作区列表里那份要藏起来");
 	assert.ok(shelf.children.length >= 2, "展开时是「表头 + 至少一组」");
 	const head = shelf.children[0];
-	assert.equal(head.children[0].getAttribute("data-open"), "true", "展开时箭头朝下");
+	const caretOf = (node) => node.querySelectorAll(".dsm-shelf-chevron")[0];
+	const foldOf = (node) => node.querySelectorAll(".dsm-shelf-fold")[0];
+	assert.equal(caretOf(head).getAttribute("data-open"), "true", "展开时箭头朝下");
+	assert.ok(foldOf(head) !== void 0, "表头有折叠按钮");
+	assert.equal(head.querySelectorAll(".dsm-shelf-title")[0].textContent, "shelf.title", "表头写着「置顶」");
+	assert.equal(head.querySelectorAll(".dsm-shelf-action").length, 1, "表头右侧有一个 ⋯ 排序入口");
 	const classes = [];
 	const walkShelf = (node) => {
 		classes.push(String(node.className ?? ""));
@@ -3318,11 +3323,21 @@ await check("置顶区：钉住的项目搬进「置顶」，工作区里藏起�
 	const shelfMenu = mountProjectMenu();
 	assert.equal(shelfMenu.items[0].props.children, "project.unpin", "从置顶区打开的还是项目菜单，第一项是取消置顶");
 	shelfMenu.backdrop.props.onPointerDown();
-	head.emit("click", {});
+	/* 表头 ⋯：置顶排序菜单，只有当前模式带勾 */
+	const headAction = head.querySelectorAll(".dsm-shelf-action")[0];
+	headAction.emit("click", { stopPropagation() {} });
+	const sortMenu = mountProjectMenu();
+	assert.equal(sortMenu.items.length, 2, "排序菜单就两项");
+	assert.equal(sortMenu.items[0].props.children, "shelf.sortRecent", "第一项是最近更新");
+	assert.equal(sortMenu.items[1].props.children, "shelf.sortManual", "第二项是手动排序");
+	assert.notEqual(String(sortMenu.items[0].props.icon?.type), String(sortMenu.items[1].props.icon?.type), "只有当前模式带勾");
+	sortMenu.items[0].props.onSelect();
+	assert.ok(shelfOf() !== void 0, "换了排序方式置顶区还在");
+	foldOf(head).emit("click", {});
 	const folded = shelfOf();
 	assert.equal(folded.children.length, 1, "折叠后只剩表头");
-	assert.equal(folded.children[0].children[0].getAttribute("data-open"), "false", "折叠时箭头朝右");
-	folded.children[0].emit("click", {});
+	assert.equal(caretOf(folded.children[0]).getAttribute("data-open"), "false", "折叠时箭头朝右");
+	foldOf(folded.children[0]).emit("click", {});
 	assert.ok(shelfOf().children.length >= 2, "再点一次展开展开");
 	/* 工作区表头的折叠按钮 */
 	const fold = headerRow.children.find((node) => node.getAttribute("data-session-menu-section-fold") !== null);

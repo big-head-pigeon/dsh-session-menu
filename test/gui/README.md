@@ -210,4 +210,6 @@ headless Chrome 的合成鼠标事件点不中「hover 才出现」的 ⋯；用
 `data-session-menu-section-fold` 的 `aria-label` 是「折叠工作区」；点表头折叠后置顶区只剩 1 个子节点、箭头 `data-open=false`；
 再点一次展开；会话行菜单里点「置顶会话」后，置顶区多出一行、`hiddenSessions = 1`；最后取消置顶，置顶区消失、section 复原。
 
-截图：`artifacts/project-pinned-shelf.png`（置顶区里一个项目 + 一条单独置顶的会话，下面的工作区列表里已经没有它）。
+截图：`artifacts/project-pinned-shelf.png`（悬停态：底色变浅、箭头替换文件夹、右边 ⋯）、
+`artifacts/pinned-shelf-rest.png`（静止态：只有文件夹 + 名称，跟内核项目行一致）、
+`artifacts/pinned-session.png`（单独钉住的会话行）。
