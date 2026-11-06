@@ -2645,8 +2645,9 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * Drop-down geometry: right-aligned under the trigger, flipped above it when there is no room below, and
-		 * always pulled back inside the viewport.
+		 * Drop-down geometry: hangs from the trigger's left edge (the ⋯ button) so the panel opens downward from the
+		 * dots instead of being pushed back under the project title by the narrow sidebar, flips above the trigger when
+		 * there is no room below, and is always pulled back inside the viewport.
 		 *
 		 * @param anchor - snapshot of the trigger's box.
 		 * @param size - measured panel size; null until measured.
@@ -2659,7 +2660,7 @@ window.__ModuleLoader__.load({
 			const viewportHeight = globalThis.innerHeight ?? 0;
 			const width = size?.width ?? 210;
 			const height = size?.height ?? 0;
-			let left = anchor.right - width;
+			let left = anchor.left;
 			if (viewportWidth > 0 && left + width > viewportWidth - margin) left = viewportWidth - margin - width;
 			if (left < margin) left = margin;
 			let top = anchor.bottom + gap;

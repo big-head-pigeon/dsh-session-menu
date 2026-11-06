@@ -3165,7 +3165,8 @@ const setProjectMenuSwitch = (enabled) => {
 await check("⋯ 打开的是插件菜单：六行、顺序固定、没有未读时「全部标为已读」不可点", async () => {
 	const rows = setProjectView(projectItems);
 	assert.deepEqual(clickProjectTrigger(rows[0].trigger), { prevented: 1, stopped: 1 }, "⋯ 必须被拦下来，内核菜单才不弹");
-	const { backdrop, items } = mountProjectMenu();
+	const { backdrop, surface, items } = mountProjectMenu();
+	assert.deepEqual(surface.props.style, { left: 84, top: 138 }, "面板从 ⋯ 的左缘往下挂（顶到视口右边才回拉），不在标题那边");
 	assert.equal(items.length, 6, "菜单就这六项");
 	assert.deepEqual(items.map((item) => item.props.children), [
 		"project.pin",
