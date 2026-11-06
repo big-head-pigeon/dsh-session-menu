@@ -89,6 +89,9 @@ window.__ModuleLoader__.load({
 			"shelf.minutes": "{n} 分钟",
 			"shelf.hours": "{n} 小时",
 			"shelf.days": "{n} 天",
+			"shelf.actions": "项目操作",
+			"shelf.actionsNamed": "{name}的更多操作",
+			"shelf.unpin": "取消置顶",
 			"shelf.foldWorkspaces": "折叠工作区",
 			"shelf.unfoldWorkspaces": "展开工作区",
 			"relink.button": "重新链接未分组的会话",
@@ -289,6 +292,9 @@ window.__ModuleLoader__.load({
 			"shelf.minutes": "{n} min",
 			"shelf.hours": "{n} h",
 			"shelf.days": "{n} d",
+			"shelf.actions": "Project actions",
+			"shelf.actionsNamed": "More actions for {name}",
+			"shelf.unpin": "Unpin session",
 			"shelf.foldWorkspaces": "Collapse workspaces",
 			"shelf.unfoldWorkspaces": "Expand workspaces",
 			"relink.button": "Relink ungrouped sessions",
@@ -439,6 +445,8 @@ window.__ModuleLoader__.load({
 		const SHELF_FOLDER_ICON = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='currentColor'><path d='M2 4.3c0-.72.58-1.3 1.3-1.3h2.4c.38 0 .74.17.99.46l.72.86h5.29c.72 0 1.3.58 1.3 1.3v6.2c0 .72-.58 1.3-1.3 1.3H3.3c-.72 0-1.3-.58-1.3-1.3V4.3Z'/></svg>")}")`;
 
 		/** Shelf pin mask. */
+		const SHELF_MORE_ICON = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='3' cy='8' r='1.4'/><circle cx='8' cy='8' r='1.4'/><circle cx='13' cy='8' r='1.4'/></svg>")}")`;
+		const SHELF_UNPIN_ICON = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round'><path d='M6 2h4M7 2v4L4 9v1h8v-1l-3-3V2M8 10v4'/><path d='M2 14L14 2'/></svg>")}")`;
 		const SHELF_PIN_ICON = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='currentColor'><path d='M8.6 1.6a1.1 1.1 0 0 1 1.6 0l4.2 4.2a1.1 1.1 0 0 1-.3 1.8l-1.9.7-3 3-.3 2.1a1 1 0 0 1-1.7.5L3.6 10l-2 2-.9-.9 2-2-3.8-3.8a1 1 0 0 1 .5-1.7l2.1-.3 3-3 .7-1.9a1.1 1.1 0 0 1 .3-.4Z'/></svg>")}")`;
 
 		/** Plugin styles injected once; class names all use the dsm- prefix to avoid clashing with other plugins. */
@@ -509,16 +517,23 @@ window.__ModuleLoader__.load({
 			'.dsm-shelf-chevron[data-open="true"]{transform:rotate(90deg)}',
 			'.dsm-shelf-title{flex:1;min-width:0}',
 			'.dsm-shelf-group{display:flex;flex-direction:column;gap:1px}',
-			'.dsm-shelf-project{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:0 8px 0 4px;border:0;border-radius:var(--dsw-radius-md);background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:20px;cursor:pointer;text-align:left}',
-			'.dsm-shelf-project:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+			'.dsm-shelf-row{display:flex;align-items:center;gap:2px;border-radius:var(--dsw-radius-md)}',
+			'.dsm-shelf-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+			'.dsm-shelf-main{display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:34px;padding:0 8px 0 4px;border:0;border-radius:inherit;background:none;color:inherit;font:inherit;font-size:14px;line-height:20px;text-align:left;cursor:pointer}',
+			'.dsm-shelf-action{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;margin-right:4px;padding:0;border:0;border-radius:6px;background:none;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:0;transition:opacity .12s var(--ds-ease-in-out)}',
+			'.dsm-shelf-row:hover .dsm-shelf-action,.dsm-shelf-action:focus-visible{opacity:1}',
+			'.dsm-shelf-project .dsm-shelf-action{opacity:.55}',
+			'.dsm-shelf-project:hover .dsm-shelf-action{opacity:1}',
+			'.dsm-shelf-action:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+			`.dsm-shelf-more{width:14px;height:14px;background:currentColor;-webkit-mask:${SHELF_MORE_ICON} center/contain no-repeat;mask:${SHELF_MORE_ICON} center/contain no-repeat}`,
+			`.dsm-shelf-unpin{width:14px;height:14px;background:currentColor;-webkit-mask:${SHELF_UNPIN_ICON} center/contain no-repeat;mask:${SHELF_UNPIN_ICON} center/contain no-repeat}`,
 			`.dsm-shelf-folder{flex:none;width:16px;height:16px;background:currentColor;color:var(--dsw-alias-label-tertiary);-webkit-mask:${SHELF_FOLDER_ICON} center/contain no-repeat;mask:${SHELF_FOLDER_ICON} center/contain no-repeat}`,
 			'.dsm-shelf-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-			'.dsm-shelf-session{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:0 8px 0 36px;border:0;border-radius:var(--dsw-radius-md);background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:20px;cursor:pointer;text-align:left}',
-			'.dsm-shelf-session:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+			'.dsm-shelf-session .dsm-shelf-main{min-height:32px;padding-left:36px}',
+			'.dsm-shelf-session.dsm-shelf-loose .dsm-shelf-main{padding-left:8px}',
 			'.dsm-shelf-session-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-			'.dsm-shelf-time{flex:none;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:16px}',
+			'.dsm-shelf-time{flex:0 0 auto;margin-left:2px;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:16px}',
 			`.dsm-shelf-pin{flex:none;width:12px;height:12px;background:currentColor;color:var(--dsw-alias-state-business-primary);-webkit-mask:${SHELF_PIN_ICON} center/contain no-repeat;mask:${SHELF_PIN_ICON} center/contain no-repeat}`,
-			'.dsm-shelf-loose{padding-left:8px}',
 			'.dsm-hover-lines{display:flex;flex-direction:column;gap:8px}',
 			'.dsm-hover-path{overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:16px;white-space:nowrap}',
 			'.dsm-hover-status{display:flex;align-items:center;gap:8px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:20px}',
@@ -3691,15 +3706,54 @@ window.__ModuleLoader__.load({
 		 * @returns the button.
 		 */
 		function buildShelfSession(row, loose, t) {
-			const button = shelfElement("button", loose ? `${SHELF_PREFIX}-session ${SHELF_PREFIX}-loose` : `${SHELF_PREFIX}-session`);
-			button.setAttribute("type", "button");
-			button.setAttribute("data-session-id", row.id);
-			if (loose) button.appendChild(shelfElement("span", `${SHELF_PREFIX}-pin`));
-			button.appendChild(shelfElement("span", `${SHELF_PREFIX}-session-title`, shelfSessionLabel(row, t)));
+			const holder = shelfElement("div", `${SHELF_PREFIX}-row ${SHELF_PREFIX}-session${loose ? ` ${SHELF_PREFIX}-loose` : ""}`);
+			const main = shelfElement("button", `${SHELF_PREFIX}-main`);
+			main.setAttribute("type", "button");
+			main.setAttribute("data-session-id", row.id);
+			if (loose) main.appendChild(shelfElement("span", `${SHELF_PREFIX}-pin`));
+			main.appendChild(shelfElement("span", `${SHELF_PREFIX}-session-title`, shelfSessionLabel(row, t)));
 			const time = shelfTimeLabel(row.updatedAt, t);
-			if (time !== "") button.appendChild(shelfElement("span", `${SHELF_PREFIX}-time`, time));
-			button.addEventListener("click", () => openShelfSession(row.id));
-			return button;
+			if (time !== "") main.appendChild(shelfElement("span", `${SHELF_PREFIX}-time`, time));
+			main.addEventListener("click", () => openShelfSession(row.id));
+			holder.appendChild(main);
+			if (loose) holder.appendChild(buildShelfSessionActions(row, t));
+			return holder;
+		}
+
+		/**
+		 * Hover actions of a pinned Conversation: unpin it from the shelf (the kernel still owns the flag).
+		 *
+		 * @param row - Session row.
+		 * @param t - translator.
+		 * @returns the action button.
+		 */
+		function buildShelfSessionActions(row, t) {
+			const unpin = shelfElement("button", `${SHELF_PREFIX}-action`);
+			unpin.setAttribute("type", "button");
+			unpin.setAttribute("title", t("shelf.unpin"));
+			unpin.setAttribute("aria-label", t("shelf.unpin"));
+			unpin.appendChild(shelfElement("span", `${SHELF_PREFIX}-unpin`));
+			unpin.addEventListener("click", (event) => {
+				event.stopPropagation();
+				void unpinShelfSession(row.id);
+			});
+			return unpin;
+		}
+
+		/**
+		 * Unpin one Conversation. The row disappears through the workspaces subscription; a refusal (busy session)
+		 * simply leaves it in place.
+		 *
+		 * @param sessionId - Session to unpin.
+		 */
+		async function unpinShelfSession(sessionId) {
+			const service = workspacesService;
+			if (service === void 0 || typeof service.unpinSession !== "function") return;
+			try {
+				await service.unpinSession(sessionId);
+			} catch (_error) {
+				/* Nothing to report: the row stays pinned exactly as the kernel wants it. */
+			}
 		}
 
 		/**
@@ -3712,18 +3766,36 @@ window.__ModuleLoader__.load({
 		function buildShelfProject(view, t) {
 			const group = shelfElement("div", `${SHELF_PREFIX}-group`);
 			const open = isShelfProjectOpen(view.path);
-			const row = shelfElement("button", `${SHELF_PREFIX}-project`);
-			row.setAttribute("type", "button");
-			row.setAttribute("aria-expanded", open ? "true" : "false");
-			row.setAttribute("title", view.path);
+			const holder = shelfElement("div", `${SHELF_PREFIX}-row ${SHELF_PREFIX}-project`);
+			holder.setAttribute("title", view.path);
+			const main = shelfElement("button", `${SHELF_PREFIX}-main`);
+			main.setAttribute("type", "button");
+			main.setAttribute("aria-expanded", open ? "true" : "false");
 			const caret = shelfElement("span", `${SHELF_PREFIX}-chevron`);
 			caret.setAttribute("data-open", open ? "true" : "false");
-			row.appendChild(caret);
-			row.appendChild(shelfElement("span", `${SHELF_PREFIX}-folder`));
+			main.appendChild(caret);
+			main.appendChild(shelfElement("span", `${SHELF_PREFIX}-folder`));
 			const label = typeof view.title === "string" && view.title.trim() !== "" ? view.title : shelfFolderName(view.path);
-			row.appendChild(shelfElement("span", `${SHELF_PREFIX}-label`, label));
-			row.addEventListener("click", () => setShelfProjectOpen(view.path, !open));
-			group.appendChild(row);
+			main.appendChild(shelfElement("span", `${SHELF_PREFIX}-label`, label));
+			main.addEventListener("click", () => setShelfProjectOpen(view.path, !open));
+			holder.appendChild(main);
+			const more = shelfElement("button", `${SHELF_PREFIX}-action`);
+			more.setAttribute("type", "button");
+			more.setAttribute("title", t("shelf.actions"));
+			more.setAttribute("aria-label", t("shelf.actionsNamed", { name: label }));
+			more.appendChild(shelfElement("span", `${SHELF_PREFIX}-more`));
+			more.addEventListener("click", (event) => {
+				event.stopPropagation();
+				const box = typeof more.getBoundingClientRect === "function" ? more.getBoundingClientRect() : null;
+				openProjectMenu({
+					workspaceId: view.workspaceId,
+					path: view.path,
+					title: label,
+					rect: box === null ? { top: 0, right: 0, bottom: 0, left: 0 } : { top: box.top, right: box.right, bottom: box.bottom, left: box.left }
+				});
+			});
+			holder.appendChild(more);
+			group.appendChild(holder);
 			if (open) for (const session of shelfSessionsFor(view)) group.appendChild(buildShelfSession(session, false, t));
 			return group;
 		}

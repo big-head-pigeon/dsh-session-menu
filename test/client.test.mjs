@@ -428,7 +428,7 @@ const workspacesListeners = new Set();
 const publishWorkspaces = () => {
 	for (const listener of [...workspacesListeners]) listener();
 };
-const calls = { mounted: 0, deleted: [], bulkDeleted: [], opened: [], openedWith: [], apps: 0, catalog: 0, clearedMain: 0, exportFiles: [], revealed: [], projections: 0, pages: 0, picked: 0, workspace: { created: [], renamed: [], deleted: [], inserted: [], archived: [] }, relink: [] };
+const calls = { mounted: 0, deleted: [], bulkDeleted: [], opened: [], openedWith: [], apps: 0, catalog: 0, clearedMain: 0, exportFiles: [], revealed: [], projections: 0, pages: 0, picked: 0, workspace: { created: [], renamed: [], deleted: [], inserted: [], archived: [], unpinned: [] }, relink: [] };
 /** 项目操作用到的失败注入：null 表示照常成功。 */
 let workspaceCreateFailure = null;
 /* 让 create 返回一条已经存在的登记，模拟「选中的文件夹其实就是当前项目」。 */
@@ -615,6 +615,11 @@ const services = {
 		archiveSession: async (sessionId, options) => {
 			calls.workspace.archived.push([sessionId, options ?? null]);
 			if (workspaceArchiveFailure !== null) throw workspaceArchiveFailure;
+		},
+		unpinSession: async (sessionId) => {
+			calls.workspace.unpinned.push(sessionId);
+			workspacesSnapshot = { ...workspacesSnapshot, pinnedSessionIds: (workspacesSnapshot.pinnedSessionIds ?? []).filter((id) => id !== sessionId) };
+			publishWorkspaces();
 		}
 	},
 	// 官方在主视图会话被归档后清主视图，删除走同一条路（见官方 UiWorkspaceService.clearMain）
@@ -3302,8 +3307,17 @@ await check("置顶区：钉住的项目搬进「置顶」，工作区里藏起�
 		for (const child of node.children ?? []) walkShelf(child);
 	};
 	walkShelf(shelf);
-	console.error("DSMSHELF classes", JSON.stringify(classes));
 	assert.equal(shelf.querySelectorAll(".dsm-shelf-label").some((node) => node.textContent === "Gamma"), true, "置顶区里写着项目名");
+	const projectRow = shelf
+		.querySelectorAll(".dsm-shelf-project")
+		.find((node) => node.querySelectorAll(".dsm-shelf-label").some((label) => label.textContent === "Gamma"));
+	const projectActions = projectRow.querySelectorAll(".dsm-shelf-action");
+	assert.equal(projectActions.length, 1, "置顶区里的项目行带一个操作按钮（否则没法取消置顶）");
+	assert.equal(projectActions[0].getAttribute("aria-label"), 'shelf.actionsNamed|{"name":"Gamma"}', "操作按钮说明是哪个项目");
+	projectActions[0].emit("click", { stopPropagation() {} });
+	const shelfMenu = mountProjectMenu();
+	assert.equal(shelfMenu.items[0].props.children, "project.unpin", "从置顶区打开的还是项目菜单，第一项是取消置顶");
+	shelfMenu.backdrop.props.onPointerDown();
 	head.emit("click", {});
 	const folded = shelfOf();
 	assert.equal(folded.children.length, 1, "折叠后只剩表头");
@@ -3317,6 +3331,16 @@ await check("置顶区：钉住的项目搬进「置顶」，工作区里藏起�
 	assert.equal(fold.getAttribute("aria-label"), "shelf.unfoldWorkspaces", "点过之后按钮变成「展开工作区」");
 	fold.emit("click", {});
 	assert.equal(fold.getAttribute("aria-label"), "shelf.foldWorkspaces", "再点一次回到「折叠工作区」");
+	/* 单独钉住的会话：行上有取消置顶按钮，点一下就从内核的钉住集合里摘掉 */
+	const loose = shelfOf().querySelectorAll(".dsm-shelf-loose");
+	assert.equal(loose.length, 1, "s1 单独钉住时是置顶区里的一条会话");
+	const unpin = loose[0].querySelectorAll(".dsm-shelf-action");
+	assert.equal(unpin.length, 1, "单独钉住的会话也要能取消");
+	assert.equal(unpin[0].getAttribute("aria-label"), "shelf.unpin");
+	unpin[0].emit("click", { stopPropagation() {} });
+	assert.deepEqual(calls.workspace.unpinned, ["s1"], "取消置顶走内核的 unpinSession");
+	await flush(2);
+	assert.equal(shelfOf()?.querySelectorAll(".dsm-shelf-loose").length ?? 0, 0, "取消后置顶区里不该再有这条会话");
 	/* 收尾：取消 gamma 的钉住，置顶区与隐藏标记都要消失；alpha 的钉住状态保持不变 */
 	clickProjectTrigger(rows[0].trigger);
 	mountProjectMenu().items[0].props.onSelect();

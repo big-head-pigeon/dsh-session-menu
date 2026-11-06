@@ -345,6 +345,9 @@ P2/P3 要用的三份契约已按**运行中的宿主**核对过一遍（`cordis
 - 置顶区用命令式 DOM 渲染（seed 包里没有 portal）：`shelfSignature` 只含折叠位 + 项目/会话 id + 展开位，
   避免 MutationObserver 因为自己插入节点而反复重建；同步整体包 try/catch，侧边栏改结构也不能把插件其它功能带崩。
 - 打开置顶里的会话优先走 `ctx.get("uiWorkspace").openSession(id)`（`UiWorkspaceService`），拿不到服务时退回点内核隐藏行。
+- 工作区里被藏起来的那份行够不着，所以置顶区自己带操作：项目行常显 ⋯（复用 `openProjectMenu`，含取消置顶），
+  单独置顶的会话行悬停出现「取消置顶」（`workspaces.unpinSession`）。行结构因此是 row wrapper > main button + action button，
+  标题、时间、按钮各占自己的盒，长标题只在标题盒里省略，不会压到时间。
 - 调试踩到的坑：假 DOM 里 `document.querySelector('[data-session-menu-shelf]')` 必须能找到旧节点，否则每次 sync 都插一个新的
   置顶区，测试里表现为「置顶区里没有项目，只有单独钉住的会话」。
 
