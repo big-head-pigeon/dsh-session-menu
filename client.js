@@ -88,6 +88,9 @@ window.__ModuleLoader__.load({
 			"shelf.actions": "项目操作",
 			"shelf.actionsNamed": "{name}的更多操作",
 			"shelf.unpin": "取消置顶",
+			"shelf.running": "进行中",
+			"shelf.waiting": "等待你的输入",
+			"shelf.done": "已完成",
 			"shelf.sort": "置顶排序",
 			"shelf.sortRecent": "最近更新",
 			"shelf.sortManual": "手动排序",
@@ -290,6 +293,9 @@ window.__ModuleLoader__.load({
 			"shelf.actions": "Project actions",
 			"shelf.actionsNamed": "More actions for {name}",
 			"shelf.unpin": "Unpin session",
+			"shelf.running": "Running",
+			"shelf.waiting": "Waiting for you",
+			"shelf.done": "Done",
 			"shelf.sort": "Pinned order",
 			"shelf.sortRecent": "Recently updated",
 			"shelf.sortManual": "Manual order",
@@ -533,7 +539,23 @@ window.__ModuleLoader__.load({
 			'.dsm-shelf-project:hover .dsm-shelf-chevron,.dsm-shelf-project:focus-within .dsm-shelf-chevron{display:inline-flex}',
 			'.dsm-shelf-project:hover .dsm-shelf-folder,.dsm-shelf-project:focus-within .dsm-shelf-folder{display:none}',
 			'.dsm-shelf-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-			'.dsm-shelf-session .dsm-shelf-main{min-height:32px;padding-left:36px}',
+			'.dsm-shelf-status{display:inline-flex;flex:none;align-items:center;justify-content:center;width:16px;height:20px}',
+			'.dsm-shelf-dot{position:relative;display:inline-block;flex:none;width:10px;height:10px}',
+			'.dsm-shelf-dot::after{content:"";position:absolute;inset:20%;border-radius:50%;background:currentColor}',
+			'.dsm-shelf-dot[data-state="idle"]{color:var(--dsw-alias-state-idle-primary)}',
+			'.dsm-shelf-dot[data-state="done"]{color:var(--dsw-alias-state-success-primary)}',
+			'.dsm-shelf-dot[data-state="warning"]{color:var(--dsw-alias-state-warn-primary)}',
+			'.dsm-shelf-dot[data-state="error"]{color:var(--dsw-alias-state-error-primary)}',
+			'.dsm-shelf-dot[data-tone="unread"]{color:var(--dsw-alias-state-business-primary)}',
+			'.dsm-shelf-spinner{flex:none;color:var(--dsw-alias-label-tertiary)}',
+			'.dsm-shelf-spinner-motion{transform-origin:center;animation:dsm-shelf-spin 1.5s linear infinite}',
+			'.dsm-shelf-spinner-track,.dsm-shelf-spinner-arc{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}',
+			'.dsm-shelf-spinner-track{opacity:.25}',
+			'.dsm-shelf-spinner-arc{stroke-dasharray:12 150;animation:dsm-shelf-dash 1.5s ease-in-out infinite}',
+			'@keyframes dsm-shelf-spin{to{transform:rotate(360deg)}}',
+			'@keyframes dsm-shelf-dash{0%{stroke-dasharray:12 150;stroke-dashoffset:0}50%{stroke-dasharray:24 150;stroke-dashoffset:-6}to{stroke-dasharray:12 150;stroke-dashoffset:0}}',
+			'@media (prefers-reduced-motion:reduce){.dsm-shelf-spinner-motion,.dsm-shelf-spinner-arc{animation:none}.dsm-shelf-spinner-arc{stroke-dasharray:18 150;stroke-dashoffset:-3}}',
+			'.dsm-shelf-session .dsm-shelf-main{min-height:32px;padding-left:20px;gap:6px}',
 			'.dsm-shelf-session.dsm-shelf-loose .dsm-shelf-main{padding-left:8px}',
 			'.dsm-shelf-session-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
 			'.dsm-hover-lines{display:flex;flex-direction:column;gap:8px}',
@@ -3476,6 +3498,9 @@ window.__ModuleLoader__.load({
 		/** Class prefix of the shelf's own elements. */
 		const SHELF_PREFIX = "dsm-shelf";
 
+		/** The shell's live Session status source (`uiSession.sessionStatus`); null until the installer runs. */
+		let shelfStatuses = null;
+
 		/** Empty shelf state; also the fallback for unreadable storage. */
 		function emptyShelfState() {
 			return {
@@ -3737,11 +3762,84 @@ window.__ModuleLoader__.load({
 		 * @param t - translator.
 		 * @returns the button.
 		 */
+		/**
+		 * A shelf row's leading status, mirroring the shell's own cell: pending interaction, live work, a finished
+		 * run, then this plugin's unread / failed marks. Returns "" when the row shows nothing.
+		 */
+		function shelfStatusState(row) {
+			if (row === void 0 || row === null) return "";
+			/* The shell keeps live facts (running, pending interaction, completion reminder) in its own status
+			 * source; the session list summaries only refresh with the list, so a run would go unnoticed. */
+			const live = shelfStatuses === null ? void 0 : shelfStatuses.getSnapshot?.().get(row.id);
+			const pending = live === void 0 ? row.pendingInteraction : live.pendingInteraction;
+			const running = live === void 0 ? row.running : live.running;
+			const completed = live === void 0 ? row.completed : live.completionUnread === true || row.completed === true;
+			const dots = readItems().statusDots !== false;
+			if (pending !== void 0 && pending !== null) return "warning";
+			if (running === true) return "ongoing";
+			if (completed === true) return "done";
+			/* A failed run keeps its red mark only while the row shows nothing else — the shell's own dot wins. */
+			const status = row.projectionValues === void 0 ? void 0 : row.projectionValues.sessionMenuStatus;
+			const phase = typeof status?.phase === "string" ? status.phase : "";
+			if (dots && phase === "error") return "error";
+			if (dots && unreadIds.has(row.id)) return "unread";
+			return "";
+		}
+
+		/** SVG nodes need their own namespace; the fake DOM in the tests only knows createElement. */
+		function shelfSvgElement(tag) {
+			const doc = globalThis.document;
+			if (typeof doc?.createElementNS === "function") return doc.createElementNS("http://www.w3.org/2000/svg", tag);
+			return shelfElement(tag);
+		}
+
+		function buildShelfStatus(row, t) {
+			const cell = shelfElement("span", `${SHELF_PREFIX}-status`);
+			const state = shelfStatusState(row);
+			if (state === "") return cell;
+			const label = state === "ongoing" ? t("shelf.running")
+				: state === "warning" ? t("shelf.waiting")
+					: state === "done" ? t("shelf.done")
+						: state === "error" ? t("status.error")
+							: t("status.unread");
+			cell.setAttribute("title", label);
+			cell.setAttribute("role", "img");
+			cell.setAttribute("aria-label", label);
+			if (state === "ongoing") {
+				const svg = shelfSvgElement("svg");
+				svg.setAttribute("class", `${SHELF_PREFIX}-spinner`);
+				svg.setAttribute("width", "14");
+				svg.setAttribute("height", "14");
+				svg.setAttribute("viewBox", "0 0 24 24");
+				svg.setAttribute("aria-hidden", "true");
+				const motion = shelfSvgElement("g");
+				motion.setAttribute("class", `${SHELF_PREFIX}-spinner-motion`);
+				for (const part of ["track", "arc"]) {
+					const circle = shelfSvgElement("circle");
+					circle.setAttribute("class", `${SHELF_PREFIX}-spinner-${part}`);
+					circle.setAttribute("cx", "12");
+					circle.setAttribute("cy", "12");
+					circle.setAttribute("r", "9.5");
+					motion.appendChild(circle);
+				}
+				svg.appendChild(motion);
+				cell.appendChild(svg);
+				return cell;
+			}
+			const dot = shelfElement("span", `${SHELF_PREFIX}-dot`);
+			dot.setAttribute("data-state", state === "unread" ? "idle" : state);
+			if (state === "unread") dot.setAttribute("data-tone", "unread");
+			dot.setAttribute("aria-hidden", "true");
+			cell.appendChild(dot);
+			return cell;
+		}
+
 		function buildShelfSession(row, loose, t) {
 			const holder = shelfElement("div", `${SHELF_PREFIX}-row ${SHELF_PREFIX}-session${loose ? ` ${SHELF_PREFIX}-loose` : ""}`);
 			const main = shelfElement("button", `${SHELF_PREFIX}-main`);
 			main.setAttribute("type", "button");
 			main.setAttribute("data-session-id", row.id);
+			main.appendChild(buildShelfStatus(row, t));
 			main.appendChild(shelfElement("span", `${SHELF_PREFIX}-session-title`, shelfSessionLabel(row, t)));
 			main.addEventListener("click", () => openShelfSession(row.id));
 			holder.appendChild(main);
@@ -3895,10 +3993,10 @@ window.__ModuleLoader__.load({
 			for (const view of projects) {
 				const sessions = [];
 				for (const id of Array.isArray(view.sessionIds) ? view.sessionIds : []) claimed.add(id);
-				for (const session of shelfSessionsFor(view)) sessions.push(session.id);
+				for (const session of shelfSessionsFor(view)) sessions.push(`${session.id}${shelfStatusState(session)}`);
 				parts.push(`${view.workspaceId}:${isShelfProjectOpen(view.path) ? "1" : "0"}:${sessions.join(",")}`);
 			}
-			for (const row of shelfLooseSessions(claimed)) parts.push(`pin:${row.id}:${shelfSessionLabel(row, t)}`);
+			for (const row of shelfLooseSessions(claimed)) parts.push(`pin:${row.id}:${shelfSessionLabel(row, t)}:${shelfStatusState(row)}`);
 			return parts.join("|");
 		}
 
@@ -3981,6 +4079,8 @@ window.__ModuleLoader__.load({
 			if (typeof document === "undefined" || typeof document.body === "undefined") return () => void 0;
 			let writing = false;
 			let signature = "";
+			const uiSession = typeof ctx.get === "function" ? ctx.get("uiSession") : void 0;
+			shelfStatuses = uiSession?.sessionStatus ?? null;
 			const sync = () => {
 				writing = true;
 				try {
@@ -4029,6 +4129,8 @@ window.__ModuleLoader__.load({
 				subscribeShelf(schedule),
 				subscribeProjects(schedule),
 				subscribeItems(schedule),
+				subscribeUnread(schedule),
+				shelfStatuses?.subscribe?.(schedule) ?? (() => void 0),
 				sessionsList.subscribe(schedule),
 				workspacesList.subscribe(schedule)
 			];
@@ -4036,6 +4138,7 @@ window.__ModuleLoader__.load({
 			sync();
 			return () => {
 				for (const stop of stops) stop();
+				shelfStatuses = null;
 				globalThis.window?.removeEventListener?.("resize", schedule);
 				observer.disconnect();
 				if (frame !== 0) cancelAnimationFrame(frame);

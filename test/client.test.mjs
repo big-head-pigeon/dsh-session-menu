@@ -216,6 +216,8 @@ class FakeNode {
 	}
 	setAttribute(name, value) {
 		this.attributes[name] = String(value);
+		/* Real DOM reflects class attributes onto className; the selector helpers read className. */
+		if (name === "class") this.className = String(value);
 	}
 	getAttribute(name) {
 		return this.attributes[name] ?? null;
@@ -558,6 +560,12 @@ const enforceRemoteArity = () => {
 		arityCheckedMethods.add(descriptor.method);
 	}
 };
+/** 外壳的会话状态源（`uiSession.sessionStatus`）：置顶区的转圈/圆点以它为准。 */
+const sessionStatuses = new Map();
+const sessionStatusListeners = new Set();
+const publishSessionStatuses = () => {
+	for (const listener of [...sessionStatusListeners]) listener();
+};
 const services = {
 	sessions: {
 		list: {
@@ -571,6 +579,15 @@ const services = {
 	/* The service does not exist on an older kernel: ctx.get must really return nothing for the fallback case to mean anything. */
 	get uiConversation() {
 		return conversationMode === "missing" ? void 0 : uiConversation;
+	},
+	uiSession: {
+		sessionStatus: {
+			getSnapshot: () => sessionStatuses,
+			subscribe: (listener) => {
+				sessionStatusListeners.add(listener);
+				return () => sessionStatusListeners.delete(listener);
+			}
+		}
 	},
 	workspaces: {
 		list: {
@@ -3175,6 +3192,7 @@ const projectRender = (id, props) => projectInstance.render(id, props);
 const ALPHA = "/Users/leon/projects/alpha";
 const BETA = "/Users/leon/projects/beta";
 const GAMMA = "/Users/leon/projects/gamma";
+const DELTA = "/Users/leon/projects/delta";
 const projectItems = [
 	{ workspaceId: "w-alpha", path: ALPHA, title: "Alpha", sessionIds: ["p1", "p2"], createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" },
 	{ workspaceId: "w-gamma", path: GAMMA, title: "Gamma", sessionIds: ["p3"], createdAt: "2026-01-02T00:00:00.000Z", updatedAt: "2026-01-02T00:00:00.000Z" }
@@ -3362,6 +3380,71 @@ await check("置顶区：钉住的项目搬进「置顶」，工作区里藏起�
 	assert.equal(section.style.display, "", "工作区里那份要放回来");
 	assert.equal(rows[0].row.getAttribute("data-session-menu-project-pinned"), null);
 	assert.deepEqual(projectStoreRaw().pinned, [ALPHA], "收尾后只剩 alpha 还钉着");
+	shelfTreeFixture = null;
+	tree.remove();
+	globalThis.document.body.children = globalThis.document.body.children.filter((node) => node !== workspaceSection);
+});
+
+await check("置顶区：进行中的会话前面转圈，跑完换成状态点", async () => {
+	/* 内核在非 idle 时自己画状态（转圈/圆点）而不是渲染插槽；置顶区是自绘的，得照着画一份 */
+	const section = new FakeNode("div");
+	section.className = "Kjh-qa_groupSection";
+	const tree = new FakeNode("div");
+	tree.setAttribute("role", "tree");
+	shelfTreeFixture = tree;
+	workspaceSection.appendChild(tree);
+	globalThis.document.body.appendChild(workspaceSection);
+	rows.s2 = { id: "s2", displayTitle: "跑着的会话", cwd: DELTA, running: true, blank: false, retainedBy: { mainView: 0 }, projectionValues: { sessionMenuStatus: { phase: "idle", message: "" } } };
+	sessionsSnapshot.ids = ["s1", "s2"];
+	publishSessions();
+	const delta = { workspaceId: "w-delta", path: DELTA, title: "Delta", sessionIds: ["s2"], createdAt: "2026-01-03T00:00:00.000Z", updatedAt: "2026-01-03T00:00:00.000Z" };
+	const built = setProjectView([projectItems[0], delta]);
+	section.appendChild(built[1].row);
+	tree.appendChild(section);
+	const shelfOf = () => workspaceSection.children.find((node) => node.getAttribute("data-session-menu-shelf") !== null);
+	clickProjectTrigger(built[1].trigger);
+	mountProjectMenu().items[0].props.onSelect();
+	const running = shelfOf();
+	assert.equal(running.querySelectorAll(".dsm-shelf-spinner").length, 1, "进行中的会话前面要转圈");
+	assert.equal(running.querySelectorAll(".dsm-shelf-dot").length, 0, "转圈时不再画静态点");
+	const cell = running.querySelectorAll(".dsm-shelf-status")[0];
+	assert.equal(cell.getAttribute("aria-label"), "shelf.running", "转圈要说明在跑");
+	rows.s2.running = false;
+	rows.s2.completed = true;
+	publishSessions();
+	await flush(2);
+	const done = shelfOf();
+	assert.equal(done.querySelectorAll(".dsm-shelf-spinner").length, 0, "跑完之后转圈要停");
+	const dots = done.querySelectorAll(".dsm-shelf-dot");
+	assert.equal(dots.length, 1, "跑完留一个状态点");
+	assert.equal(dots[0].getAttribute("data-state"), "done");
+	/* 外壳的状态源才是实时来源：会话列表摘要要等下一次刷新，跑起来的瞬间只能靠它 */
+	rows.s2.running = false;
+	rows.s2.completed = false;
+	publishSessions();
+	await flush(2);
+	assert.equal(shelfOf().querySelectorAll(".dsm-shelf-status").length, 1, "状态格一直在，只是空着");
+	assert.equal(shelfOf().querySelectorAll(".dsm-shelf-dot").length, 0, "跑结束之后不留点");
+	sessionStatuses.set("s2", { running: true, pendingInteraction: void 0, completionUnread: false });
+	publishSessionStatuses();
+	await flush(2);
+	assert.equal(shelfOf().querySelectorAll(".dsm-shelf-spinner").length, 1, "外壳说在跑，置顶区也要转圈");
+	assert.equal(shelfOf().querySelectorAll(".dsm-shelf-status")[0].getAttribute("aria-label"), "shelf.running");
+	sessionStatuses.set("s2", { running: false, pendingInteraction: { kind: "approval" }, completionUnread: false });
+	publishSessionStatuses();
+	await flush(2);
+	const waiting = shelfOf().querySelectorAll(".dsm-shelf-dot");
+	assert.equal(waiting.length, 1, "等你批准的会话不能画成转圈");
+	assert.equal(waiting[0].getAttribute("data-state"), "warning", "等你批准是一个黄色状态点");
+	sessionStatuses.delete("s2");
+	publishSessionStatuses();
+	await flush(2);
+	clickProjectTrigger(built[1].trigger);
+	mountProjectMenu().items[0].props.onSelect();
+	delete rows.s2;
+	sessionsSnapshot.ids = ["s1"];
+	publishSessions();
+	setProjectView(projectItems);
 	shelfTreeFixture = null;
 	tree.remove();
 	globalThis.document.body.children = globalThis.document.body.children.filter((node) => node !== workspaceSection);

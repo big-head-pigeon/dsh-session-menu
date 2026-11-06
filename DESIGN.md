@@ -351,6 +351,15 @@ P2/P3 要用的三份契约已按**运行中的宿主**核对过一遍（`cordis
 - 工作区里被藏起来的那份行够不着，所以置顶区自己带操作：项目行悬停出现 ⋯（复用 `openProjectMenu`，含取消置顶），
   单独置顶的会话行悬停出现「取消置顶」（`workspaces.unpinSession`）。行结构因此是 row wrapper > main button + action button，
   标题、时间、按钮各占自己的盒，长标题只在标题盒里省略，不会压到时间。
+- 置顶区会话行的状态位读外壳自己的实时状态源：`ctx.get("uiSession").sessionStatus`（`{getSnapshot(), subscribe}`
+  的 `Map<sessionId, {running, pendingInteraction, completionUnread}>`）。会话列表摘要只在列表刷新时跟着变，
+  光看摘要会漏掉「刚开始跑」的瞬间；`useSessionStatus` 是插槽的 standardProps，拿不到，只有这个服务可读。
+  优先级照内核 `sessionStatuses()`：等你回应 → warning、在跑 → ongoing、未读完成 → done，之后才是本插件自己的
+  报错/未读点（与内核 `showStatus` 只在非 idle 时自绘的规则不冲突，同一个位置不抢）。
+- 状态的画法照抄 `StateDot`：`ongoing` 是 14px 的 svg 双圆（track `opacity:.25`、arc `stroke-dasharray:12 150`、
+  1.5s 旋转 + dash，`prefers-reduced-motion` 下停动画），其余是 10px 圆点（`::after` inset 20%，颜色走
+  `--dsw-alias-state-{success,warn,error,idle}-primary`）。
+- 测试替身：`setAttribute("class", …)` 要同步 `className`（真实 DOM 的反射行为），否则 SVG 的类名选不中。
 - 调试踩到的坑：假 DOM 里 `document.querySelector('[data-session-menu-shelf]')` 必须能找到旧节点，否则每次 sync 都插一个新的
   置顶区，测试里表现为「置顶区里没有项目，只有单独钉住的会话」。
 

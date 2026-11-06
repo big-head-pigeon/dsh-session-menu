@@ -210,6 +210,10 @@ headless Chrome 的合成鼠标事件点不中「hover 才出现」的 ⋯；用
 `data-session-menu-section-fold` 的 `aria-label` 是「折叠工作区」；点表头折叠后置顶区只剩 1 个子节点、箭头 `data-open=false`；
 再点一次展开；会话行菜单里点「置顶会话」后，置顶区多出一行、`hiddenSessions = 1`；最后取消置顶，置顶区消失、section 复原。
 
+状态位（2026-11-06 补）：钉住项目后读 `.dsm-shelf-session .dsm-shelf-status`——每条会话行行首都有一格 16×20，
+有历史错误的会话显示红点且 `aria-label` 是「上次运行出错」，与内核行首的 `sidebar.session.row.leading` 一致。
+「运行中 → 转圈」「等你批准 → 黄点」两种状态由离线用例覆盖（临时实例跑不出模型回合，见 `docs/STATUS.md`）。
+
 截图：`artifacts/project-pinned-shelf.png`（悬停态：底色变浅、箭头替换文件夹、右边 ⋯）、
 `artifacts/pinned-shelf-rest.png`（静止态：只有文件夹 + 名称，跟内核项目行一致）、
 `artifacts/pinned-session.png`（单独钉住的会话行）。

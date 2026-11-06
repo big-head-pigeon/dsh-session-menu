@@ -21,7 +21,8 @@ target project and they move back under it (the session log moves to the new fol
 
 The sidebar opens with a **Pinned** section: `Pin project` in the project row's ⋯ menu and `Pin session` in the
 session menu both collect there, while the pinned rows are folded away from the Workspaces list. Both sections
-collapse, and their state is remembered on this machine.
+collapse, and their state is remembered on this machine. Each pinned session row also keeps the shell's status
+column: a spinner while it runs, a warning dot while it waits for you, red after a failed run, blue when unread.
 
 The interface ships in **English and Chinese** and follows the language you set in DSH.
 
