@@ -430,6 +430,12 @@ const workspacesListeners = new Set();
 const publishWorkspaces = () => {
 	for (const listener of [...workspacesListeners]) listener();
 };
+/** 宿主会话清单的替身：置顶区对内核没挂载的项目会走这个兜底。 */
+let remoteSessionRows = [
+	{ sessionId: "rm-real", cwd: "/Users/leon/projects/gamma", updatedAt: Date.now(), running: false, blank: false, projections: { values: { title: { val: "Remote one" } } } },
+	{ sessionId: "rm-sub", cwd: "/Users/leon/projects/gamma", updatedAt: Date.now(), origin: "subagent", blank: false, projections: { values: { title: { val: "Child" } } } }
+];
+
 const calls = { mounted: 0, deleted: [], bulkDeleted: [], opened: [], openedWith: [], apps: 0, catalog: 0, clearedMain: 0, exportFiles: [], revealed: [], projections: 0, pages: 0, picked: 0, workspace: { created: [], renamed: [], deleted: [], inserted: [], archived: [], unpinned: [] }, relink: [] };
 /** 项目操作用到的失败注入：null 表示照常成功。 */
 let workspaceCreateFailure = null;
@@ -744,7 +750,9 @@ const services = {
 				calls.pages += 1;
 				pageRequests.push(request);
 				return pageFixture(request);
-			}
+			},
+			/** 整份可见会话清单：置顶区用它补上内核没挂载的项目的会话。 */
+			list: async () => ({ ok: true, value: { items: remoteSessionRows } })
 		}
 	}
 };
@@ -3323,7 +3331,7 @@ await check("置顶区：钉住的项目搬进「置顶」，工作区里藏起�
 	assert.equal(caretOf(head).getAttribute("data-open"), "true", "展开时箭头朝下");
 	assert.ok(foldOf(head) !== void 0, "表头有折叠按钮");
 	assert.equal(head.querySelectorAll(".dsm-shelf-title")[0].textContent, "shelf.title", "表头写着「置顶」");
-	assert.equal(head.querySelectorAll(".dsm-shelf-action").length, 1, "表头右侧有一个 ⋯ 排序入口");
+	assert.equal(head.querySelectorAll(".dsm-shelf-action").length, 0, "表头干干净净：只有一个折叠箭头，没有排序入口");
 	const classes = [];
 	const walkShelf = (node) => {
 		classes.push(String(node.className ?? ""));
@@ -3341,19 +3349,9 @@ await check("置顶区：钉住的项目搬进「置顶」，工作区里藏起�
 	const shelfMenu = mountProjectMenu();
 	assert.equal(shelfMenu.items[0].props.children, "project.unpin", "从置顶区打开的还是项目菜单，第一项是取消置顶");
 	shelfMenu.backdrop.props.onPointerDown();
-	/* 表头 ⋯：置顶排序菜单，只有当前模式带勾 */
-	const headAction = head.querySelectorAll(".dsm-shelf-action")[0];
-	headAction.emit("click", { stopPropagation() {} });
-	const sortMenu = mountProjectMenu();
-	assert.equal(sortMenu.items.length, 2, "排序菜单就两项");
-	assert.equal(sortMenu.items[0].props.children, "shelf.sortRecent", "第一项是最近更新");
-	assert.equal(sortMenu.items[1].props.children, "shelf.sortManual", "第二项是手动排序");
-	assert.notEqual(String(sortMenu.items[0].props.icon?.type), String(sortMenu.items[1].props.icon?.type), "只有当前模式带勾");
-	sortMenu.items[0].props.onSelect();
-	assert.ok(shelfOf() !== void 0, "换了排序方式置顶区还在");
 	foldOf(head).emit("click", {});
 	const folded = shelfOf();
-	assert.equal(folded.children.length, 1, "折叠后只剩表头");
+	assert.equal(folded.children.length, 2, "折叠后只剩表头和「项目」小标题");
 	assert.equal(caretOf(folded.children[0]).getAttribute("data-open"), "false", "折叠时箭头朝右");
 	foldOf(folded.children[0]).emit("click", {});
 	assert.ok(shelfOf().children.length >= 2, "再点一次展开展开");
@@ -3445,6 +3443,35 @@ await check("置顶区：进行中的会话前面转圈，跑完换成状态点"
 	sessionsSnapshot.ids = ["s1"];
 	publishSessions();
 	setProjectView(projectItems);
+	shelfTreeFixture = null;
+	tree.remove();
+	globalThis.document.body.children = globalThis.document.body.children.filter((node) => node !== workspaceSection);
+});
+
+await check("置顶区：内核没挂载的会话从宿主的会话清单里补上", async () => {
+	/* 内核只为展开过的项目保留会话行；钉住一个从没展开过的项目时，成员要由宿主清单按 cwd 补 */
+	const section = new FakeNode("div");
+	section.className = "Kjh-qa_groupSection";
+	const tree = new FakeNode("div");
+	tree.setAttribute("role", "tree");
+	shelfTreeFixture = tree;
+	workspaceSection.appendChild(tree);
+	globalThis.document.body.appendChild(workspaceSection);
+	const built = setProjectView([{ ...projectItems[1], sessionIds: [] }], [], []);
+	section.appendChild(built[0].row);
+	tree.appendChild(section);
+	const shelfOf = () => workspaceSection.children.find((node) => node.getAttribute("data-session-menu-shelf") !== null);
+	clickProjectTrigger(built[0].trigger);
+	mountProjectMenu().items[0].props.onSelect();
+	await flush(8);
+	const shelf = shelfOf();
+	assert.ok(shelf !== void 0, "钉住之后要出现置顶区");
+	assert.deepEqual(shelf.querySelectorAll(".dsm-shelf-session-title").map((node) => node.textContent), ["Remote one"], "只列宿主清单里的真实会话，子代理不算");
+	/* 收尾：取消 gamma 的钉住，置顶区与隐藏标记都要消失；alpha 的钉住状态保持不变 */
+	clickProjectTrigger(built[0].trigger);
+	mountProjectMenu().items[0].props.onSelect();
+	assert.deepEqual(projectStoreRaw().pinned, [ALPHA], "收尾后只剩 alpha 还钉着");
+	remoteSessionRows = [];
 	shelfTreeFixture = null;
 	tree.remove();
 	globalThis.document.body.children = globalThis.document.body.children.filter((node) => node !== workspaceSection);

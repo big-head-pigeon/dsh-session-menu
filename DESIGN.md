@@ -363,6 +363,22 @@ P2/P3 要用的三份契约已按**运行中的宿主**核对过一遍（`cordis
 - 调试踩到的坑：假 DOM 里 `document.querySelector('[data-session-menu-shelf]')` 必须能找到旧节点，否则每次 sync 都插一个新的
   置顶区，测试里表现为「置顶区里没有项目，只有单独钉住的会话」。
 
+**2026-11-06 v8：从「自绘一段」改成「复用内核行」**
+- 位置从「工作区表头之前」改成「表头之后、`listArea` 之前」（`anchor.root.insertBefore(shelf, header.nextElementSibling)`），
+  工作区内部再分「置顶」与「项目」：末尾一节灰字小节头 + 内核自己的项目列表，和 Codex 的分组一致。
+- 类名与图标不写死：`shelfNativeParts()` 从 live tree 的 `[data-row-key^="workspace:"]` 按后缀读
+  （`_folder` / `_chevron` / `_projectText` / `_title` / `_rowActions`），会话行读 `_slot` / `_title` / `_rowResting` / `_time`；
+  图标用内核 sprite（`<use href="#dsw-icon-folder-open-regular">` 等），拿不到时退回 `dsm-shelf-*` 自有 markup。
+  这样内核改版时样式跟着内核走，不出现「两套项目行」。
+- 会话数据兜底：内核只保留挂载过的项目的会话行（`orderedWorkspaces` 用 `orderByRecency(memberIds, list.byId)` 丢掉未挂载成员），
+  所以 `view.sessionIds` 可能是 0。此时读 `ctx.get("remote.session").list({})` 缓存到 `shelfRemoteRows`（30 秒节流），
+  按 `samePath(row.cwd, view.path)` 归组；触发条件是 `ids.length === 0 || ids.some(缺 && !缓存)`（空数组上 `.some` 恒 false，曾经因此不发请求）。
+- ⋯ 在内核的 `rowActions` 里（hover 才 `display:inline-flex`），脚本 / 键盘触发时 `getBoundingClientRect()` 是 0；
+  菜单锚点退回按行盒（`shelfAnchorBox(button, row)`），否则面板会跑到左上角。
+- 侧边栏「工作区」折叠时把置顶区一起 `display:none`，避免收起分组后置顶行还挂在外面。
+- 验证坑：headless Chrome 窗口 900px 宽时侧边栏自动折叠成 36px 轨道（项目行根本不渲染），要用 ≥1400px；
+  `Input.dispatchMouseEvent` 不触发 `:hover`，要用 `CSS.forcePseudoState({forcedPseudoClasses:["hover"]})`。
+
 ## 5. 分期与验收
 
 | 阶段 | 内容 | 验收 | 状态 |

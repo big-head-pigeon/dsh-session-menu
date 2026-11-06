@@ -84,7 +84,14 @@ window.__ModuleLoader__.load({
 			"settings.projectMenu.label": "项目菜单",
 			"settings.projectMenu.hint": "把项目行右侧的 ⋯ 换成置顶、编辑项目、归档与移除，并管理额外的源文件夹。",
 			"shelf.title": "置顶",
+			"shelf.projects": "项目",
+			"shelf.fold": "折叠置顶",
+			"shelf.unfold": "展开置顶",
 			"shelf.untitled": "未命名会话",
+			"shelf.now": "刚刚",
+			"shelf.minutes": "{n} 分钟",
+			"shelf.hours": "{n} 小时",
+			"shelf.days": "{n} 天",
 			"shelf.actions": "项目操作",
 			"shelf.actionsNamed": "{name}的更多操作",
 			"shelf.unpin": "取消置顶",
@@ -289,7 +296,14 @@ window.__ModuleLoader__.load({
 			"settings.projectMenu.label": "Project menu",
 			"settings.projectMenu.hint": "Turns the ⋯ on a project row into pin, edit project, archive and remove, and manages extra source folders.",
 			"shelf.title": "Pinned",
+			"shelf.projects": "Projects",
+			"shelf.fold": "Collapse pinned",
+			"shelf.unfold": "Expand pinned",
 			"shelf.untitled": "Untitled session",
+			"shelf.now": "Just now",
+			"shelf.minutes": "{n}m",
+			"shelf.hours": "{n}h",
+			"shelf.days": "{n}d",
 			"shelf.actions": "Project actions",
 			"shelf.actionsNamed": "More actions for {name}",
 			"shelf.unpin": "Unpin session",
@@ -513,17 +527,20 @@ window.__ModuleLoader__.load({
 			'.dsm-relink-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px;color:var(--dsw-alias-label-primary)}',
 			'.dsm-relink-path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
 			'.dsm-relink-empty{padding:10px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
-			'.dsm-shelf{display:flex;flex-direction:column;gap:1px;padding:6px 0 8px;border-bottom:.5px solid var(--dsw-alias-border-l2)}',
-			'.dsm-shelf-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;padding:0 12px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}',
-			'.dsm-shelf-head:hover{color:var(--dsw-alias-label-secondary)}',
-			'.dsm-shelf-fold{display:inline-flex;align-items:center;gap:4px;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}',
+			'.dsm-shelf{display:flex;flex-direction:column;gap:1px;padding:0 0 2px 4px}',
+			'.dsm-shelf-head{display:flex;align-items:center;gap:6px;min-height:28px;padding:2px 8px 0;color:var(--dsw-alias-label-tertiary);font-size:14px;line-height:20px}',
+			'.dsm-shelf-fold{display:inline-flex;align-items:center;gap:4px;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:14px;line-height:20px;text-align:left;cursor:pointer}',
 			// The caret and the ⋯ only appear while the header is hovered or focused, the way the sidebar treats its own section rows.
-			'.dsm-shelf-head .dsm-shelf-chevron,.dsm-shelf-head .dsm-shelf-action{opacity:0;transition:opacity .12s var(--ds-ease-in-out)}',
-			'.dsm-shelf-head:hover .dsm-shelf-chevron,.dsm-shelf-head:hover .dsm-shelf-action,.dsm-shelf-head:focus-within .dsm-shelf-chevron,.dsm-shelf-head:focus-within .dsm-shelf-action{opacity:1}',
+			'.dsm-shelf-grouphead{display:flex;align-items:center;min-height:26px;padding:2px 8px 0;color:var(--dsw-alias-label-tertiary);font-size:14px;line-height:20px}',
+			'.dsm-shelf-groupfold{display:inline-flex;flex:none;align-items:center;gap:4px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}',
+			'button.dsm-shelf-groupfold{cursor:pointer}',
+			'.dsm-shelf-groupfold svg{flex:none;transition:transform .15s var(--ds-ease-in-out)}',
+			'.dsm-shelf-grouplabel{flex:none;white-space:nowrap}',
 			`.dsm-shelf-chevron{display:inline-block;flex:none;width:12px;height:12px;background:currentColor;-webkit-mask:${SHELF_CARET_ICON} center/contain no-repeat;mask:${SHELF_CARET_ICON} center/contain no-repeat;transition:transform .15s var(--ds-ease-in-out)}`,
 			'.dsm-shelf-chevron[data-open="true"]{transform:rotate(90deg)}',
 			'.dsm-shelf-title{flex:none;min-width:0}',
 			'.dsm-shelf-group{display:flex;flex-direction:column;gap:1px}',
+
 			'.dsm-shelf-row{display:flex;align-items:center;gap:2px;border-radius:var(--dsw-radius-md)}',
 			'.dsm-shelf-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
 			'.dsm-shelf-main{display:flex;align-items:center;gap:6px;flex:1;min-width:0;min-height:34px;padding:0 8px;border:0;border-radius:inherit;background:none;color:inherit;font:inherit;font-size:14px;line-height:20px;text-align:left;cursor:pointer}',
@@ -3679,8 +3696,10 @@ window.__ModuleLoader__.load({
 			const archived = archivedSnapshot();
 			const byId = sessionsList?.getSnapshot()?.byId ?? {};
 			const out = [];
-			for (const id of Array.isArray(view?.sessionIds) ? view.sessionIds : []) {
-				const row = byId[id];
+			const ids = Array.isArray(view?.sessionIds) ? view.sessionIds : [];
+			const members = ids.length > 0 ? ids : [...shelfRemoteRows.values()].filter((row) => samePath(row.cwd, view?.path)).sort((left, right) => Number(right.updatedAt) - Number(left.updatedAt)).map((row) => row.id);
+			for (const id of members) {
+				const row = byId[id] ?? shelfRemoteRows.get(id);
 				if (row === void 0 || archived.has(id) || row.origin === "subagent" || row.blank === true) continue;
 				out.push(row);
 			}
@@ -3716,6 +3735,24 @@ window.__ModuleLoader__.load({
 		 * @param t - translator.
 		 * @returns the label.
 		 */
+		/**
+		 * Compact "when did this run last change" label, the same rhythm the kernel uses on rows.
+		 *
+		 * @param updatedAt - epoch milliseconds or ISO timestamp.
+		 * @param t - translator.
+		 * @returns the label, or an empty string for a row without a timestamp.
+		 */
+		function shelfTimeLabel(updatedAt, t) {
+			const then = typeof updatedAt === "number" ? updatedAt : Date.parse(String(updatedAt ?? ""));
+			if (!Number.isFinite(then)) return "";
+			const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
+			if (minutes < 1) return t("shelf.now");
+			if (minutes < 60) return t("shelf.minutes", { n: minutes });
+			const hours = Math.round(minutes / 60);
+			if (hours < 24) return t("shelf.hours", { n: hours });
+			return t("shelf.days", { n: Math.round(hours / 24) });
+		}
+
 		function shelfSessionLabel(row, t) {
 			const title = typeof row?.title === "string" ? row.title.trim() : "";
 			if (title !== "") return title;
@@ -3834,7 +3871,204 @@ window.__ModuleLoader__.load({
 			return cell;
 		}
 
-		function buildShelfSession(row, loose, t) {
+		/**
+		 * Class names of the kernel's own sidebar rows, read off the live tree.
+		 *
+		 * The kernel ships CSS modules with hashed prefixes (`JoiKIa_projectRow`), so borrowing the classes at
+		 * runtime is the only way to inherit its exact height, padding, hover background, folder/chevron swap and
+		 * row-action reveal. Returns null before the sidebar has rendered a project row (tests, first paint), and
+		 * the callers then fall back to this plugin's own markup.
+		 *
+		 * @returns `{ row, folderSlot, chevronSlot, text, title, actions, iconButton, label, session }` or null.
+		 */
+		function shelfNativeParts() {
+			if (typeof document === "undefined" || typeof document.querySelector !== "function") return null;
+			const project = document.querySelector('[data-row-key^="workspace:"]');
+			if (project === null || project === void 0 || typeof project.className !== "string") return null;
+			const children = [...(project.children ?? [])];
+			const pick = (suffix) => {
+				const pattern = new RegExp(`(^|\\s)\\S*_${suffix}(\\s|$)`);
+				return children.find((child) => typeof child.className === "string" && pattern.test(child.className)) ?? null;
+			};
+			const folderSlot = pick("folder");
+			const chevronSlot = pick("chevron");
+			const text = pick("projectText");
+			const actions = pick("rowActions");
+			if (folderSlot === null || chevronSlot === null || text === null || actions === null) return null;
+			const header = typeof document.querySelector === "function" ? document.querySelector('[class*="sectionHeader"]') : null;
+			const label = header !== null && typeof header.querySelector === "function" ? header.querySelector('[class*="sectionLabel"]') : null;
+			const session = typeof document.querySelector === "function" ? document.querySelector('[data-row-key^="session:"]') : null;
+			let sessionParts = null;
+			if (session !== null && session !== void 0 && typeof session.className === "string") {
+				const kids = [...(session.children ?? [])];
+				const rowName = session.className.split(/\s+/).find((name) => /_sessionRow$/.test(name)) ?? null;
+				const rest = kids.find((child) => typeof child.className === "string" && /_rowResting(\s|$)/.test(child.className)) ?? null;
+				const restKids = [...(rest?.children ?? [])];
+				const time = restKids.find((child) => typeof child.className === "string" && /_time(\s|$)/.test(child.className)) ?? null;
+				sessionParts = {
+					row: rowName,
+					slot: kids[0]?.className ?? null,
+					title: kids[1]?.className ?? null,
+					rest: rest?.className ?? null,
+					time: time?.className ?? null,
+					actions: kids[3]?.className ?? null,
+					iconButton: kids[3]?.children?.[0]?.className ?? null
+				};
+				if (sessionParts.row === null) sessionParts = null;
+			}
+			return {
+				row: project.className,
+				folderSlot: folderSlot.className,
+				chevronSlot: chevronSlot.className,
+				text: text.className,
+				title: [...(text.children ?? [])].find((child) => typeof child.className === "string" && /_title$/.test(child.className))?.className ?? null,
+				actions: actions.className,
+				iconButton: actions.children?.[0]?.className ?? null,
+				label: label?.className ?? null,
+				session: sessionParts
+			};
+		}
+
+		/**
+		 * One sprite icon, the way the kernel draws them.
+		 *
+		 * @param size - width and height in px.
+		 * @param id - symbol id in the shell's sprite sheet.
+		 * @returns the `<svg>` element.
+		 */
+		function shelfIcon(size, id) {
+			const svg = shelfSvgElement("svg");
+			svg.setAttribute("width", String(size));
+			svg.setAttribute("height", String(size));
+			svg.setAttribute("data-icon", id);
+			svg.setAttribute("aria-hidden", "true");
+			const use = shelfSvgElement("use");
+			use.setAttribute("href", `#${id}`);
+			svg.appendChild(use);
+			return svg;
+		}
+
+		/**
+		 * The dashed sub-header under the 工作区 header: 置顶 (foldable) and, after the pinned rows, 项目.
+		 *
+		 * @param label - already-translated text.
+		 * @param fold - when non-null, the header is a fold button and this is its click handler.
+		 * @param open - whether the group is unfolded.
+		 * @param parts - kernel class names (may be null).
+		 * @returns the sub-header row.
+		 */
+		function buildShelfGroupHead(label, fold, open, parts) {
+			const row = shelfElement("div", `${SHELF_PREFIX}-grouphead`);
+			const holder = fold === null ? shelfElement("div", `${SHELF_PREFIX}-groupfold`) : shelfElement("button", `${SHELF_PREFIX}-groupfold`);
+			if (fold !== null) {
+				holder.setAttribute("type", "button");
+				holder.setAttribute("aria-expanded", open ? "true" : "false");
+				holder.addEventListener("click", fold);
+				const caret = shelfIcon(14, "dsw-icon-triangle-right-fill-regular");
+				if (open) caret.style.transform = "rotate(90deg)";
+				holder.appendChild(caret);
+			}
+			holder.appendChild(shelfElement("span", `${SHELF_PREFIX}-grouplabel`, label));
+			row.appendChild(holder);
+			return row;
+		}
+
+		/**
+		 * A pinned project drawn with the kernel's own row markup: folder slot, chevron slot, title, hover actions.
+		 *
+		 * @param view - workspace row.
+		 * @param label - project name.
+		 * @param open - whether its Conversations are unfolded in the shelf.
+		 * @param t - translator.
+		 * @param parts - kernel class names.
+		 * @returns the row element.
+		 */
+		function buildNativeShelfProject(view, label, open, t, parts) {
+			const holder = shelfElement("div", parts.row);
+			holder.setAttribute("role", "treeitem");
+			holder.setAttribute("aria-expanded", open ? "true" : "false");
+			holder.setAttribute("tabindex", "0");
+			holder.setAttribute("title", view.path);
+			holder.setAttribute("data-session-menu-project", view.path);
+			const folderSlot = shelfElement("span", parts.folderSlot);
+			const folder = shelfIcon(16, open ? "dsw-icon-folder-open-regular" : "dsw-icon-folder-close-regular");
+			if (open) folder.style.color = "var(--dsw-alias-state-business-primary)";
+			folderSlot.appendChild(folder);
+			holder.appendChild(folderSlot);
+			const chevronSlot = shelfElement("span", parts.chevronSlot);
+			const arrow = shelfIcon(14, "dsw-icon-triangle-right-fill-regular");
+			if (open) arrow.style.transform = "rotate(90deg)";
+			chevronSlot.appendChild(arrow);
+			holder.appendChild(chevronSlot);
+			const text = shelfElement("span", parts.text);
+			text.appendChild(shelfElement("span", parts.title ?? `${SHELF_PREFIX}-label`, label));
+			holder.appendChild(text);
+			const actions = shelfElement("span", parts.actions);
+			const more = shelfElement("button", parts.iconButton ?? `${SHELF_PREFIX}-action`);
+			more.setAttribute("type", "button");
+			more.setAttribute("aria-label", t("shelf.actionsNamed", { name: label }));
+			more.setAttribute("aria-haspopup", "menu");
+			more.appendChild(shelfIcon(16, "dsw-icon-ellipsis-outline-regular"));
+			more.addEventListener("click", (event) => {
+				event.stopPropagation();
+				openProjectMenu({
+					workspaceId: view.workspaceId,
+					path: view.path,
+					title: label,
+					rect: shelfAnchorBox(more, holder)
+				});
+			});
+			actions.appendChild(more);
+			holder.appendChild(actions);
+			holder.addEventListener("click", (event) => {
+				if (typeof event?.target?.closest === "function" && event.target.closest("button") !== null) return;
+				setShelfProjectOpen(view.path, !open);
+			});
+			return holder;
+		}
+
+		/**
+		 * One pinned Conversation drawn with the kernel's own session-row markup.
+		 *
+		 * @param row - session row.
+		 * @param loose - whether it was pinned on its own (then it gets an unpin action).
+		 * @param t - translator.
+		 * @param parts - kernel class names of a session row.
+		 * @returns the row element.
+		 */
+		function buildNativeShelfSession(row, loose, t, parts) {
+			const holder = shelfElement("div", parts.row);
+			holder.setAttribute("role", "treeitem");
+			holder.setAttribute("tabindex", "0");
+			holder.setAttribute("aria-selected", "false");
+			holder.setAttribute("data-session-id", row.id);
+			const slot = shelfElement("span", parts.slot ?? `${SHELF_PREFIX}-slot`);
+			slot.appendChild(buildShelfStatus(row, t));
+			holder.appendChild(slot);
+			holder.appendChild(shelfElement("span", parts.title ?? `${SHELF_PREFIX}-session-title`, shelfSessionLabel(row, t)));
+			const rest = shelfElement("span", parts.rest ?? `${SHELF_PREFIX}-time`);
+			rest.appendChild(shelfElement("span", parts.time ?? `${SHELF_PREFIX}-time`, shelfTimeLabel(row.updatedAt, t)));
+			holder.appendChild(rest);
+			if (loose) {
+				const actions = shelfElement("span", parts.actions ?? `${SHELF_PREFIX}-actions`);
+				const unpin = shelfElement("button", parts.iconButton ?? `${SHELF_PREFIX}-action`);
+				unpin.setAttribute("type", "button");
+				unpin.setAttribute("aria-label", t("shelf.unpin"));
+				unpin.setAttribute("title", t("shelf.unpin"));
+				unpin.appendChild(shelfIcon(16, "dsw-icon-pin-fill-regular"));
+				unpin.addEventListener("click", (event) => {
+					event.stopPropagation();
+					void unpinShelfSession(row.id);
+				});
+				actions.appendChild(unpin);
+				holder.appendChild(actions);
+			}
+			holder.addEventListener("click", () => openShelfSession(row.id));
+			return holder;
+		}
+
+		function buildShelfSession(row, loose, t, parts) {
+			if (parts?.session !== null && parts?.session !== void 0) return buildNativeShelfSession(row, loose, t, parts.session);
 			const holder = shelfElement("div", `${SHELF_PREFIX}-row ${SHELF_PREFIX}-session${loose ? ` ${SHELF_PREFIX}-loose` : ""}`);
 			const main = shelfElement("button", `${SHELF_PREFIX}-main`);
 			main.setAttribute("type", "button");
@@ -3888,52 +4122,73 @@ window.__ModuleLoader__.load({
 		 *
 		 * @param view - workspace row.
 		 * @param t - translator.
+		 * @param parts - kernel class names (may be null).
 		 * @returns the group element.
 		 */
-		function buildShelfProject(view, t) {
+		/**
+		 * The ⋯ action of a shelf row lives in the kernel's hover-only `rowActions`, so a keyboard or
+		 * scripted click sees a zero box. Fall back to the row itself: the menu then hangs under it
+		 * instead of snapping to the top-left corner.
+		 *
+		 * @param button - the action button.
+		 * @param row - the row wrapper to measure instead.
+		 * @returns a box shaped like `getBoundingClientRect()`.
+		 */
+		function shelfAnchorBox(button, row) {
+			const box = typeof button.getBoundingClientRect === "function" ? button.getBoundingClientRect() : null;
+			if (box !== null && (box.width > 0 || box.height > 0)) return { top: box.top, right: box.right, bottom: box.bottom, left: box.left, width: box.width, height: box.height };
+			const fallback = typeof row.getBoundingClientRect === "function" ? row.getBoundingClientRect() : null;
+			if (fallback === null) return { top: 0, right: 0, bottom: 0, left: 0, width: 0, height: 0 };
+			return { top: fallback.top, right: fallback.right, bottom: fallback.bottom, left: fallback.left, width: fallback.width, height: fallback.height };
+		}
+
+		function buildShelfProject(view, t, parts) {
 			const group = shelfElement("div", `${SHELF_PREFIX}-group`);
 			const open = isShelfProjectOpen(view.path);
-			const holder = shelfElement("div", `${SHELF_PREFIX}-row ${SHELF_PREFIX}-project`);
-			holder.setAttribute("title", view.path);
-			holder.setAttribute("data-open", open ? "true" : "false");
-			const main = shelfElement("button", `${SHELF_PREFIX}-main`);
-			main.setAttribute("type", "button");
-			main.setAttribute("aria-expanded", open ? "true" : "false");
-			const caretSlot = shelfElement("span", `${SHELF_PREFIX}-slot ${SHELF_PREFIX}-chevron-slot`);
-			const caret = shelfElement("span", `${SHELF_PREFIX}-chevron`);
-			caret.setAttribute("data-open", open ? "true" : "false");
-			caretSlot.appendChild(caret);
-			main.appendChild(caretSlot);
-			const folderSlot = shelfElement("span", `${SHELF_PREFIX}-slot ${SHELF_PREFIX}-folder-slot`);
-			folderSlot.appendChild(shelfElement("span", `${SHELF_PREFIX}-folder`));
-			main.appendChild(folderSlot);
 			const label = typeof view.title === "string" && view.title.trim() !== "" ? view.title : shelfFolderName(view.path);
-			main.appendChild(shelfElement("span", `${SHELF_PREFIX}-label`, label));
-			main.addEventListener("click", () => setShelfProjectOpen(view.path, !open));
-			holder.appendChild(main);
-			const more = shelfElement("button", `${SHELF_PREFIX}-action`);
-			more.setAttribute("type", "button");
-			more.setAttribute("title", t("shelf.actions"));
-			more.setAttribute("aria-label", t("shelf.actionsNamed", { name: label }));
-			more.appendChild(shelfElement("span", `${SHELF_PREFIX}-more`));
-			more.addEventListener("click", (event) => {
-				event.stopPropagation();
-				const box = typeof more.getBoundingClientRect === "function" ? more.getBoundingClientRect() : null;
-				openProjectMenu({
-					workspaceId: view.workspaceId,
-					path: view.path,
-					title: label,
-					rect: box === null ? { top: 0, right: 0, bottom: 0, left: 0 } : { top: box.top, right: box.right, bottom: box.bottom, left: box.left }
+			if (parts !== null) {
+				group.appendChild(buildNativeShelfProject(view, label, open, t, parts));
+			} else {
+				const holder = shelfElement("div", `${SHELF_PREFIX}-row ${SHELF_PREFIX}-project`);
+				holder.setAttribute("title", view.path);
+				holder.setAttribute("data-open", open ? "true" : "false");
+				const main = shelfElement("button", `${SHELF_PREFIX}-main`);
+				main.setAttribute("type", "button");
+				main.setAttribute("aria-expanded", open ? "true" : "false");
+				const caretSlot = shelfElement("span", `${SHELF_PREFIX}-slot ${SHELF_PREFIX}-chevron-slot`);
+				const caret = shelfElement("span", `${SHELF_PREFIX}-chevron`);
+				caret.setAttribute("data-open", open ? "true" : "false");
+				caretSlot.appendChild(caret);
+				main.appendChild(caretSlot);
+				const folderSlot = shelfElement("span", `${SHELF_PREFIX}-slot ${SHELF_PREFIX}-folder-slot`);
+				folderSlot.appendChild(shelfElement("span", `${SHELF_PREFIX}-folder`));
+				main.appendChild(folderSlot);
+				main.appendChild(shelfElement("span", `${SHELF_PREFIX}-label`, label));
+				main.addEventListener("click", () => setShelfProjectOpen(view.path, !open));
+				holder.appendChild(main);
+				const more = shelfElement("button", `${SHELF_PREFIX}-action`);
+				more.setAttribute("type", "button");
+				more.setAttribute("title", t("shelf.actions"));
+				more.setAttribute("aria-label", t("shelf.actionsNamed", { name: label }));
+				more.appendChild(shelfElement("span", `${SHELF_PREFIX}-more`));
+				more.addEventListener("click", (event) => {
+					event.stopPropagation();
+					openProjectMenu({
+						workspaceId: view.workspaceId,
+						path: view.path,
+						title: label,
+						rect: shelfAnchorBox(more, holder)
+					});
 				});
-			});
-			holder.appendChild(more);
-			group.appendChild(holder);
-			if (open) for (const session of shelfSessionsFor(view)) group.appendChild(buildShelfSession(session, false, t));
+				holder.appendChild(more);
+				group.appendChild(holder);
+			}
+			if (open) for (const session of shelfSessionsFor(view)) group.appendChild(buildShelfSession(session, false, t, parts));
 			return group;
 		}
 
 		/**
-		 * The whole shelf, or null when nothing is pinned.
+		 * The whole 置顶 group plus the 项目 sub-header that introduces the kernel's own rows.
 		 *
 		 * @param t - translator.
 		 * @returns the shelf element.
@@ -3944,48 +4199,29 @@ window.__ModuleLoader__.load({
 			for (const view of projects) for (const id of Array.isArray(view.sessionIds) ? view.sessionIds : []) claimed.add(id);
 			const loose = shelfLooseSessions(claimed);
 			if (projects.length === 0 && loose.length === 0) return null;
+			const parts = shelfNativeParts();
 			const root = shelfElement("div", SHELF_PREFIX);
 			root.setAttribute(SHELF_MARKER, "true");
 			const head = shelfElement("div", `${SHELF_PREFIX}-head`);
 			const fold = shelfElement("button", `${SHELF_PREFIX}-fold`);
 			fold.setAttribute("type", "button");
 			fold.setAttribute("aria-expanded", shelfState.collapsed ? "false" : "true");
-			fold.appendChild(shelfElement("span", `${SHELF_PREFIX}-title`, t("shelf.title")));
+			fold.setAttribute("aria-label", shelfState.collapsed ? t("shelf.unfold") : t("shelf.fold"));
 			const caret = shelfElement("span", `${SHELF_PREFIX}-chevron`);
 			caret.setAttribute("data-open", shelfState.collapsed ? "false" : "true");
 			fold.appendChild(caret);
+			fold.appendChild(shelfElement("span", `${SHELF_PREFIX}-title`, t("shelf.title")));
 			fold.addEventListener("click", () => setShelfCollapsed(!shelfState.collapsed));
 			head.appendChild(fold);
-			const sort = shelfElement("button", `${SHELF_PREFIX}-action`);
-			sort.setAttribute("type", "button");
-			sort.setAttribute("title", t("shelf.sort"));
-			sort.setAttribute("aria-label", t("shelf.sort"));
-			sort.setAttribute("aria-haspopup", "menu");
-			sort.appendChild(shelfElement("span", `${SHELF_PREFIX}-more`));
-			sort.addEventListener("click", (event) => {
-				event.stopPropagation();
-				const box = typeof sort.getBoundingClientRect === "function" ? sort.getBoundingClientRect() : null;
-				openProjectMenu({
-					kind: "shelf",
-					rect: box === null ? { top: 0, right: 0, bottom: 0, left: 0 } : { top: box.top, right: box.right, bottom: box.bottom, left: box.left }
-				});
-			});
-			head.appendChild(sort);
 			root.appendChild(head);
 			if (!shelfState.collapsed) {
-				for (const view of projects) root.appendChild(buildShelfProject(view, t));
-				for (const row of loose) root.appendChild(buildShelfSession(row, true, t));
+				for (const view of projects) root.appendChild(buildShelfProject(view, t, parts));
+				for (const row of loose) root.appendChild(buildShelfSession(row, true, t, parts));
 			}
+			root.appendChild(buildShelfGroupHead(t("shelf.projects"), null, true, parts));
 			return root;
 		}
 
-		/**
-		 * Signature of what the shelf currently shows; rebuilding only when it changes keeps the MutationObserver
-		 * from looping on the shelf's own insertions.
-		 *
-		 * @param t - translator.
-		 * @returns a stable string.
-		 */
 		function shelfSignature(t) {
 			const projects = shelfProjects();
 			const claimed = new Set();
@@ -4051,6 +4287,8 @@ window.__ModuleLoader__.load({
 			if (caret !== null) caret.setAttribute("data-open", shelfState.workspacesCollapsed ? "false" : "true");
 			const list = typeof root.querySelector === "function" ? root.querySelector('[class*="listArea"]') : null;
 			if (list !== null && typeof list.style === "object") list.style.display = shelfState.workspacesCollapsed ? "none" : "";
+			const shelf = typeof document.querySelector === "function" ? document.querySelector(`[${SHELF_MARKER}]`) : null;
+			if (shelf !== null && typeof shelf.style === "object") shelf.style.display = shelfState.workspacesCollapsed ? "none" : "";
 		}
 
 		/**
@@ -4064,7 +4302,7 @@ window.__ModuleLoader__.load({
 				const root = header?.parentElement;
 				if (root === null || root === void 0) continue;
 				const tree = typeof root.querySelector === "function" ? root.querySelector('[role="tree"]') : null;
-				if (tree !== null && tree !== void 0) return { root, header, tree };
+				if (tree !== null && tree !== void 0) return { root, header, tree, list: header.nextElementSibling ?? null };
 			}
 			return null;
 		}
@@ -4075,27 +4313,104 @@ window.__ModuleLoader__.load({
 		 * @param ctx - client context.
 		 * @returns cleanup.
 		 */
+		/**
+		 * The kernel keeps only the mounted project's Sessions in its store, so read the whole
+		 * visible corpus from the host once and reuse it for every pinned project.
+		 *
+		 * @param ctx - plugin context.
+		 */
+		async function loadShelfRemoteSessions(ctx) {
+			if (shelfRemoteLoading || Date.now() - shelfRemoteAt < 30_000) return;
+			const remote = typeof ctx.get === "function" ? ctx.get("remote.session") : void 0;
+			if (typeof remote?.list !== "function") {
+				return;
+			}
+			shelfRemoteLoading = true;
+			try {
+				const answer = await remote.list({});
+				const value = answer?.ok === true ? answer.value : answer;
+				const items = Array.isArray(value?.items) ? value.items : [];
+				for (const item of items) {
+					const id = typeof item?.sessionId === "string" ? item.sessionId : item?.id;
+					if (typeof id !== "string") continue;
+					const projected = item?.projections?.values?.title;
+					const title = typeof item?.title === "string" ? item.title : typeof projected === "string" ? projected : typeof projected?.val === "string" ? projected.val : null;
+					shelfRemoteRows.set(id, { id, title, updatedAt: item.updatedAt, cwd: item.cwd, running: item.running === true, blank: item.blank === true || item?.sessionListMetadata?.blank === true, origin: item.origin });
+				}
+				shelfRemoteAt = Date.now();
+			} catch (_error) {
+				/* Older hosts may not expose session/list; the mounted rows still render. */
+			} finally {
+				shelfRemoteLoading = false;
+				shelfRemotePoke?.();
+			}
+		}
+
+		/**
+		 * The kernel renders a workspace's Sessions only while its group is expanded, so a pinned
+		 * project whose group is collapsed would show an empty group in the shelf. Expand it in the
+		 * background (the group itself stays hidden) and collapse it again once it is unpinned.
+		 *
+		 * @param tree - the sidebar tree.
+		 * @param projects - pinned workspace rows.
+		 */
+		function ensurePinnedGroupsOpen(tree, projects) {
+			if (typeof tree?.querySelector !== "function") return;
+			const wanted = new Set(projects.map((view) => String(view.workspaceId)));
+			for (const view of projects) {
+				const key = String(view.workspaceId);
+				if (shelfAutoOpen.has(key)) continue;
+				const row = tree.querySelector(`[data-row-key="workspace:${key}"]`);
+				if (row === null || typeof row.getAttribute !== "function" || row.getAttribute("aria-expanded") !== "false") continue;
+				shelfAutoOpen.add(key);
+				if (typeof row.click === "function") row.click();
+			}
+			for (const key of [...shelfAutoOpen]) {
+				if (wanted.has(key)) continue;
+				shelfAutoOpen.delete(key);
+				const row = tree.querySelector(`[data-row-key="workspace:${key}"]`);
+				if (row !== null && typeof row.getAttribute === "function" && row.getAttribute("aria-expanded") === "true" && typeof row.click === "function") row.click();
+			}
+		}
+
+		let shelfAutoOpen = new Set();
+		/** Rows fetched from the host's session list, for projects the kernel has not mounted. */
+		const shelfRemoteRows = new Map();
+		let shelfRemoteLoading = false;
+		let shelfRemoteAt = 0;
+		/** Wakes the shelf sync after an asynchronous fetch. */
+		let shelfRemotePoke = null;
+
 		function installPinnedShelf(ctx) {
 			if (typeof document === "undefined" || typeof document.body === "undefined") return () => void 0;
 			let writing = false;
 			let signature = "";
 			const uiSession = typeof ctx.get === "function" ? ctx.get("uiSession") : void 0;
 			shelfStatuses = uiSession?.sessionStatus ?? null;
+			/* A fresh installation may follow a previous one that fetched before the Host had rows. */
+			shelfRemoteAt = 0;
 			const sync = () => {
 				writing = true;
 				try {
 					const t = ctx.locale.bind(NS);
 					const anchor = shelfAnchor();
 					if (anchor === null) return;
+					const projects = shelfProjects();
+					ensurePinnedGroupsOpen(anchor.tree, projects);
+					const byId = sessionsList?.getSnapshot()?.byId ?? {};
+					const missingMembers = projects.some((view) => {
+						const ids = Array.isArray(view.sessionIds) ? view.sessionIds : [];
+						return ids.length === 0 || ids.some((id) => byId[id] === void 0 && !shelfRemoteRows.has(id));
+					});
+					if (missingMembers) void loadShelfRemoteSessions(ctx);
 					const next = shelfSignature(t);
 					const existing = typeof document.querySelector === "function" ? document.querySelector(`[${SHELF_MARKER}]`) : null;
 					if (next !== signature || existing === null) {
 						signature = next;
 						const shelf = buildShelf(t);
 						if (existing !== null && typeof existing.remove === "function") existing.remove();
-						if (shelf !== null) anchor.root.insertBefore(shelf, anchor.header);
+						if (shelf !== null) anchor.root.insertBefore(shelf, anchor.list);
 					}
-					const projects = shelfProjects();
 					const pinned = new Set(projects.map((view) => view.workspaceId));
 					const claimed = new Set();
 					for (const view of projects) for (const id of Array.isArray(view.sessionIds) ? view.sessionIds : []) claimed.add(id);
@@ -4134,11 +4449,13 @@ window.__ModuleLoader__.load({
 				sessionsList.subscribe(schedule),
 				workspacesList.subscribe(schedule)
 			];
+			shelfRemotePoke = schedule;
 			globalThis.window?.addEventListener?.("resize", schedule);
 			sync();
 			return () => {
 				for (const stop of stops) stop();
 				shelfStatuses = null;
+				shelfRemotePoke = null;
 				globalThis.window?.removeEventListener?.("resize", schedule);
 				observer.disconnect();
 				if (frame !== 0) cancelAnimationFrame(frame);
