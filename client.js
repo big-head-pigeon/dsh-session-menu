@@ -51,7 +51,6 @@ window.__ModuleLoader__.load({
 			"project.edit": "编辑项目…",
 			"project.markAllRead": "全部标为已读",
 			"project.archiveAll": "全部归档…",
-			"project.archiveAllCount": "全部归档 {n} 个会话…",
 			"project.remove": "移除项目…",
 			"project.removeTitle": "要移除项目？",
 			"project.removeDesc": "将把“{name}”从项目列表中移除。文件夹与会话记录都会保留，它的会话会显示在“未分组”下；重新添加这个文件夹就能恢复。",
@@ -244,7 +243,6 @@ window.__ModuleLoader__.load({
 			"project.edit": "Edit project…",
 			"project.markAllRead": "Mark all as read",
 			"project.archiveAll": "Archive all…",
-			"project.archiveAllCount": "Archive all {n} sessions…",
 			"project.remove": "Remove project…",
 			"project.removeTitle": "Remove this project?",
 			"project.removeDesc": "This removes “{name}” from the project list. The folder and every session stay on disk; its sessions move to “Ungrouped”, and adding the folder again restores them.",
@@ -2718,7 +2716,7 @@ window.__ModuleLoader__.load({
 				}
 			}, {
 				key: "archive",
-				label: sessions.length === 0 ? t("project.archiveAll") : t("project.archiveAllCount", { n: sessions.length }),
+				label: t("project.archiveAll"),
 				icon: h(primitives.IconArchiveOutlineRegular),
 				disabled: sessions.length === 0,
 				run: () => openProjectConfirm({

@@ -3173,7 +3173,7 @@ await check("⋯ 打开的是插件菜单：六行、顺序固定、没有未读
 		"project.edit",
 		"menu.revealFinder",
 		"project.markAllRead",
-		'project.archiveAllCount|{"n":2}',
+		"project.archiveAll",
 		"project.remove"
 	]);
 	assert.equal(items[3].props.disabled, true, "一条未读都没有时不该能点");
