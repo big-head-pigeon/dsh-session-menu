@@ -19,6 +19,10 @@ Sessions stranded in Ungrouped after their project folder was renamed get a reli
 target project and they move back under it (the session log moves to the new folder and a
 `<log>.cwd-backup.json` copy keeps the previous location).
 
+The sidebar opens with a **Pinned** section: `Pin project` in the project row's ⋯ menu and `Pin session` in the
+session menu both collect there, while the pinned rows are folded away from the Workspaces list. Both sections
+collapse, and their state is remembered on this machine.
+
 The interface ships in **English and Chinese** and follows the language you set in DSH.
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)

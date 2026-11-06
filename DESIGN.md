@@ -334,6 +334,20 @@ P2/P3 要用的三份契约已按**运行中的宿主**核对过一遍（`cordis
 `data-dssm-nav-icon` / `data-dsh-market-nav-icon` / `data-dsh-better-sidebar-settings-nav` + `> svg{display:none}`），
 不在本插件范围内，要各自修。
 
+### 4.8 置顶区（2026-11-06）：为什么只能 DOM 注入
+
+- 侧边栏插槽仍是那五个（`sidebar.workspaces`、`sidebar.workspaces.directoryFlow`、`sidebar.workspaces.session.menu.item`、
+  `sidebar.workspaces.session.row.action`、`sidebar.session.row.leading/hover`），没有「分区级」插槽，
+  装不出「置顶 / 工作区」两段结构。
+- 0.2.2 的侧边栏：唯一 `[class*="sectionHeader"]` 是工作区表头（搜索 / 视图 / 新建），父节点是浏览器 root；
+  root 里 `[role="tree"]` 的每个孩子是一个 `[class*="groupSection"]`，包着项目行与会话行 —— 隐藏整个项目 = 隐藏这个容器。
+- 表头里没有折叠控件，所以折叠「工作区」= 插件在表头最前面插一个箭头 + 把表头后面的 `[class*="listArea"]` 收起。
+- 置顶区用命令式 DOM 渲染（seed 包里没有 portal）：`shelfSignature` 只含折叠位 + 项目/会话 id + 展开位，
+  避免 MutationObserver 因为自己插入节点而反复重建；同步整体包 try/catch，侧边栏改结构也不能把插件其它功能带崩。
+- 打开置顶里的会话优先走 `ctx.get("uiWorkspace").openSession(id)`（`UiWorkspaceService`），拿不到服务时退回点内核隐藏行。
+- 调试踩到的坑：假 DOM 里 `document.querySelector('[data-session-menu-shelf]')` 必须能找到旧节点，否则每次 sync 都插一个新的
+  置顶区，测试里表现为「置顶区里没有项目，只有单独钉住的会话」。
+
 ## 5. 分期与验收
 
 | 阶段 | 内容 | 验收 | 状态 |

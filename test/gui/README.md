@@ -199,3 +199,15 @@ headless Chrome 的合成鼠标事件点不中「hover 才出现」的 ⋯；用
 断言（实际返回）：`navIcon` 里只有一个 `span.dsm-settings-nav-glyph`（16px、`display: block`），整行 `<svg>` 数量为 0。
 截图：`artifacts/settings-nav-glyph.png`（设置面板左侧，`会话菜单` 行只有列表图标，齿轮不再叠加）。
 脚本是一次性的，没有入库；要重跑就照上面五步。
+
+## 置顶区（2026-11-06，无头 Chrome 自动核）
+
+和「设置导航图标」同一套做法：新建一份 `DSH_HOME`（`profiles/web` 里 `link:` 本仓库、`cordis.patch.yml` 打开插件，
+把 `~/.dsh/storages`、`~/.dsh/sessions` 拷进去）→ `dsh web --no-open --port 6830` → headless Chrome 经 CDP 打开 token 链接
+→ 关首启弹窗 → 点项目行 ⋯（`.dsm-project-menu`）→「置顶项目」。
+
+断言（实际返回）：置顶区 `[data-session-menu-shelf]` 出现在工作区表头之前、`hiddenSections = 1`、表头箭头
+`data-session-menu-section-fold` 的 `aria-label` 是「折叠工作区」；点表头折叠后置顶区只剩 1 个子节点、箭头 `data-open=false`；
+再点一次展开；会话行菜单里点「置顶会话」后，置顶区多出一行、`hiddenSessions = 1`；最后取消置顶，置顶区消失、section 复原。
+
+截图：`artifacts/project-pinned-shelf.png`（置顶区里一个项目 + 一条单独置顶的会话，下面的工作区列表里已经没有它）。

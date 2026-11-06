@@ -15,6 +15,9 @@
 這些工作階段就會回到該專案下（工作階段紀錄會隨標頭記錄的 cwd 一起搬到新資料夾，舊紀錄另存一份
 `<紀錄>.cwd-backup.json`）。
 
+側邊欄頂端還有一個「置頂」分區：專案列 ⋯ 裡的「置頂專案」與會話列選單裡的「置頂會話」都會彙總到這裡，
+工作區清單裡對應的專案 / 會話會被收起來；置頂區與工作區各自可以摺疊，摺疊狀態記在本機。
+
 外掛介面提供**中英文**兩套文案，跟隨你在 DSH 裡選的介面語言。
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)

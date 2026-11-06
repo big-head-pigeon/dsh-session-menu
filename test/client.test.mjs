@@ -150,6 +150,17 @@ const matchesSelector = (node, selector) => {
 	if (selector.startsWith(".")) {
 		return String(node.className ?? "").split(/\s+/).includes(selector.slice(1));
 	}
+	if (selector.startsWith('[class*="') && selector.endsWith('"]')) {
+		return String(node.className ?? "").includes(selector.slice(9, -2));
+	}
+	if (selector.startsWith('[data-row-key^="') && selector.endsWith('"]')) {
+		const key = typeof node.getAttribute === "function" ? node.getAttribute("data-row-key") : null;
+		return typeof key === "string" && key.startsWith(selector.slice(16, -2));
+	}
+	if (selector.startsWith("[") && selector.endsWith("]") && !selector.includes("=")) {
+		const name = selector.slice(1, -1);
+		return typeof node.getAttribute === "function" && node.getAttribute(name) !== null;
+	}
 	return false;
 };
 
@@ -169,6 +180,33 @@ class FakeNode {
 		child.parentNode = this;
 		this.children.push(child);
 		return child;
+	}
+	/** 真实 DOM 的 insertBefore：先摘掉原位置，再插到参照节点前（参照为空就接到末尾）。 */
+	insertBefore(child, reference) {
+		if (child.parentNode !== null && child.parentNode !== void 0) {
+			child.parentNode.children = child.parentNode.children.filter((node) => node !== child);
+		}
+		const index = reference === null || reference === void 0 ? -1 : this.children.indexOf(reference);
+		if (index < 0) this.children.push(child);
+		else this.children.splice(index, 0, child);
+		child.parentNode = this;
+		return child;
+	}
+	get firstChild() {
+		return this.children[0] ?? null;
+	}
+	/** 子树查询：用例可以用 onQueryAll 钩子替掉，默认按 matchesSelector 扫自己的子树。 */
+	querySelectorAll(selector) {
+		if (typeof this.onQueryAll === "function") return this.onQueryAll(selector);
+		const found = [];
+		const walk = (node) => {
+			for (const child of node.children) {
+				if (matchesSelector(child, selector)) found.push(child);
+				walk(child);
+			}
+		};
+		walk(this);
+		return found;
 	}
 	remove() {
 		const parent = this.parentNode;
@@ -206,9 +244,13 @@ class FakeNode {
 	get parentElement() {
 		return this.parentNode;
 	}
-	/** 每个节点带一个查询钩子：债 7 要区分「这个表头所在的板块里有没有会话行」。 */
+	/** 每个节点带一个查询钩子：债 7 要区分「这个表头所在的板块里有没有会话行」；钩子没答案时按子树找。 */
 	querySelector(selector) {
-		return typeof this.onQuery === "function" ? this.onQuery(selector) : null;
+		if (typeof this.onQuery === "function") {
+			const hit = this.onQuery(selector);
+			if (hit !== null && hit !== void 0) return hit;
+		}
+		return this.querySelectorAll(selector)[0] ?? null;
 	}
 	/** 与真实 DOM 一致：从自己往上找第一个命中的祖先（找不到返回 null）。 */
 	closest(selector) {
@@ -240,7 +282,11 @@ function collectRelinkButtons(nodes) {
  * `[class*="sectionHeader"]` 只认类名，所以「是不是工作区那个表头」只能靠板块里有没有会话行来判。
  */
 const workspaceSection = new FakeNode("div");
-workspaceSection.onQuery = (selector) => (selector.includes("data-row-key") ? visibleSessionRows[0] ?? null : null);
+let shelfTreeFixture = null;
+workspaceSection.onQuery = (selector) => {
+	if (selector === '[role="tree"]') return shelfTreeFixture;
+	return selector.includes("data-row-key") ? visibleSessionRows[0] ?? null : null;
+};
 /**
  * jobs 面板里的同名表头（`Fw9vfq_sectionHeader`）：父容器里没有会话行 —— 债 7 的诱饵，
  * 旧实现（取全文档第一个匹配）会把按钮挂到这里。
@@ -270,6 +316,18 @@ globalThis.document = {
 		if (selector.includes("sectionHeader") && headerPresent) return headerRow;
 		if (selector === '[data-row-key="workspace:"]') {
 			return visibleWorkspaceRows.find((row) => row.getAttribute("data-row-key") === "workspace:") ?? null;
+		}
+		/* 置顶区自己插上去的节点：按属性在 body 子树里找回来，installer 才会先摘旧的再插新的。 */
+		if (selector.includes("data-session-menu-shelf")) {
+			const found = [];
+			const walk = (node) => {
+				for (const child of node.children ?? []) {
+					if (typeof child.getAttribute === "function" && child.getAttribute("data-session-menu-shelf") !== null) found.push(child);
+					walk(child);
+				}
+			};
+			walk(globalThis.document.body);
+			return found[0] ?? null;
 		}
 		return null;
 	},
@@ -834,7 +892,8 @@ await check("effect 覆盖样式 / 文案 / 插槽 / 已读 / remote / 标题行
 		`${PKG}: header button`,
 		`${PKG}: message selection`,
 		`${PKG}: project menu`,
-		`${PKG}: relink button`
+		`${PKG}: relink button`,
+		`${PKG}: pinned shelf`
 	]);
 	assert.equal(calls.mounted, 1);
 });
@@ -1269,9 +1328,9 @@ const makeWorkspaceRow = (workspaceId) => {
  * @param archivedIds - 归档集。
  * @returns 造出来的行（`[{ row, trigger, ... }]`），顺序与 items 一致。
  */
-const setProjectView = (items, archivedIds = []) => {
+const setProjectView = (items, archivedIds = [], pinnedIds = []) => {
 	const built = items.map((item) => makeWorkspaceRow(item.workspaceId));
-	workspacesSnapshot = { archivedSessionIds: archivedIds, pinnedSessionIds: [], items, state: "ready" };
+	workspacesSnapshot = { archivedSessionIds: archivedIds, pinnedSessionIds: pinnedIds, items, state: "ready" };
 	visibleWorkspaceRows = built.map((entry) => entry.row);
 	publishWorkspaces();
 	return built;
@@ -3200,21 +3259,73 @@ await check("只有 ⋯ 这一个按钮会拦下来：新建会话、标题、�
 	assert.deepEqual(clickProjectTrigger(button), { prevented: 0, stopped: 0 }, "「未分组」没有项目可管");
 });
 
-await check("置顶：按路径写进项目存储，并把钉住的项目挪到最前", async () => {
+await check("置顶：按路径写进项目存储，行上有钉标记，不再重排内核列表", async () => {
 	const rows = setProjectView([projectItems[1], projectItems[0]]);
 	clickProjectTrigger(rows[1].trigger);
 	let menu = mountProjectMenu();
 	assert.equal(menu.items[0].props.children, "project.pin", "还没钉住时是「置顶项目」");
 	menu.items[0].props.onSelect();
 	assert.deepEqual(projectStoreRaw().pinned, [ALPHA], "钉的是路径，不是会变的 workspaceId");
-	await new Promise((resolve) => setTimeout(resolve, 120));
-	assert.deepEqual(calls.workspace.inserted, [["w-alpha", "w-gamma"]], "把 alpha 挪到最前只调一次 insertBefore");
+	assert.deepEqual(calls.workspace.inserted, [], "置顶不再调 insertBefore：置顶区由插件自己画");
 	assert.equal(rows[1].row.getAttribute("data-session-menu-project-pinned"), "true", "行上要有钉住标记");
 	assert.equal(rows[1].text.children.some((node) => String(node.className).includes("dsm-project-pin")), true, "标题前要有钉图标");
 	clickProjectTrigger(rows[1].trigger);
 	menu = mountProjectMenu();
 	assert.equal(menu.items[0].props.children, "project.unpin", "钉住之后同一项变成「取消置顶」");
 	menu.backdrop.props.onPointerDown();
+});
+
+await check("置顶区：钉住的项目搬进「置顶」，工作区里藏起来，折叠与展开都记住", async () => {
+	/* 搭一段真实形状的侧边栏：header + tree > groupSection > 项目行；用 gamma 做实验，alpha 的钉住状态留给后面的用例 */
+	const section = new FakeNode("div");
+	section.className = "Kjh-qa_groupSection";
+	const tree = new FakeNode("div");
+	tree.setAttribute("role", "tree");
+	shelfTreeFixture = tree;
+	workspaceSection.appendChild(tree);
+	globalThis.document.body.appendChild(workspaceSection);
+	const rows = setProjectView([projectItems[1], projectItems[0]], [], ["s1"]);
+	section.appendChild(rows[0].row);
+	tree.appendChild(section);
+	const shelfOf = () => workspaceSection.children.find((node) => node.getAttribute("data-session-menu-shelf") !== null);
+	clickProjectTrigger(rows[0].trigger);
+	mountProjectMenu().items[0].props.onSelect();
+	const shelf = shelfOf();
+	assert.ok(shelf !== void 0, "钉住之后要出现置顶区");
+	assert.equal(section.style.display, "none", "工作区列表里那份要藏起来");
+	assert.ok(shelf.children.length >= 2, "展开时是「表头 + 至少一组」");
+	const head = shelf.children[0];
+	assert.equal(head.children[0].getAttribute("data-open"), "true", "展开时箭头朝下");
+	const classes = [];
+	const walkShelf = (node) => {
+		classes.push(String(node.className ?? ""));
+		for (const child of node.children ?? []) walkShelf(child);
+	};
+	walkShelf(shelf);
+	console.error("DSMSHELF classes", JSON.stringify(classes));
+	assert.equal(shelf.querySelectorAll(".dsm-shelf-label").some((node) => node.textContent === "Gamma"), true, "置顶区里写着项目名");
+	head.emit("click", {});
+	const folded = shelfOf();
+	assert.equal(folded.children.length, 1, "折叠后只剩表头");
+	assert.equal(folded.children[0].children[0].getAttribute("data-open"), "false", "折叠时箭头朝右");
+	folded.children[0].emit("click", {});
+	assert.ok(shelfOf().children.length >= 2, "再点一次展开展开");
+	/* 工作区表头的折叠按钮 */
+	const fold = headerRow.children.find((node) => node.getAttribute("data-session-menu-section-fold") !== null);
+	assert.ok(fold !== void 0, "工作区表头要长出折叠按钮");
+	fold.emit("click", {});
+	assert.equal(fold.getAttribute("aria-label"), "shelf.unfoldWorkspaces", "点过之后按钮变成「展开工作区」");
+	fold.emit("click", {});
+	assert.equal(fold.getAttribute("aria-label"), "shelf.foldWorkspaces", "再点一次回到「折叠工作区」");
+	/* 收尾：取消 gamma 的钉住，置顶区与隐藏标记都要消失；alpha 的钉住状态保持不变 */
+	clickProjectTrigger(rows[0].trigger);
+	mountProjectMenu().items[0].props.onSelect();
+	assert.equal(section.style.display, "", "工作区里那份要放回来");
+	assert.equal(rows[0].row.getAttribute("data-session-menu-project-pinned"), null);
+	assert.deepEqual(projectStoreRaw().pinned, [ALPHA], "收尾后只剩 alpha 还钉着");
+	shelfTreeFixture = null;
+	tree.remove();
+	globalThis.document.body.children = globalThis.document.body.children.filter((node) => node !== workspaceSection);
 });
 
 await check("全部标为已读：一条命令清掉这个项目里所有未读", async () => {
