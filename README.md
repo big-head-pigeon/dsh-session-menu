@@ -4,22 +4,8 @@
 
 # dsh-session-menu
 
-给 DSH（DeepSeek Harness）侧边栏的会话右键菜单补上永久删除会话（单条或全部已归档）、
-在文件管理器中显示、用任意已装的 IDE / 终端打开工作目录，以及带工作目录和上次报错的悬浮卡；
-另外还有项目行的管理菜单和未分组会话的重链。置顶继续用 DSH 自己的「置顶会话」。
-
-项目（工作区）行右侧的 ⋯ 菜单也扩成了四项：编辑项目（改名、换主文件夹、管理额外的源文件夹）、
-在访达或资源管理器中显示、全部归档、移除项目（文件夹与会话记录都保留，可恢复）。
-
-项目文件夹被改名后，原来的会话会落进「未分组」。插件在未分组行上加了一个链接按钮：选一个目标项目，
-这些会话就回到该项目下（会话日志随头部记录的 cwd 一起搬到新文件夹，旧日志另存一份 `<日志>.cwd-backup.json`）。
-
-> **DSH 0.3：**内核现在自带已读 / 未读状态、会话状态列、置顶、**复制 Session ID**，项目行也自带改名 / 归档 / 移除，
-> 这些重复实现本版本**直接删掉了**（不是默认关）。内核的「在应用中打开」只列系统登记为「能打开文件夹」的应用
-> （访达、Xcode、终端……），所以本插件保留「**其他应用打开**」，专门列 VS Code、Cursor、iTerm2 这类
-> 不会去登记的 IDE 与终端。
-
-插件界面提供**中英文**两套文案，跟随你在 DSH 里选的界面语言。
+永久删除 DSH 会话、在文件管理器里定位会话目录、用本机 IDE 或终端打开工作目录、悬浮卡查看工作目录与上次报错；
+项目行菜单可以直接编辑、归档和移除项目，未分组的会话也能重新挂回项目。
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
@@ -27,42 +13,46 @@
 
 [English](README.en.md) | **简体中文** | [繁體中文](README.zh-TW.md)
 
-[界面](#界面) · [安装](#安装) · [卸载](#卸载) · [设置](#设置) · [平台支持](#平台支持)
+[功能](#功能) · [安装](#安装) · [卸载](#卸载) · [设置](#设置) · [平台支持](#平台支持)
 
 </div>
 
-## 界面
+## 功能
 
-| 会话右键菜单 |
-|---|
-| ![菜单](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/02-menu.zh.png) |
+### 会话菜单
 
-| 悬浮卡 | 归档行一键删除 + 批量入口 |
-|---|---|
-| ![悬浮卡](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/05-hover.zh.png) | ![批量](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/06-bulk.zh.png) |
+![会话菜单](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/02-menu.zh.png)
 
-| 永久删除的二次确认 | 归档行的右键菜单 |
-|---|---|
-| ![删除](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/03-delete.zh.png) | ![归档行](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/04-row.zh.png) |
+- **复制工作目录**：把会话的工作目录放到剪贴板。
+- **在访达中显示**：在文件管理器里打开该目录并选中它；Windows 上是在文件资源管理器中显示。
+- **其他应用打开**：列出本机已安装的 IDE、编辑器和终端（VS Code、Cursor、iTerm2、Warp、Xcode 等），点一下就在该应用里打开会话目录，每个应用带自己的图标。
+- **永久删除会话**：确认后删除会话日志及其子会话，无法撤销。
+- **删除所有已归档会话**：在归档视图里一次清空。
+- **悬浮卡**：鼠标停在会话行上显示工作目录和上次报错；报错行可以一键复制完整原文。
 
-装好之后，在 **设置 → 插件 → 已安装** 里长这样：
+### 项目菜单
 
-![插件列表里的会话菜单](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/07-plugin.zh.png)
+项目行右侧的 ⋯ 菜单：
+
+- **编辑项目**：改名、切换主文件夹、添加或移除额外的源文件夹。
+- **在文件管理器中显示**。
+- **全部归档**：归档该项目下的所有会话。
+- **移除项目**：只从项目列表移除，文件夹和会话记录保留，重新添加即可恢复。
+
+### 未分组重链
+
+项目文件夹改名后，原会话会落进「未分组」。未分组行上的链接按钮可把它们迁回目标项目：会话日志随头部记录的 cwd 搬到新文件夹，旧日志另存一份 `<日志>.cwd-backup.json`，需要时可以还原。
 
 ## 安装
 
-三种方式都是从这个插件在 npm 上的包（`dsh-session-menu`）安装。
+三种方式都安装 npm 上的 `dsh-session-menu`。
 
 ### 方式一：在 DSH 界面里装（推荐）
 
 1. 打开 DSH，点左侧栏的 **插件**
 2. 点右上角的 **添加插件**
-3. 输入框里填 `dsh-session-menu`，点 **安装**
+3. 输入 `dsh-session-menu`，点 **安装**
 4. **重启 DSH 应用**
-
-> **从 0.1.x 升级：**这一版删掉了标记未读、状态点和**复制 Session ID**——DSH 0.3 自己已经有了。
-> **打开方式**保留，改为「**其他应用打开**」，和内核自带的「在应用中打开」并排：后者只覆盖系统登记的处理器。
-> 导出会话和插件自己的置顶区还没验收完，这一版先整体撤掉；置顶回到 DSH 自带的「置顶会话」。
 
 ### 方式二：让 Agent 装
 
@@ -74,17 +64,15 @@
 
 ### 方式三：用终端装
 
-会用命令行的话：打开 macOS 的「**终端**」应用（`⌘ + 空格` 搜「终端」），Windows 上则打开
-**Windows PowerShell**；粘贴这行回车。
+打开 macOS 的「终端」（`⌘ + 空格` 搜「终端」），或 Windows 的 **Windows PowerShell**，粘贴：
 
 ```sh
 dsh plugin --profile desktop add dsh-session-menu
 ```
 
-把 `desktop` 换成你自己的 profile 名（macOS 用 `ls ~/.dsh/profiles` 看，cmd / PowerShell 里用
-`dir %USERPROFILE%\.dsh\profiles`；常见的是 `desktop` 或 `web`）。装完同样要**重启 DSH 应用**。
+把 `desktop` 换成自己的 profile 名（macOS 用 `ls ~/.dsh/profiles` 查看，Windows 用 `dir %USERPROFILE%\.dsh\profiles`；常见的是 `desktop` 或 `web`）。装完同样要**重启 DSH 应用**。
 
-这一步默认 `dsh` 命令已经在 `PATH` 里；如果提示找不到命令，就用 DSH 安装目录里的 CLI。
+`dsh` 命令需要在 `PATH` 里；找不到时改用 DSH 安装目录里的 CLI。
 
 ## 卸载
 
@@ -92,15 +80,11 @@ dsh plugin --profile desktop add dsh-session-menu
 
 ## 设置
 
-装好之后，插件在设置里多一块 **会话菜单**（`Settings → 会话菜单`），里面是 7 个开关：
+设置里的 **会话菜单** 区块有 7 个开关：
 
 复制工作目录 · 在文件管理器中显示 · 其他应用打开 · 永久删除会话 · 删除所有已归档会话 · 悬浮卡 · 项目菜单
 
-关掉哪一项，它就**立刻**从右键菜单和会话行上消失（不用重启）。开关存在浏览器本地。
-
-「**复制**」只复制会话的工作目录——会话 ID 在 DSH 0.3 里已经有单独的一行。
-
-悬浮卡上的报错行右边有一个复制按钮：拷的是**完整**原文，不是卡片上截断的那句——那才是贴进 issue 的内容。
+关掉哪一项，它就立刻从菜单和会话行上消失，不需要重启。开关保存在浏览器本地。
 
 ## 平台支持
 
@@ -110,12 +94,9 @@ dsh plugin --profile desktop add dsh-session-menu
 | Windows 10/11 | 已实测 |
 | Linux | 未实测 |
 
-- **在文件管理器中显示**：macOS 走 `open -R`，Windows 走 `explorer /select,`。菜单文字跟**宿主平台**走
-  （macOS「在访达中显示」/ Windows「在文件资源管理器中显示」），所以用浏览器远程连另一台机器时也不会串。
-- **其他应用打开**按固定清单探测本机装了的 IDE / 编辑器 / AI 助手 / 终端（macOS 查 `/Applications` 与
-  `~/Applications`；Windows 查 `%LOCALAPPDATA%`、`%PROGRAMFILES%` 等常规位置），只列真正存在的项并各自带图标。
-  想换成自己的清单，在 profile 的 `cordis.patch.yml` 里写 `config.applications`（整段替换，格式见该文件里的注释）。
-- 其余功能（删除、悬浮卡、项目菜单、重链）与平台无关。
+- **在文件管理器中显示**：macOS 用 `open -R`，Windows 用 `explorer /select,`。菜单文字跟随宿主平台（在访达中显示 / 在文件资源管理器中显示），远程连接另一台机器时也一致。
+- **其他应用打开**：按固定清单探测本机安装的应用（macOS 查 `/Applications` 与 `~/Applications`，Windows 查 `%LOCALAPPDATA%`、`%PROGRAMFILES%` 等位置），只列真正存在的项。想换成自己的清单，在 profile 的 `cordis.patch.yml` 里写 `config.applications`，格式见该文件里的注释。
+- 删除、悬浮卡、项目菜单、重链与平台无关。
 
 ## 许可
 

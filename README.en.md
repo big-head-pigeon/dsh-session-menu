@@ -4,55 +4,48 @@
 
 # dsh-session-menu
 
-**English** | [简体中文](README.md) | [繁體中文](README.zh-TW.md)
-
-Adds permanent session deletion (one session or every archived one), reveal the session folder in your file
-manager, open the folder with any installed IDE or terminal, and a hover card with the working directory and
-last error to the DSH (DeepSeek Harness) sidebar — plus project-row management and relink for sessions stranded
-in Ungrouped. Pinning stays DSH's own: use the native **Pin session** in the session menu.
-
-> **DSH 0.3:** the kernel now ships its own read/unread state, session status column, pinning, **Copy Session ID** and
-> rename/archive/remove for project rows, so this version **deleted this plugin's copies** of those actions
-> instead of defaulting them off. Its **Open in** submenu only lists applications macOS registers as folder
-> handlers (Finder, Xcode, Terminal, …), so the plugin keeps **Open with another app** for the IDEs,
-> editors and terminals that never register — VS Code, Cursor, iTerm2 and friends.
-
-The project (workspace) row's ⋯ menu grows from two items to four: edit the project (rename, switch the primary
-folder, keep extra source folders), reveal it in the file manager, archive all, and remove the project (its folder
-and session logs are kept, so it can be added back).
-
-Sessions stranded in Ungrouped after their project folder was renamed get a relink button on that row: pick a
-target project and they move back under it (the session log moves to the new folder and a
-`<log>.cwd-backup.json` copy keeps the previous location).
-
-The interface ships in **English and Chinese** and follows the language you set in DSH.
+Permanently delete DSH sessions, reveal a session's folder in the file manager, open its working directory in an
+installed IDE or terminal, and read the working directory and last error from a hover card. The project row menu
+edits, archives and removes projects, and sessions stranded in Ungrouped can be relinked.
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-0.2.0%2B%20%7C%200.3.x-%234D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 
-[UI](#ui) · [Install](#install) · [Uninstall](#uninstall) · [Settings](#settings) · [Platform support](#platform-support)
+**English** | [简体中文](README.md) | [繁體中文](README.zh-TW.md)
+
+[Features](#features) · [Install](#install) · [Uninstall](#uninstall) · [Settings](#settings) · [Platform support](#platform-support)
 
 </div>
 
-## UI
+## Features
 
-| Session menu |
-|---|
-| ![session menu](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/02-menu.zh.png) |
+### Session menu
 
-| Hover card | Archived rows: one-click delete + bulk entry |
-|---|---|
-| ![hover card](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/05-hover.en.png) | ![bulk delete](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/06-bulk.en.png) |
+![Session menu](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/02-menu.zh.png)
 
-| Delete confirmation | Archived row menu |
-|---|---|
-| ![delete](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/03-delete.en.png) | ![archived row](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/04-row.en.png) |
+- **Copy working directory** puts the session's working directory on the clipboard.
+- **Show in Finder** opens the folder in the file manager and selects it; on Windows it shows in File Explorer.
+- **Open with another app** lists the IDEs, editors and terminals installed on this machine (VS Code, Cursor,
+  iTerm2, Warp, Xcode, …) and opens the session folder there, each with its own icon.
+- **Delete session** removes the session log and its child sessions after confirmation. This cannot be undone.
+- **Delete all archived sessions** clears them in one go from the archived view.
+- **Hover card** shows the working directory and last error; the error line copies the full message.
 
-Once installed, it looks like this under **Settings → Plugins → Installed**:
+### Project menu
 
-![In the plugin list](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/07-plugin.en.png)
+The ⋯ menu on a project row:
 
+- **Edit project**: rename, switch the primary folder, add or remove extra source folders.
+- **Show in file manager**.
+- **Archive all**: archive every session under the project.
+- **Remove project**: drops the registration only. The folder and session logs stay, and adding the folder back restores it.
+
+### Relink for Ungrouped sessions
+
+When a project folder is renamed, its sessions fall into Ungrouped. The link button on that row moves them back to a
+target project: the session log moves to the new folder, its cwd header is rewritten, and the old log is kept as
+`<log>.cwd-backup.json`.
 
 ## Install
 
@@ -65,12 +58,6 @@ All three ways install the `dsh-session-menu` package from npm.
 3. Type `dsh-session-menu` and click **Install**
 4. **Restart the DSH app**
 
-> **Upgrading from 0.1.x:** mark-unread, status dots and **Copy Session ID** are gone because DSH 0.3
-> ships them itself. **Open with** stays, now labelled **Open with another app** and sitting beside the
-> kernel's own **Open in** submenu, which only covers applications registered as folder handlers. Session
-> export and the plugin's own pinned shelf were removed from this release — they are not finished yet — so
-> pinning is DSH's native pin again.
-
 ### Option 2 — let the Agent install it
 
 Send this to the Agent inside DSH:
@@ -79,21 +66,17 @@ Send this to the Agent inside DSH:
 Install the plugin dsh-session-menu with the plugin manager, then remind me to restart DSH.
 ```
 
-### Option 3 — install it from the terminal
+### Option 3 — from a terminal
 
-If you are comfortable with a command line: open macOS's **Terminal** app (`⌘ + Space`, search
-"Terminal") or, on Windows, **Windows PowerShell**; paste this line and press Enter.
+Open Terminal on macOS (or Windows PowerShell) and run:
 
 ```sh
 dsh plugin --profile desktop add dsh-session-menu
 ```
 
-Replace `desktop` with your own profile name (`ls ~/.dsh/profiles` lists them on macOS,
-`dir %USERPROFILE%\.dsh\profiles` in cmd / PowerShell; `desktop` and `web` are the common ones).
-Either way, **restart the DSH app** afterwards.
+Replace `desktop` with your profile name (list them with `ls ~/.dsh/profiles` on macOS, `dir %USERPROFILE%\.dsh\profiles` on Windows; `desktop` and `web` are the common ones). Restart the DSH app afterwards.
 
-This assumes the `dsh` command is on your `PATH`; if the shell does not know it, call the CLI from
-the folder where DSH is installed instead.
+The `dsh` command must be on your `PATH`; otherwise call the CLI from the folder where DSH is installed.
 
 ## Uninstall
 
@@ -101,17 +84,11 @@ the folder where DSH is installed instead.
 
 ## Settings
 
-Once installed, the plugin adds a **Session menu** section under Settings with 7 switches:
+The **Session menu** section has 7 switches:
 
 Copy working directory · Show in file manager · Open with another app · Delete session · Delete all archived sessions · Hover card · Project menu
 
-Turning one off hides it from the context menu and the session rows **immediately** — no restart. The
-switches live in this browser.
-
-**Copy** puts the session's working directory on the clipboard — the session ID has its own row in DSH 0.3.
-
-The error row of the hover card carries a copy button: it copies the **whole** message, not the part the card
-truncated — that text is what you paste into a bug report.
+Turning one off hides it from the menu and the rows immediately; no restart. The switches are stored in this browser.
 
 ## Platform support
 
@@ -121,29 +98,9 @@ truncated — that text is what you paste into a bug report.
 | Windows 10/11 | tested |
 | Linux | not tested |
 
-- **Reveal** uses Finder on macOS (`open -R`) and `explorer /select,` on Windows. The menu wording
-  follows the **host** platform — "Reveal in Finder" on macOS, "Show in File Explorer" on Windows —
-  so it stays right when you drive a remote DSH from another system.
-- **Open with another app** probes a fixed catalog of installed IDEs, editors, AI apps and terminals
-  (`/Applications` and `~/Applications` on macOS; the usual `%LOCALAPPDATA%` / `%PROGRAMFILES%` locations on
-  Windows) and lists only the ones actually present, each with its icon. `config.applications` in
-  `cordis.patch.yml` replaces that catalog if you want your own list.
-- Everything else here (delete, hover card, project menu, relink) is platform independent.
-
-To use your own application list instead of the built-in catalog, put this in the profile's `cordis.patch.yml`
-and restart DSH (`config` replaces the whole list; the format is documented in the file itself):
-
-```yaml
-- id: dsh-session-menu
-  config:
-    applications:
-      - kind: editor
-        paths:
-          - /Applications/Visual Studio Code.app
-      - kind: terminal
-        paths:
-          - /System/Applications/Utilities/Terminal.app
-```
+- **Show in file manager** uses `open -R` on macOS and `explorer /select,` on Windows. The wording follows the host platform, so a remote session stays correct.
+- **Open with another app** probes a fixed catalog of installed applications (`/Applications` and `~/Applications` on macOS; `%LOCALAPPDATA%`, `%PROGRAMFILES%` and similar on Windows) and lists only what exists. To use your own list, set `config.applications` in the profile's `cordis.patch.yml`; the format is documented in that file.
+- Delete, hover card, project menu and relink are platform independent.
 
 ## License
 
