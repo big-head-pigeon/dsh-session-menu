@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Session Menu",
-    "description": "Mark unread, copy session info, reveal in Finder or open with your IDE, permanently delete sessions — plus status dots, hover-card details and one-click delete for archived rows."
+    "description": "Permanently delete sessions, reveal the folder, open it with any installed IDE or terminal, and a hover card with the working directory and last error — plus project-row management and relink."
   }
 }

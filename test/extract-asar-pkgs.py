@@ -16,6 +16,7 @@ real-protocol.test.mjs can refuse a snapshot from a different kernel.
 import argparse
 import json
 import os
+import re
 import shutil
 import struct
 import sys
@@ -24,10 +25,16 @@ from pathlib import Path
 
 # Imported directly by the real-protocol suite: the compiled lib/ tree plus the
 # manifest is all the runtime needs (sources and type declarations are not).
+#
+# Everything else comes from discovery: every bare import in the extracted
+# JavaScript is followed, and the package it names is extracted whole from the
+# same archive. A DSH release that splits another package out of the protocol
+# (0.3.0 moved RemoteError into `@deepseek-ai/dsh-error`) therefore needs no
+# edit here - the old hard-coded dependency list did.
 PACKAGES = ["@deepseek-ai/dsh-typert-protocol", "@deepseek-ai/cordis"]
-# Bare imports of the two packages above: extracted whole so Node resolves them
-# from the same node_modules tree.
-DEPENDENCIES = ["@deepseek-ai/cosmokit", "@standard-schema/spec"]
+
+# `from "x"` / `import("x")` / `require("x")`, with either quote style.
+BARE_IMPORT = re.compile(r"""(?:from\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["']([^"']+)["']""")
 
 # The official desktop build packs production dependencies under `dsh/`, the
 # community build ships a plain node_modules tree; probe both, do not sniff.
@@ -110,6 +117,24 @@ def package_prefix(members, package):
     return None
 
 
+def package_root(specifier):
+    """The package a bare specifier points at (`@scope/name/sub` -> `@scope/name`)."""
+    if specifier.startswith((".", "/", "node:", "#")) or specifier == "":
+        return None
+    parts = specifier.split("/")
+    return "/".join(parts[:2]) if specifier.startswith("@") else parts[0]
+
+
+def bare_imports(source):
+    """Every bare package specifier one JavaScript file imports."""
+    found = set()
+    for specifier in BARE_IMPORT.findall(source):
+        root = package_root(specifier)
+        if root is not None:
+            found.add(root)
+    return found
+
+
 def main():
     # A Windows console defaults to a legacy code page; write UTF-8 so the
     # messages stay readable when a harness captures stdout.
@@ -136,13 +161,27 @@ def main():
     members = list(asar.walk())
     by_path = {member: entry for member, entry in members}
     written = 0
-    for package in PACKAGES + DEPENDENCIES:
+    extracted = set()
+    # (package, whole_tree): the two roots carry only lib/ + manifest, every
+    # discovered dependency is extracted whole so Node resolves it from the
+    # snapshot instead of falling back to the profile's node_modules.
+    pending = [(package, False) for package in PACKAGES]
+    while pending:
+        package, whole = pending.pop(0)
+        if package in extracted:
+            continue
         prefix = package_prefix(by_path, package)
         if prefix is None:
+            if whole:
+                # Type-only dependencies are not packed; a runtime one that is
+                # missing will fail loudly in real-protocol.test.mjs.
+                print(f"  (skip) {package}: not packed in this archive")
+                extracted.add(package)
+                continue
             print(f"错误：asar 里没有 {package}（试过 {', '.join(ASAR_PREFIXES)}）")
             return 1
         base = f"{prefix}{package}/"
-        if package in DEPENDENCIES:
+        if whole:
             selected = [item for item in members if item[0].startswith(base)]
         else:
             selected = [
@@ -150,6 +189,7 @@ def main():
                 for item in members
                 if item[0] == f"{base}package.json" or item[0].startswith(f"{base}lib/")
             ]
+        imported = set()
         for member, entry in selected:
             if entry.get("unpacked"):
                 source = unpacked_root / member.lstrip("/")
@@ -165,7 +205,13 @@ def main():
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
             written += 1
-        print(f"  {package}: {len(selected)} 个成员")
+            if member.endswith((".js", ".cjs", ".mjs")):
+                imported |= bare_imports(data.decode("utf-8", "replace"))
+        extracted.add(package)
+        print(f"  {package}{'（整包）' if whole else ''}: {len(selected)} 个成员")
+        for dependency in sorted(imported):
+            if dependency not in extracted and all(dependency != queued for queued, _ in pending):
+                pending.append((dependency, True))
     print(f"解出 {written} 个文件 → {out}")
 
     kernel = None
@@ -185,7 +231,7 @@ def main():
     else:
         print(f"警告：读不到内核版本，未写版本戳 {stamp}（真协议测试将无法确认快照新旧）")
 
-    missing = [name for name in DEPENDENCIES if not (out / name / "package.json").is_file()]
+    missing = [name for name in PACKAGES if not (out / name / "package.json").is_file()]
     if missing:
         print(f"错误：{', '.join(missing)} 没有被完整解出，真协议启动会解析失败")
         return 1

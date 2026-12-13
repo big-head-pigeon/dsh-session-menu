@@ -1,8 +1,8 @@
 {
   "name": "dsh-session-menu",
-  "version": "0.2.0-alpha.1",
+  "version": "0.2.0",
   "type": "module",
-  "description": "Session context menu for the DeepSeek Harness sidebar: mark unread, copy session info, open with your IDE, and permanently delete sessions.",
+  "description": "Session context menu for the DeepSeek Harness sidebar: permanently delete sessions, reveal the folder, open it with an installed IDE or terminal, and a hover card.",
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",

@@ -7,17 +7,17 @@
 cd 01_Projects/dsh-session-menu
 
 # 宿主半边：投影折叠 + 永久删除 / 批量删除 + 打开方式的路径边界与应用清单 + 导出写盘与路径校验
-# + 重新链接（搬目录 / 改写头帧 / 刷索引 / 挂账 / 缓存 identity）（58 项）
+# + 重新链接（搬目录 / 改写头帧 / 刷索引 / 挂账 / 缓存 identity）（52 项）
 node --import ./test/register.mjs test/host.test.mjs
 
-# 客户端半边：bundle 加载 + 插槽注册表 + 二级菜单/悬浮卡/批量入口/失败提示 + 设置面板开关 + 设置导航图标插槽 + 复制去重 + 导出弹窗与面板内选择模式、项目行六项菜单 / 编辑项目弹窗 / 置顶区（原生分组、隐藏副本、折叠、会话清单兜底、状态位）、未分组重新链接按钮与弹窗（112 项）
+# 客户端半边：bundle 加载 + 插槽注册表 + 二级菜单/悬浮卡/批量入口/失败提示 + 设置面板七个开关+ 设置导航图标插槽 + 复制工作目录、项目行四项菜单 / 编辑项目弹窗 / 置顶区（原生分组、隐藏副本、折叠、会话清单兜底、状态位）、未分组重新链接按钮与弹窗（57 项）
 node test/client.test.mjs
 
-# 真协议：用真 cordis + 真 @deepseek-ai/dsh-typert-protocol 启动宿主半并验证 config 透传（8 项，缺包时自动跳过）
+# 真协议：用真 cordis + 真 @deepseek-ai/dsh-typert-protocol 启动宿主半并验证服务与 Remote 端点（8 项，缺包时自动跳过）
 python3 test/extract-asar-pkgs.py            # 只需在临时目录被清理、或内核更新后重建（快照落在系统临时目录，见下）
 node test/real-protocol.test.mjs             # 快照内核与当前内核不一致时直接失败，不会拿旧包跑出绿的
 
-# 内核兼容：清单里的 dsh 要求 + 我们依赖的插槽/原语，对着本机每个 DSH 内核逐条核（Windows 38 项 / Mac 78 项，改 peerDependencies 或升级 DSH 后必跑；可选插槽 `settings.section.icon` 只要求「至少一个内核里有」，旧内核保持内置齿轮）
+# 内核兼容：清单里的 dsh 要求 + 我们依赖的插槽/原语，对着本机每个 DSH 内核逐条核（本机 1 个内核时 40 项，每多装一个内核再加一轮；改 peerDependencies 或升级 DSH 后必跑；可选插槽 `settings.section.icon` 只要求「至少一个内核里有」，旧内核保持内置齿轮）
 node test/compat.test.mjs
 ```
 

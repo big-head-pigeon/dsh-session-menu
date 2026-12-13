@@ -12,7 +12,7 @@
  * 没有解包目录时本套测试直接跳过（退出码 0），不影响另外两套。
  */
 import assert from "node:assert/strict";
-import { copyFile, mkdtemp, mkdir, readdir, symlink, access, readFile } from "node:fs/promises";
+import { copyFile, mkdtemp, mkdir, symlink, access, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -130,7 +130,6 @@ await check("手写的 Remote 标记被真协议读成 direct 端点", async () 
 		{ method: "deleteSessions", invocation: { kind: "direct" } },
 		{ method: "workspaceApplications", invocation: { kind: "direct" } },
 		{ method: "openWorkspaceWith", invocation: { kind: "direct" } },
-		{ method: "writeExportFile", invocation: { kind: "direct" } },
 		{ method: "revealPath", invocation: { kind: "direct" } },
 		{ method: "relinkSessions", invocation: { kind: "direct" } }
 	]);
@@ -144,23 +143,8 @@ await check("真实调用走通（幂等 + 空 id 拦截）", async () => {
 	assert.deepEqual(await raw.deleteSessions(undefined), { ok: false, deleted: 0, failed: 0, code: "session-ids-required", error: "session ids are required" });
 });
 
-/* 导出写入与「在访达中显示」：只跑拒绝分支，绝不真的落盘或弹 Finder。 */
-await check("导出入口在真协议下也拒得干净（不写盘、不起 open）", async () => {
-	/* The destination is now picked by the client half (directoryPicker), so this side passes a real temp directory. */
-	const exportDir = join(stage, "export-target");
-	await mkdir(exportDir, { recursive: true });
-	const invalidName = { ok: false, code: "export-name-invalid", error: "file name must be a plain file name without a directory part" };
-	for (const name of ["../evil.md", "a/b.md", "/tmp/x.md", "", ".hidden.md"]) {
-		assert.deepEqual(await raw.writeExportFile(exportDir, name, "x"), invalidName, `${JSON.stringify(name)} 必须被拒绝`);
-	}
-	/* The directory argument is untrusted too: relative / missing / file / non-string are all rejected.
-	   The empty string is NOT probed here: it means "host default" and would write into the real ~/Downloads. */
-	const invalidPath = { ok: false, code: "export-path-invalid", error: "directory must be an existing absolute directory path" };
-	const badDirectories = ["relative/dir", join(stage, "missing"), join(stage, "plugin/index.js"), 42];
-	for (const directory of badDirectories) {
-		assert.deepEqual(await raw.writeExportFile(directory, "session.md", "x"), invalidPath, `${JSON.stringify(directory)} 必须被拒绝`);
-	}
-	assert.deepEqual(await readdir(exportDir), [], "拒绝分支不该落任何文件");
+/* 「在访达中显示」：只跑拒绝分支，绝不真的弹 Finder。 */
+await check("revealPath 在真协议下也拒得干净（不真起 open）", async () => {
 	const unverified = { ok: false, code: "path-unverified", error: "path has no existing absolute host path" };
 	assert.deepEqual(await raw.revealPath(""), unverified);
 	assert.deepEqual(await raw.revealPath("relative/file.md"), unverified);

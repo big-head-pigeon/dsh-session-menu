@@ -8,7 +8,7 @@ import { execFile, spawn } from "node:child_process";
 import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { zstdCompressSync, zstdDecompressSync, constants as zstdConstants } from "node:zlib";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { TypertRemoteService } from "@deepseek-ai/dsh-typert-protocol";
 
 /** Protocol key of the remote method markers; the `@Remote` decorator also just writes the same descriptor onto the service prototype, so the handwritten equivalent marker needs no decorator syntax. */
@@ -19,9 +19,6 @@ const BATCH_LIMIT = 500;
 
 /** Cache lifetime of the developer application list: installing a new editor should not require an app restart, but the disk should not be probed on every menu open either. */
 const APPLICATION_CACHE_MS = 10 * 60 * 1000;
-
-/** How many `-2`, `-3`, … suffixes a colliding export name may try before the write gives up instead of probing forever. */
-const EXPORT_NAME_ATTEMPTS = 1000;
 
 /**
  * Lifetime of the cached session corpus: one deletion burst (up to `BATCH_LIMIT` sessions) reuses a single
@@ -429,56 +426,6 @@ function openWindowsApplication(application, target, kind) {
 }
 
 /**
- * Reduce an untrusted client-supplied name to a plain file name, or undefined when it is not one.
- *
- * The client half is the only caller and it is not trusted with a path: a directory part (`/`, `\`), a
- * traversal (`..`), a hidden name (leading dot), a NUL byte and an empty name are all rejected here, and
- * the caller re-checks the resolved target afterwards.
- *
- * @param value - the `fileName` argument sent by the client.
- * @returns the trimmed plain file name, or undefined when it must be rejected.
- */
-function sanitizeExportName(value) {
-  if (typeof value !== "string") return void 0;
-  const name = value.trim();
-  if (name === "" || name === "." || name === "..") return void 0;
-  if (name.startsWith(".")) return void 0;
-  if (/[/\\\u0000]/.test(name)) return void 0;
-  /* `basename` is the same check the delete flow uses: the result must be the input, byte for byte. */
-  if (basename(name) !== name) return void 0;
-  return name;
-}
-
-/**
- * Whether a path exists and is a directory; never throws, so a missing or unreadable path is just `false`.
- *
- * The export target directory is picked by the user in the client half (`directoryPicker`) — or defaults to the
- * host's own `~/Downloads` when the client sends an empty string — so it is untrusted input like any other
- * remote argument: the host re-checks it instead of trusting the picked path.
- *
- * @param path - the absolute candidate path.
- * @returns whether the path is an existing directory.
- */
-async function isDirectory(path) {
-  try {
-    return (await stat(path)).isDirectory();
-  } catch (_error) {
-    return false;
-  }
-}
-
-/**
- * Whether a resolved target is strictly inside a directory; `..` in the relative part means it escaped.
- * @param directory - the directory that must contain the target.
- * @param target - the resolved absolute candidate path.
- * @returns whether the target is inside the directory.
- */
-function isInsideDirectory(directory, target) {
-  const relativePath = relative(directory, target);
-  return relativePath !== "" && !relativePath.startsWith("..") && !isAbsolute(relativePath);
-}
-
-/**
  * Reveal a path in the platform file manager (`open -R` selects the file itself on macOS).
  * @param target - an already verified absolute path.
  * @returns an empty string on success, otherwise the error text shown to the client.
@@ -645,9 +592,8 @@ function headerLineWithCwd(text, cwd) {
  * `ctx.remote.sessionMenu.*`).
  *
  * **Every failure carries a translatable `code`** (`session-id-required` / `session-ids-required` /
- * `batch-failed` / `path-unverified` / `application-required` / `open-failed` / `export-path-invalid` /
- * `export-name-invalid` / `export-write-failed` / `reveal-failed`); the English sentence in
- * `error` is only a fallback, and a successful return value has no `code`.
+ * `batch-failed` / `path-unverified` / `application-required` / `open-failed` / `reveal-failed`); the English
+ * sentence in `error` is only a fallback, and a successful return value has no `code`.
  */
 class SessionMenuService extends TypertRemoteService {
   /** Declare only the services that are actually used; cordis waits for them when they are missing. */
@@ -890,84 +836,10 @@ class SessionMenuService extends TypertRemoteService {
   }
 
   /**
-   * Write one exported file into a directory the user picked in the client half (remote entry).
+   * Reveal a path in the platform file manager (remote entry). Unlike `openWorkspaceWith` the target may be a
+   * **file**, so the check is "absolute and existing", not "existing directory".
    *
-   * Deliberately dumb: it only writes the bytes it is given, so the client owns every format decision
-   * (hand-rolled Markdown / HTML — the client half may not require a formatting library) and the destination
-   * decision (the client asks the kernel's directory picker and passes the result through).
-   *
-   * @param directory - absolute path of an **existing** directory; the host re-validates it instead of trusting
-   *                    the picked path, and never creates it (a missing directory is a client bug, not a write).
-   *                    An empty string means "the user kept the default destination": the host then writes into
-   *                    its own `~/Downloads`, which is the only directory this method creates when missing.
-   * @param fileName - desired plain file name (no directory part; the client sends e.g. `session-abc.md`).
-   * @param content - the whole file content, UTF-8.
-   * @returns `{ ok: true, path }` with the absolute path actually written (a colliding name gets `-2`, `-3`, …
-   *          before its extension, so an export never overwrites an earlier one), or `{ ok: false, code, error }`
-   *          with a translatable `code` (`export-path-invalid` / `export-name-invalid` / `export-write-failed`).
-   */
-  async writeExportFile(directory, fileName, content) {
-    /* The client sends an empty string when the user did not pick a directory, so the default destination is
-       resolved here rather than in the client: the client half must not invent an absolute host path. */
-    const chosen = directory === "" ? join(homedir(), "Downloads") : directory;
-    if (directory === "") {
-      try {
-        await mkdir(chosen, { recursive: true });
-      } catch (_error) {
-        /* A default folder that cannot be created falls through to the guard below and is reported as such. */
-      }
-    }
-    if (typeof chosen !== "string" || !isAbsolute(chosen) || !(await isDirectory(chosen))) {
-      return { ok: false, code: "export-path-invalid", error: "directory must be an existing absolute directory path" };
-    }
-    const name = sanitizeExportName(fileName);
-    if (name === void 0) {
-      return { ok: false, code: "export-name-invalid", error: "file name must be a plain file name without a directory part" };
-    }
-    if (typeof content !== "string") {
-      return { ok: false, code: "export-write-failed", error: "export content must be a string" };
-    }
-    /* Second gate after sanitizing: the resolved path must still sit inside the chosen directory. */
-    if (!isInsideDirectory(chosen, resolve(chosen, name))) {
-      return { ok: false, code: "export-name-invalid", error: `file name "${name}" does not resolve inside the chosen directory` };
-    }
-    const target = await this.freeExportPath(chosen, name);
-    if (target === void 0) {
-      return { ok: false, code: "export-write-failed", error: `no free file name for "${name}" in "${chosen}"` };
-    }
-    try {
-      await writeFile(target, content, "utf8");
-    } catch (error) {
-      return { ok: false, code: "export-write-failed", error: String(error) };
-    }
-    return { ok: true, path: target };
-  }
-
-  /**
-   * The first free path for a name inside the export directory.
-   * @param directory - an already verified directory.
-   * @param name - an already sanitized plain file name.
-   * @returns the absolute path to write to, or undefined when every candidate is taken.
-   */
-  async freeExportPath(directory, name) {
-    const dot = name.lastIndexOf(".");
-    const stem = dot > 0 ? name.slice(0, dot) : name;
-    const extension = dot > 0 ? name.slice(dot) : "";
-    for (let index = 1; index <= EXPORT_NAME_ATTEMPTS; index += 1) {
-      const candidate = index === 1 ? name : `${stem}-${index}${extension}`;
-      const target = resolve(directory, candidate);
-      if (!isInsideDirectory(directory, target)) return void 0;
-      if (!(await pathExists(target))) return target;
-    }
-    return void 0;
-  }
-
-  /**
-   * Reveal a path in the platform file manager (remote entry); used by the export menu to show the file it
-   * just wrote. Unlike `openWorkspaceWith` the target may be a **file**, so the check is "absolute and
-   * existing", not "existing directory".
-   *
-   * @param path - absolute path of the exported file.
+   * @param path - absolute path of the file or folder.
    * @returns `{ ok: true }`, or `{ ok: false, code, error }` with a translatable `code`
    *          (`path-unverified` / `reveal-failed`).
    */
@@ -1418,7 +1290,6 @@ markRemoteMethod(SessionMenuService.prototype, "deleteSession");
 markRemoteMethod(SessionMenuService.prototype, "deleteSessions");
 markRemoteMethod(SessionMenuService.prototype, "workspaceApplications");
 markRemoteMethod(SessionMenuService.prototype, "openWorkspaceWith");
-markRemoteMethod(SessionMenuService.prototype, "writeExportFile");
 markRemoteMethod(SessionMenuService.prototype, "revealPath");
 markRemoteMethod(SessionMenuService.prototype, "relinkSessions");
 
