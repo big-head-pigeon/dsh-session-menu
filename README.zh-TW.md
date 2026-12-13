@@ -5,7 +5,7 @@
 # dsh-session-menu
 
 > **2026-12-13 更新（0.2.0）：** 這一版刪掉了 DSH 0.3 已內建的「標記未讀、狀態點、複製工作階段 ID、開啟方式」；
-> 下方說明與截圖仍是 0.1.x 的內容。最新功能請看 [简体中文](README.zh.md) 或 [English](README.md)。
+> 下方說明與截圖仍是 0.1.x 的內容。最新功能請看 [简体中文](README.md) 或 [English](README.en.md)。
 
 為 DSH（DeepSeek Harness）側邊欄的工作階段右鍵選單補上標記為未讀、複製工作階段資訊、匯出工作階段（Markdown / HTML / 列印成 PDF）、
 在檔案管理員中顯示（macOS 是 Finder，Windows 是檔案總管）或換 IDE 開啟工作目錄、永久刪除工作階段；
@@ -29,7 +29,7 @@
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-0.2.0--rc.2%2B-%234D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 
-[English](README.md) | [简体中文](README.zh.md) | **繁體中文**
+[English](README.en.md) | [简体中文](README.md) | **繁體中文**
 
 [介面](#介面) · [安裝](#安裝) · [解除安裝](#解除安裝) · [設定](#設定) · [平台支援](#平台支援) · [進階設定](#進階設定)
 

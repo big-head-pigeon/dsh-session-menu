@@ -4,151 +4,119 @@
 
 # dsh-session-menu
 
-**English** | [简体中文](README.zh.md) | [繁體中文](README.zh-TW.md)
+给 DSH（DeepSeek Harness）侧边栏的会话右键菜单补上永久删除会话（单条或全部已归档）、
+在文件管理器中显示、用任意已装的 IDE / 终端打开工作目录，以及带工作目录和上次报错的悬浮卡；
+另外还有项目行的管理菜单和未分组会话的重链。置顶继续用 DSH 自己的「置顶会话」。
 
-Adds permanent session deletion (one session or every archived one), reveal the session folder in your file
-manager, open the folder with any installed IDE or terminal, and a hover card with the working directory and
-last error to the DSH (DeepSeek Harness) sidebar — plus project-row management and relink for sessions stranded
-in Ungrouped. Pinning stays DSH's own: use the native **Pin session** in the session menu.
+项目（工作区）行右侧的 ⋯ 菜单也扩成了四项：编辑项目（改名、换主文件夹、管理额外的源文件夹）、
+在访达或资源管理器中显示、全部归档、移除项目（文件夹与会话记录都保留，可恢复）。
 
-> **DSH 0.3:** the kernel now ships its own read/unread state, session status column, pinning, **Copy Session ID** and
-> rename/archive/remove for project rows, so this version **deleted this plugin's copies** of those actions
-> instead of defaulting them off. Its **Open in** submenu only lists applications macOS registers as folder
-> handlers (Finder, Xcode, Terminal, …), so the plugin keeps **Open with another app** for the IDEs,
-> editors and terminals that never register — VS Code, Cursor, iTerm2 and friends.
+项目文件夹被改名后，原来的会话会落进「未分组」。插件在未分组行上加了一个链接按钮：选一个目标项目，
+这些会话就回到该项目下（会话日志随头部记录的 cwd 一起搬到新文件夹，旧日志另存一份 `<日志>.cwd-backup.json`）。
 
-The project (workspace) row's ⋯ menu grows from two items to four: edit the project (rename, switch the primary
-folder, keep extra source folders), reveal it in the file manager, archive all, and remove the project (its folder
-and session logs are kept, so it can be added back).
+> **DSH 0.3：**内核现在自带已读 / 未读状态、会话状态列、置顶、**复制 Session ID**，项目行也自带改名 / 归档 / 移除，
+> 这些重复实现本版本**直接删掉了**（不是默认关）。内核的「在应用中打开」只列系统登记为「能打开文件夹」的应用
+> （访达、Xcode、终端……），所以本插件保留「**其他应用打开**」，专门列 VS Code、Cursor、iTerm2 这类
+> 不会去登记的 IDE 与终端。
 
-Sessions stranded in Ungrouped after their project folder was renamed get a relink button on that row: pick a
-target project and they move back under it (the session log moves to the new folder and a
-`<log>.cwd-backup.json` copy keeps the previous location).
-
-The interface ships in **English and Chinese** and follows the language you set in DSH.
+插件界面提供**中英文**两套文案，跟随你在 DSH 里选的界面语言。
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-0.2.0%2B%20%7C%200.3.x-%234D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 
-[UI](#ui) · [Install](#install) · [Uninstall](#uninstall) · [Settings](#settings) · [Platform support](#platform-support)
+[English](README.en.md) | **简体中文** | [繁體中文](README.zh-TW.md)
+
+[界面](#界面) · [安装](#安装) · [卸载](#卸载) · [设置](#设置) · [平台支持](#平台支持)
 
 </div>
 
-## UI
+## 界面
 
-| Session menu (0.1.x screenshot) | Status dots (0.1.x screenshot) |
+| 会话右键菜单 |
+|---|
+| ![菜单](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/02-menu.zh.png) |
+
+| 悬浮卡 | 归档行一键删除 + 批量入口 |
 |---|---|
-| ![session menu](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/02-menu.en.png) | ![status dots](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/01-states.en.png) |
+| ![悬浮卡](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/05-hover.zh.png) | ![批量](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/06-bulk.zh.png) |
 
-> The screenshots predate this release: since 0.2 the plugin dropped mark-unread, status dots and Copy Session ID
-> (DSH 0.3 ships them), and this release also drops session export and its own pinned shelf (not finished yet).
-
-| Hover card | Archived rows: one-click delete + bulk entry |
+| 永久删除的二次确认 | 归档行的右键菜单 |
 |---|---|
-| ![hover card](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/05-hover.en.png) | ![bulk delete](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/06-bulk.en.png) |
+| ![删除](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/03-delete.zh.png) | ![归档行](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/04-row.zh.png) |
 
-| Delete confirmation | Archived row menu |
-|---|---|
-| ![delete](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/03-delete.en.png) | ![archived row](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/04-row.en.png) |
+装好之后，在 **设置 → 插件 → 已安装** 里长这样：
 
-Once installed, it looks like this under **Settings → Plugins → Installed**:
+![插件列表里的会话菜单](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/07-plugin.zh.png)
 
-![In the plugin list](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/07-plugin.en.png)
+## 安装
 
-![Session menu settings](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/08-settings.en.png)
+三种方式都是从这个插件在 npm 上的包（`dsh-session-menu`）安装。
 
-## Install
+### 方式一：在 DSH 界面里装（推荐）
 
-All three ways install the `dsh-session-menu` package from npm.
+1. 打开 DSH，点左侧栏的 **插件**
+2. 点右上角的 **添加插件**
+3. 输入框里填 `dsh-session-menu`，点 **安装**
+4. **重启 DSH 应用**
 
-### Option 1 — install it inside DSH (recommended)
+> **从 0.1.x 升级：**这一版删掉了标记未读、状态点和**复制 Session ID**——DSH 0.3 自己已经有了。
+> **打开方式**保留，改为「**其他应用打开**」，和内核自带的「在应用中打开」并排：后者只覆盖系统登记的处理器。
+> 导出会话和插件自己的置顶区还没验收完，这一版先整体撤掉；置顶回到 DSH 自带的「置顶会话」。
 
-1. Open DSH and click **Plugins** in the left sidebar
-2. Click **Add plugin** in the top right
-3. Type `dsh-session-menu` and click **Install**
-4. **Restart the DSH app**
+### 方式二：让 Agent 装
 
-> **Upgrading from 0.1.x:** mark-unread, status dots and **Copy Session ID** are gone because DSH 0.3
-> ships them itself. **Open with** stays, now labelled **Open with another app** and sitting beside the
-> kernel's own **Open in** submenu, which only covers applications registered as folder handlers. Session
-> export and the plugin's own pinned shelf were removed from this release — they are not finished yet — so
-> pinning is DSH's native pin again.
-
-### Option 2 — let the Agent install it
-
-Send this to the Agent inside DSH:
+把下面这句发给 DSH 里的 Agent：
 
 ```
-Install the plugin dsh-session-menu with the plugin manager, then remind me to restart DSH.
+用插件管理器安装 dsh-session-menu，装完提醒我重启 DSH 应用。
 ```
 
-### Option 3 — install it from the terminal
+### 方式三：用终端装
 
-If you are comfortable with a command line: open macOS's **Terminal** app (`⌘ + Space`, search
-"Terminal") or, on Windows, **Windows PowerShell**; paste this line and press Enter.
+会用命令行的话：打开 macOS 的「**终端**」应用（`⌘ + 空格` 搜「终端」），Windows 上则打开
+**Windows PowerShell**；粘贴这行回车。
 
 ```sh
 dsh plugin --profile desktop add dsh-session-menu
 ```
 
-Replace `desktop` with your own profile name (`ls ~/.dsh/profiles` lists them on macOS,
-`dir %USERPROFILE%\.dsh\profiles` in cmd / PowerShell; `desktop` and `web` are the common ones).
-Either way, **restart the DSH app** afterwards.
+把 `desktop` 换成你自己的 profile 名（macOS 用 `ls ~/.dsh/profiles` 看，cmd / PowerShell 里用
+`dir %USERPROFILE%\.dsh\profiles`；常见的是 `desktop` 或 `web`）。装完同样要**重启 DSH 应用**。
 
-This assumes the `dsh` command is on your `PATH`; if the shell does not know it, call the CLI from
-the folder where DSH is installed instead.
+这一步默认 `dsh` 命令已经在 `PATH` 里；如果提示找不到命令，就用 DSH 安装目录里的 CLI。
 
-## Uninstall
+## 卸载
 
-**Settings → Plugins → Installed**, click the trash icon on the `dsh-session-menu` row and confirm.
+**设置 → 插件 → 已安装**，点 `dsh-session-menu` 那一行右侧的垃圾桶图标，确认即可。
 
-## Settings
+## 设置
 
-Once installed, the plugin adds a **Session menu** section under Settings with 7 switches:
+装好之后，插件在设置里多一块 **会话菜单**（`Settings → 会话菜单`），里面是 7 个开关：
 
-Copy working directory · Show in file manager · Open with another app · Delete session · Delete all archived sessions · Hover card · Project menu
+复制工作目录 · 在文件管理器中显示 · 其他应用打开 · 永久删除会话 · 删除所有已归档会话 · 悬浮卡 · 项目菜单
 
-Turning one off hides it from the context menu and the session rows **immediately** — no restart. The
-switches live in this browser.
+关掉哪一项，它就**立刻**从右键菜单和会话行上消失（不用重启）。开关存在浏览器本地。
 
-**Copy** puts the session's working directory on the clipboard — the session ID has its own row in DSH 0.3.
+「**复制**」只复制会话的工作目录——会话 ID 在 DSH 0.3 里已经有单独的一行。
 
-The error row of the hover card carries a copy button: it copies the **whole** message, not the part the card
-truncated — that text is what you paste into a bug report.
+悬浮卡上的报错行右边有一个复制按钮：拷的是**完整**原文，不是卡片上截断的那句——那才是贴进 issue 的内容。
 
-## Platform support
+## 平台支持
 
-| Platform | Status |
+| 平台 | 状态 |
 |---|---|
-| macOS | tested |
-| Windows 10/11 | tested |
-| Linux | not tested |
+| macOS | 已实测 |
+| Windows 10/11 | 已实测 |
+| Linux | 未实测 |
 
-- **Reveal** uses Finder on macOS (`open -R`) and `explorer /select,` on Windows. The menu wording
-  follows the **host** platform — "Reveal in Finder" on macOS, "Show in File Explorer" on Windows —
-  so it stays right when you drive a remote DSH from another system.
-- **Open with another app** probes a fixed catalog of installed IDEs, editors, AI apps and terminals
-  (`/Applications` and `~/Applications` on macOS; the usual `%LOCALAPPDATA%` / `%PROGRAMFILES%` locations on
-  Windows) and lists only the ones actually present, each with its icon. `config.applications` in
-  `cordis.patch.yml` replaces that catalog if you want your own list.
-- Everything else here (delete, hover card, project menu, relink) is platform independent.
+- **在文件管理器中显示**：macOS 走 `open -R`，Windows 走 `explorer /select,`。菜单文字跟**宿主平台**走
+  （macOS「在访达中显示」/ Windows「在文件资源管理器中显示」），所以用浏览器远程连另一台机器时也不会串。
+- **其他应用打开**按固定清单探测本机装了的 IDE / 编辑器 / AI 助手 / 终端（macOS 查 `/Applications` 与
+  `~/Applications`；Windows 查 `%LOCALAPPDATA%`、`%PROGRAMFILES%` 等常规位置），只列真正存在的项并各自带图标。
+  想换成自己的清单，在 profile 的 `cordis.patch.yml` 里写 `config.applications`（整段替换，格式见该文件里的注释）。
+- 其余功能（删除、悬浮卡、项目菜单、重链）与平台无关。
 
-To use your own application list instead of the built-in catalog, put this in the profile's `cordis.patch.yml`
-and restart DSH (`config` replaces the whole list; the format is documented in the file itself):
-
-```yaml
-- id: dsh-session-menu
-  config:
-    applications:
-      - kind: editor
-        paths:
-          - /Applications/Visual Studio Code.app
-      - kind: terminal
-        paths:
-          - /System/Applications/Utilities/Terminal.app
-```
-
-## License
+## 许可
 
 [MIT](LICENSE)
