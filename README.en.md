@@ -36,7 +36,7 @@ Extends the DSH (DeepSeek Harness) sidebar session menu so you can copy the work
     <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/06-bulk.en.png" width="400" alt="Delete controls for archived sessions"></td>
   </tr>
   <tr>
-    <th>Permanent delete confirmation</th>
+    <th>Confirm deletion</th>
     <th>Archived session actions</th>
   </tr>
   <tr>
