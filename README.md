@@ -18,29 +18,18 @@
 
 ## 界面
 
-### 会话右键菜单
-
 <table width="100%">
   <tr>
-    <th width="50%">DSH 原生菜单</th>
-    <th width="50%">启用「会话菜单」后</th>
+    <th width="50%">会话右键菜单</th>
+    <th width="50%">设置面板</th>
   </tr>
   <tr>
-    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/11-menu-native.zh.png" width="148" alt="DSH 原生会话右键菜单"></td>
-    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/11-menu-enabled.zh.png" width="148" alt="启用插件后新增复制工作目录、在访达中显示、其他应用打开和永久删除会话"></td>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/11-menu-comparison.zh.png" width="400" alt="左侧是 DSH 原生菜单，右侧是启用「会话菜单」后"></td>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/08-settings.zh.png" width="400" alt="会话菜单的设置面板"></td>
   </tr>
-</table>
-
-按 DSH 0.3 界面重绘。插件补上复制工作目录、在文件管理器中显示、其他应用打开和永久删除会话。
-
-### 设置面板
-
-<p align="center"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/08-settings.zh.png" width="440" alt="会话菜单的设置面板"></p>
-
-<table width="100%">
   <tr>
-    <th width="50%">悬浮卡</th>
-    <th width="50%">归档行一键删除 + 批量入口</th>
+    <th>悬浮卡</th>
+    <th>归档行一键删除 + 批量入口</th>
   </tr>
   <tr>
     <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/05-hover.zh.png" width="400" alt="悬浮卡"></td>
