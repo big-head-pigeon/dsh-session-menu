@@ -41,11 +41,6 @@ dsh plugin --profile desktop add dsh-session-menu
 
 Replace `desktop` with your profile name (a directory under `~/.dsh/profiles`).
 
-## Settings
-
-**Session menu** has 7 switches: copy working directory, show in file manager, open with another app, delete session,
-delete all archived sessions, hover card, project menu. Each takes effect immediately.
-
 ## Platform
 
 macOS and Windows 10/11 are tested; Linux is not. Reveal uses `open -R` on macOS and `explorer /select,` on Windows,
