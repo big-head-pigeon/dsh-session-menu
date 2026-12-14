@@ -18,22 +18,51 @@
 
 ## 界面
 
-| 会话右键菜单 | 设置面板 |
-|---|---|
-| ![菜单](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/02-menu.zh.png) | ![设置](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/08-settings.zh.png) |
+### 会话右键菜单
 
-| 悬浮卡 | 归档行一键删除 + 批量入口 |
-|---|---|
-| ![悬浮卡](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/05-hover.zh.png) | ![批量](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/06-bulk.zh.png) |
+<table width="100%">
+  <tr>
+    <th width="50%">DSH 原生菜单</th>
+    <th width="50%">启用「会话菜单」后</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/11-menu-native.zh.png" width="148" alt="DSH 原生会话右键菜单"></td>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/11-menu-enabled.zh.png" width="148" alt="启用插件后新增复制工作目录、在访达中显示、其他应用打开和永久删除会话"></td>
+  </tr>
+</table>
 
-| 永久删除的二次确认 | 归档行的右键菜单 |
-|---|---|
-| ![删除](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/03-delete.zh.png) | ![归档行](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/04-row.zh.png) |
+按 DSH 0.3 界面重绘。插件补上复制工作目录、在文件管理器中显示、其他应用打开和永久删除会话。
 
-| 编辑项目 | 插件页面 |
-|---|---|
-| ![编辑项目弹窗](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/09-project-folders.zh.png) | ![插件页面中的会话菜单](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/10-installed-plugin.zh.png) |
-| 在 **⋯ → 编辑项目** 中添加或移除文件夹，悬浮在任一附加文件夹上点 **设为主要**。保存后，新会话从主文件夹启动。 | 在 **插件 → 已安装** 中找到「会话菜单」，可启用或停用插件。 |
+### 设置面板
+
+<p align="center"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/08-settings.zh.png" width="440" alt="会话菜单的设置面板"></p>
+
+<table width="100%">
+  <tr>
+    <th width="50%">悬浮卡</th>
+    <th width="50%">归档行一键删除 + 批量入口</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/05-hover.zh.png" width="400" alt="悬浮卡"></td>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/06-bulk.zh.png" width="400" alt="归档行一键删除和批量入口"></td>
+  </tr>
+  <tr>
+    <th>永久删除的二次确认</th>
+    <th>归档行的右键菜单</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/03-delete.zh.png" width="400" alt="永久删除的二次确认"></td>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/04-row.zh.png" width="400" alt="归档行的右键菜单"></td>
+  </tr>
+  <tr>
+    <th>编辑项目</th>
+    <th>插件页面</th>
+  </tr>
+  <tr>
+    <td valign="top"><p align="center"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/09-project-folders.zh.png" width="400" alt="编辑项目弹窗"></p><p>在 <b>⋯ → 编辑项目</b> 中添加或移除文件夹，悬浮在任一附加文件夹上点 <b>设为主要</b>。保存后，新会话从主文件夹启动。</p></td>
+    <td valign="top"><p align="center"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/10-installed-plugin.zh.png" width="400" alt="插件页面中的会话菜单"></p><p>在 <b>插件 → 已安装</b> 中找到「会话菜单」，可启用或停用插件。</p></td>
+  </tr>
+</table>
 
 ## 项目文件夹
 
