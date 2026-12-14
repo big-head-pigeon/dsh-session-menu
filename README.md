@@ -12,7 +12,7 @@
 
 [English](README.en.md) | **简体中文** | [繁體中文](README.zh-TW.md)
 
-[界面](#界面) · [项目文件夹](#项目文件夹) · [安装](#安装) · [卸载](#卸载) · [设置](#设置) · [配置](#配置)
+[界面](#界面) · [安装](#安装) · [卸载](#卸载) · [设置](#设置) · [配置](#配置)
 
 </div>
 
@@ -48,21 +48,10 @@
     <th>插件页面</th>
   </tr>
   <tr>
-    <td valign="top"><p align="center"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/09-project-folders.zh.png" width="400" alt="编辑项目弹窗"></p><p>在 <b>⋯ → 编辑项目</b> 中添加或移除文件夹，悬浮在任一附加文件夹上点 <b>设为主要</b>。保存后，新会话从主文件夹启动。</p></td>
-    <td valign="top"><p align="center"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/10-installed-plugin.zh.png" width="400" alt="插件页面中的会话菜单"></p><p>在 <b>插件 → 已安装</b> 中找到「会话菜单」，可启用或停用插件。</p></td>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/09-project-folders.zh.png" width="400" alt="编辑项目弹窗"></td>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/10-installed-plugin.zh.png" width="400" alt="插件页面中的会话菜单"></td>
   </tr>
 </table>
-
-## 项目文件夹
-
-在项目行的 **⋯ → 编辑项目** 里管理一个项目的文件夹：
-
-- **添加文件夹**：选择本机目录，它会加入该项目，并授权项目的本机会话在「工作区内修改」模式下写入该目录。
-- **设为主要**：鼠标停在任一副文件夹上，点 **设为主要**。新会话将从主文件夹启动。
-- **移除文件夹**：点行尾的 × 从列表里去掉。移除主文件夹后，第一个剩下的文件夹接替为主文件夹。
-- **移除本地项目**：只移除项目登记，磁盘上的文件与会话日志都保留。
-
-改动先留在弹窗里，点 **保存** 才写入；点 **取消** 或右上角的 × 不会改动任何东西。切换主文件夹会重建项目登记，原主文件夹下的会话因此落到「未分组」，可以用重链接回。
 
 ## 安装
 

@@ -29,17 +29,6 @@ Ungrouped can be relinked, and one local session can edit files in every authori
 - **Project menu** edits a project's folders, archives all its sessions, or removes the project.
 - **Relink** moves sessions stranded in Ungrouped back to a project.
 
-## Project folders
-
-Manage a project's folders from **⋯ → Edit project** on its row:
-
-- **Add folder** opens the host's native chooser. The directory joins the project and grants this project's local sessions write access to it under workspace-write mode.
-- **Make primary** appears when you hover a secondary folder. New sessions then start in that folder.
-- **Remove folder** drops it from the list with the × on its row. Removing the primary makes the first remaining folder the primary.
-- **Remove local project** removes the registration only; files and session logs stay on disk.
-
-Everything stays in the dialog until you press **Save**; **Cancel** or the × in the corner changes nothing. Switching the primary folder re-registers the project, so its existing sessions fall into Ungrouped and can be relinked.
-
 ## Install
 
 In DSH open **Plugins → Add plugin**, search for `dsh-session-menu`, install, then restart DSH.
