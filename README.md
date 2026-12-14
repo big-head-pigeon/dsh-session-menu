@@ -4,8 +4,7 @@
 
 # dsh-session-menu
 
-给 DSH 的会话右键菜单补上永久删除、在文件管理器中显示、用本机 IDE / 终端打开工作目录和悬浮卡，
-并给项目行换上一套可编辑、可归档的菜单。界面跟随 DSH 的中英文。
+给 DSH（DeepSeek Harness）侧边栏的会话右键菜单补上复制工作目录、在访达或资源管理器中显示、用其他应用打开和永久删除会话，悬浮卡可查看工作目录和上次报错，归档会话可单条或批量删除，项目菜单支持为一个项目添加多个文件夹并任选一个设为主文件夹，也支持全部归档和移除项目，未分组会话可接回项目，同一个本机会话也能修改多个已授权目录里的文件。
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
@@ -13,40 +12,98 @@
 
 [English](README.en.md) | **简体中文** | [繁體中文](README.zh-TW.md)
 
+[界面](#界面) · [项目文件夹](#项目文件夹) · [安装](#安装) · [卸载](#卸载) · [设置](#设置) · [配置](#配置)
+
 </div>
 
-![会话菜单](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/02-menu.zh.png)
+## 界面
 
-- **复制工作目录**：把会话的工作目录放到剪贴板。
-- **在访达中显示**：在文件管理器里定位该目录；Windows 上是文件资源管理器。
-- **其他应用打开**：列出本机已装的 IDE、编辑器和终端（VS Code、Cursor、iTerm2、Warp、Xcode 等），点一下就在该应用打开会话目录。
-- **永久删除会话**：确认后删除会话日志与子会话，不可撤销。
-- **删除所有已归档会话**：在归档视图里一次清空。
-- **悬浮卡**：鼠标停在会话行上显示工作目录和上次报错，报错可一键复制完整原文。
-- **项目菜单**：编辑项目（改名、切换主文件夹、管理额外文件夹）、在文件管理器中显示、全部归档、移除项目。
-- **未分组重链**：项目文件夹改名后落进未分组的会话，可以一键迁回目标项目。
+| 会话右键菜单 | 设置面板 |
+|---|---|
+| ![菜单](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/02-menu.zh.png) | ![设置](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/08-settings.zh.png) |
+
+| 悬浮卡 | 归档行一键删除 + 批量入口 |
+|---|---|
+| ![悬浮卡](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/05-hover.zh.png) | ![批量](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/06-bulk.zh.png) |
+
+| 永久删除的二次确认 | 归档行的右键菜单 |
+|---|---|
+| ![删除](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/03-delete.zh.png) | ![归档行](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/04-row.zh.png) |
+
+| 编辑项目 | 插件页面 |
+|---|---|
+| ![编辑项目弹窗](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/09-project-folders.zh.png) | ![插件页面中的会话菜单](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/10-installed-plugin.zh.png) |
+| 在 **⋯ → 编辑项目** 中添加或移除文件夹，悬浮在任一附加文件夹上点 **设为主要**。保存后，新会话从主文件夹启动。 | 在 **插件 → 已安装** 中找到「会话菜单」，可启用或停用插件。 |
+
+## 项目文件夹
+
+在项目行的 **⋯ → 编辑项目** 里管理一个项目的文件夹：
+
+- **添加文件夹**：选择本机目录，它会加入该项目，并授权项目的本机会话在「工作区内修改」模式下写入该目录。
+- **设为主要**：鼠标停在任一副文件夹上，点 **设为主要**。新会话将从主文件夹启动。
+- **移除文件夹**：点行尾的 × 从列表里去掉。移除主文件夹后，第一个剩下的文件夹接替为主文件夹。
+- **移除本地项目**：只移除项目登记，磁盘上的文件与会话日志都保留。
+
+改动先留在弹窗里，点 **保存** 才写入；点 **取消** 或右上角的 × 不会改动任何东西。切换主文件夹会重建项目登记，原主文件夹下的会话因此落到「未分组」，可以用重链接回。
 
 ## 安装
 
-在 DSH 的 **插件 → 添加插件** 里搜索 `dsh-session-menu` 安装，然后重启 DSH。
+三种方式都是从这个插件在 npm 上的包（`dsh-session-menu`）安装。
 
-也可以用命令行：
+### 方式一：在 DSH 界面里装（推荐）
+
+1. 打开 DSH，点左侧栏的 **插件**
+2. 点右上角的 **添加插件**
+3. 输入框里填 `dsh-session-menu`，点 **安装**
+4. **重启 DSH 应用**
+
+### 方式二：让 Agent 装
+
+把下面这句发给 DSH 里的 Agent：
+
+```
+用插件管理器安装 dsh-session-menu，装完提醒我重启 DSH 应用。
+```
+
+### 方式三：用终端装
+
+会用命令行的话：打开 macOS 的「**终端**」应用（`⌘ + 空格` 搜「终端」），粘贴这行回车。
 
 ```sh
 dsh plugin --profile desktop add dsh-session-menu
 ```
 
-`desktop` 换成你的 profile 名（`~/.dsh/profiles` 下的目录）。
+把 `desktop` 换成你自己的 profile 名（`ls ~/.dsh/profiles` 能看到，常见的是 `desktop` 或 `web`）。
+装完同样要**重启 DSH 应用**。
+
+## 卸载
+
+**设置 → 插件 → 已安装**，点 `dsh-session-menu` 那一行右侧的垃圾桶图标，确认即可。
 
 ## 设置
 
-设置里的 **会话菜单** 有 7 个开关：复制工作目录、在文件管理器中显示、其他应用打开、永久删除会话、
-删除所有已归档会话、悬浮卡、项目菜单。关掉即生效，不需要重启。
+装好之后，插件在设置里多一块 **会话菜单**（`Settings → 会话菜单`），里面是 7 个开关：
 
-## 平台
+复制工作目录 · 在文件管理器中显示 · 其他应用打开 · 永久删除会话 · 删除所有已归档会话 · 悬浮卡 · 项目菜单
 
-macOS 与 Windows 已实测，Linux 未实测。macOS 的定位走 `open -R`，Windows 走 `explorer /select,`，菜单文字跟随宿主平台。
-「其他应用打开」的清单可以用 profile 的 `cordis.patch.yml` 里的 `config.applications` 替换。
+关掉哪一项，它就**立刻**从右键菜单和会话行上消失（不用重启）。开关存在浏览器本地。
+
+## 配置
+
+「其他应用打开」二级菜单里的应用可以自己配。在 profile 的 `cordis.patch.yml` 里加一段：
+
+```yaml
+config:
+  applications:
+    - kind: editor
+      paths:
+        - /Applications/Visual Studio Code.app
+    - kind: terminal
+      paths:
+        - /System/Applications/Utilities/Terminal.app
+```
+
+每项按顺序取**第一个存在的路径**，命中的那个才会出现在菜单里。`config` 是**整段替换**，不是追加。改完重启 DSH。
 
 ## 许可
 

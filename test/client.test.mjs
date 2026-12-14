@@ -543,6 +543,9 @@ const services = {
 				if (revealFailure !== null) return revealFailure;
 				return { ok: true, value: { ok: true } };
 			},
+			projectDirectoryAccess: async (workspaceId) => directoryAccessRemote("list", workspaceId),
+			pickProjectDirectory: async (workspaceId) => directoryAccessRemote("pick", workspaceId),
+			saveProjectEdit: async (workspaceId, edit) => directoryAccessRemote("save", workspaceId, edit),
 			relinkSessions: async (sessionIds, targetPath) => {
 				calls.relink.push({ sessionIds: [...sessionIds], targetPath });
 				if (relinkFailure !== null) return relinkFailure;
@@ -564,6 +567,9 @@ const services = {
 
 /** 文案替身：把 key 与参数拼成可断言的字符串（真实实现返回人话）。 */
 const t = (key, params) => (params === void 0 ? key : `${key}|${JSON.stringify(params)}`);
+
+const unavailableDirectoryAccess = async () => ({ ok: true, value: { ok: false, code: "unsupported" } });
+let directoryAccessRemote = unavailableDirectoryAccess;
 
 const registrations = [];
 const effects = [];
@@ -1557,10 +1563,6 @@ const projectItems = [
 	{ workspaceId: "w-gamma", path: GAMMA, title: "Gamma", sessionIds: ["p3"], createdAt: "2026-01-02T00:00:00.000Z", updatedAt: "2026-01-02T00:00:00.000Z" }
 ];
 /** 项目存储的当前内容（没写过就是 null）。 */
-const projectStoreRaw = () => {
-	const raw = projectInstance.storage.raw(PROJECT_KEY);
-	return raw === null ? null : JSON.parse(raw);
-};
 /** 点一下项目行的 ⋯：事件走安装器挂在 body 上的捕获监听。 */
 const clickProjectTrigger = (trigger) => {
 	const listeners = document.body.listeners?.click ?? [];
@@ -1681,112 +1683,80 @@ await check("全部归档：逐个归档并停止活动，失败时给一条提�
 	workspaceArchiveFailure = null;
 });
 
-await check("编辑项目：改名、加文件夹，换主文件夹 = 新登记 + 旧文件夹降级", async () => {
-	const rows = setProjectView([projectItems[0], projectItems[1]]);
-	clickProjectTrigger(rows[0].trigger);
-	mountProjectMenu().items[0].props.onSelect();
-	let edit = editDialog();
-	assert.ok(edit !== null, "「编辑项目」要打开弹窗");
-	assert.equal(edit.rows.length, 1, "一开始只有主文件夹那一行");
-	const input = findByAttr(edit.form, "className", "dsm-project-input");
-	assert.equal(input.props.value, "Alpha", "名称预填当前标题");
-	input.props.onChange({ target: { value: "   " } });
-	childNodes(edit.form.props.footer)[1].props.onClick();
-	await new Promise((resolve) => setTimeout(resolve, 0));
-	edit = editDialog();
-	const errorLine = findByAttr(edit.form, "className", "dsm-error-text");
-	assert.ok(errorLine !== void 0, "空名称要拦下来");
-	assert.equal(JSON.stringify(errorLine.props.children).includes("project.nameRequired"), true);
-	findByAttr(edit.form, "className", "dsm-project-input").props.onChange({ target: { value: "Alpha 2" } });
-	childNodes(edit.form.props.footer)[1].props.onClick();
-	await new Promise((resolve) => setTimeout(resolve, 0));
-	assert.deepEqual(calls.workspace.renamed.at(-1), ["w-alpha", "Alpha 2"], "改名走 workspace rename");
-	assert.equal(editDialog(), null, "保存成功要关弹窗");
-	clickProjectTrigger(rows[0].trigger);
-	mountProjectMenu().items[0].props.onSelect();
-	findByAttr(editDialog().form, "className", "dsm-project-input").props.onChange({ target: { value: "Alpha 2" } });
-	directoryPickerValue = BETA;
-	editDialog().add.props.onClick();
-	await new Promise((resolve) => setTimeout(resolve, 0));
-	edit = editDialog();
-	assert.equal(edit.rows.length, 2, "主文件夹 + 一个额外文件夹");
-	assert.equal(childNodes(edit.rows[1])[1].props.children[0].props.children, "beta", "行上显示文件夹名");
-	const promote = folderAction(edit.rows[1], "project.setPrimary");
-	assert.ok(promote !== void 0, "额外文件夹能给「设为主要」");
-	promote.props.onClick();
-	edit = editDialog();
-	folderAction(edit.rows[1], "project.primaryConfirmAction").props.onClick();
-	await new Promise((resolve) => setTimeout(resolve, 0));
-	assert.deepEqual(calls.workspace.created, [{ path: BETA }], "换主文件夹 = 给新路径登记一个工作区");
-	assert.equal(calls.workspace.deleted.at(-1), "w-alpha", "旧登记随后摘掉");
-	assert.deepEqual(calls.workspace.renamed.at(-1), ["w-created-1", "Alpha 2"], "新登记要用项目自己的名字");
-	const stored = projectStoreRaw();
-	assert.deepEqual(stored.folders[BETA], [ALPHA], "旧主文件夹降级成额外文件夹");
-	directoryPickerValue = GAMMA;
-	editDialog().add.props.onClick();
-	await new Promise((resolve) => setTimeout(resolve, 0));
-	edit = editDialog();
-	folderAction(edit.rows[2], "project.setPrimary").props.onClick();
-	edit = editDialog();
-	folderAction(edit.rows[2], "project.primaryConfirmAction").props.onClick();
-	await new Promise((resolve) => setTimeout(resolve, 0));
-	edit = editDialog();
-	const taken = findByAttr(edit.form, "className", "dsm-error-text");
-	assert.ok(taken !== void 0, "抢别人的目录要报错");
-	assert.equal(JSON.stringify(taken.props.children).includes("project.primaryTaken"), true);
-	assert.equal(calls.workspace.created.length, 1, "被占用时不该再登记");
-	childNodes(edit.form.props.footer)[0].props.onClick();
-	assert.equal(editDialog(), null, "取消后弹窗关闭");
+await check("Project edits stay in the dialog until one save and can all be cancelled", async () => {
+	const rows = setProjectView(projectItems);
+	const requested = [];
+	let fail = true;
+	directoryAccessRemote = async (...args) => {
+		requested.push(args);
+		if (args[0] === "list") return { ok: true, value: { ok: true, paths: [BETA], canAdd: true } };
+		if (args[0] === "pick") return { ok: true, value: { ok: true, path: GAMMA, ticket: "chooser-ticket" } };
+		return { ok: true, value: fail ? { ok: false, error: "Save rejected" } : { ok: true } };
+	};
+	const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
+	const open = async () => {
+		clickProjectTrigger(rows[0].trigger);
+		mountProjectMenu().items[0].props.onSelect();
+		await turn();
+	};
+	const footer = () => childNodes(editDialog().form.props.footer);
+	const removeFolder = (row) => findByAttr(editDialog().rows[row], "aria-label", "project.removeFolder").props.onClick();
+	try {
+		await open();
+		assert.equal(editDialog().rows.length, 2);
+		assert.match(JSON.stringify(editDialog().add), /project.accessAdd/);
+		editDialog().add.props.onClick();
+		await turn();
+		assert.equal(editDialog().rows.length, 3);
+		folderAction(editDialog().rows[2], "project.setPrimary").props.onClick();
+		assert.equal(editDialog().rows[2].props["data-primary"], "true");
+		assert.equal(findByAttr(editDialog().form, "className", "dsm-project-input").props.value, "Alpha");
+		removeFolder(1);
+		footer()[0].props.onClick();
+		assert.equal(footer()[0].props["aria-pressed"], true);
+		footer()[1].props.onClick();
+		assert.equal(editDialog(), null);
+		assert.deepEqual(requested, [["list", "w-alpha"], ["pick", "w-alpha"]]);
+
+		await open();
+		assert.equal(editDialog().rows.length, 2);
+		removeFolder(0);
+		assert.equal(editDialog().rows[0].props["data-primary"], "true");
+		footer()[2].props.onClick();
+		await turn();
+		assert.deepEqual(requested.at(-1), ["save", "w-alpha", {
+			name: "Alpha", primary: BETA, paths: [], baselinePaths: [BETA], tickets: [], remove: false
+		}]);
+		assert.match(JSON.stringify(editDialog().form), /Save rejected/);
+		fail = false;
+		footer()[2].props.onClick();
+		await turn();
+		assert.equal(editDialog(), null);
+
+		await open();
+		footer()[0].props.onClick();
+		assert.equal(requested.at(-1)[0], "list");
+		footer()[2].props.onClick();
+		await turn();
+		assert.equal(requested.at(-1)[2].remove, true);
+		assert.equal(editDialog(), null);
+	} finally {
+		directoryAccessRemote = unavailableDirectoryAccess;
+		if (editDialog()) footer()[1].props.onClick();
+	}
 });
 
-await check("换主文件夹：目标位置已有空登记就接管，改名冲突先腾名字", async () => {
-	const stale = {
-		workspaceId: "w-stale",
-		path: BETA,
-		title: "beta",
-		sessionIds: [],
-		createdAt: "2026-01-02T00:00:00.000Z",
-		updatedAt: "2026-01-02T00:00:00.000Z"
-	};
-	const rows = setProjectView([projectItems[0], stale]);
+await check("An older host offers rename and removal without a record-only folder picker", async () => {
+	const rows = setProjectView(projectItems);
 	clickProjectTrigger(rows[0].trigger);
 	mountProjectMenu().items[0].props.onSelect();
-	directoryPickerValue = BETA;
-	editDialog().add.props.onClick();
 	await new Promise((resolve) => setTimeout(resolve, 0));
-	let edit = editDialog();
-	const renamedBefore = calls.workspace.renamed.length;
-	folderAction(edit.rows[1], "project.setPrimary").props.onClick();
-	edit = editDialog();
-	folderAction(edit.rows[1], "project.primaryConfirmAction").props.onClick();
+	assert.equal(editDialog().add.props.disabled, true);
+	findByAttr(editDialog().form, "className", "dsm-project-input").props.onChange({ target: { value: "Alpha 2" } });
+	childNodes(editDialog().form.props.footer)[2].props.onClick();
 	await new Promise((resolve) => setTimeout(resolve, 0));
-	assert.equal(findByAttr(editDialog()?.form ?? {}, "className", "dsm-error-text"), void 0, "空的重复登记不该挡路");
-	const renamed = calls.workspace.renamed.slice(renamedBefore);
-	assert.equal(renamed.length, 2, "先腾名字、再改新登记，正好两次 rename");
-	assert.equal(renamed[0][0], "w-alpha", "旧项目先把名字让出来");
-	assert.match(renamed[0][1], /project\.oldTitleSuffix$/, "让出来的名字带「旧」后缀");
-	assert.match(renamed[1][0], /^w-created-/, "新登记随后拿走原名");
-	assert.equal(renamed[1][1], renamed[0][1].replace(/project\.oldTitleSuffix$/, ""), "两次 rename 用的是同一个项目名");
-	assert.equal(calls.workspace.deleted.at(-1), "w-alpha", "旧登记随后摘掉");
-	const switched = editDialog();
-	assert.ok(switched !== null, "切换后弹窗留着，让用户接着管理文件夹");
-	assert.equal(childNodes(switched.rows[0])[1].props.children[1].props.children, BETA, "弹窗里的主文件夹已经换成新路径");
-	childNodes(switched.form.props.footer)[0].props.onClick();
-
-	/* 同一个登记：选中的文件夹其实就是当前项目（例如经过符号链接）时，不能把自己删掉 */
-	const fresh = setProjectView([projectItems[0]]);
-	clickProjectTrigger(fresh[0].trigger);
-	mountProjectMenu().items[0].props.onSelect();
-	directoryPickerValue = BETA;
-	editDialog().add.props.onClick();
-	await new Promise((resolve) => setTimeout(resolve, 0));
-	const before = calls.workspace.deleted.length;
-	workspaceCreateResult = { ...projectItems[0], workspaceId: "w-alpha" };
-	folderAction(editDialog().rows[1], "project.setPrimary").props.onClick();
-	folderAction(editDialog().rows[1], "project.primaryConfirmAction").props.onClick();
-	await new Promise((resolve) => setTimeout(resolve, 0));
-	assert.equal(calls.workspace.deleted.length, before, "同一个登记的切换不能删除自己");
-	assert.equal(editDialog(), null, "没有真正切换时直接关弹窗");
+	assert.deepEqual(calls.workspace.renamed.at(-1), ["w-alpha", "Alpha 2"]);
+	assert.equal(editDialog(), null);
 });
 
 await check("开关关掉：⋯ 还给内核菜单", async () => {

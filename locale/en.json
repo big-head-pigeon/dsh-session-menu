@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Session Menu",
-    "description": "Permanently delete sessions, reveal the folder, open it with any installed IDE or terminal, and a hover card with the working directory and last error — plus project-row management and relink."
+    "description": "Add several folders to one project and pick its primary folder; copy the working directory, reveal it, or open it with another app; permanently delete sessions, clear archived ones, inspect errors on hover, and relink stranded sessions."
   }
 }

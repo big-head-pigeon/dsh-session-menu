@@ -4,8 +4,11 @@
 
 # dsh-session-menu
 
-Adds permanent delete, reveal in the file manager, open with an installed IDE or terminal, and a hover card to the
-DSH session menu, plus an editable project menu. The UI follows DSH's English/Chinese setting.
+Extends the DSH (DeepSeek Harness) sidebar session menu with copy working directory, reveal in Finder or File
+Explorer, open with another app, and permanent delete; a hover card showing the working directory and last error;
+one-click and bulk delete for archived sessions; and a project menu that adds several folders to one project and
+lets any of them be the primary folder, archives all its sessions, or removes the project. Sessions stranded in
+Ungrouped can be relinked, and one local session can edit files in every authorized folder.
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
@@ -23,8 +26,19 @@ DSH session menu, plus an editable project menu. The UI follows DSH's English/Ch
 - **Delete session** removes the log and its child sessions after confirmation.
 - **Delete all archived sessions** clears them from the archived view.
 - **Hover card** shows the working directory and last error; the error copies its full text.
-- **Project menu** edits a project (rename, primary folder, extra folders), reveals it, archives all its sessions, or removes it.
+- **Project menu** edits a project's folders, archives all its sessions, or removes the project.
 - **Relink** moves sessions stranded in Ungrouped back to a project.
+
+## Project folders
+
+Manage a project's folders from **⋯ → Edit project** on its row:
+
+- **Add folder** opens the host's native chooser. The directory joins the project and grants this project's local sessions write access to it under workspace-write mode.
+- **Make primary** appears when you hover a secondary folder. New sessions then start in that folder.
+- **Remove folder** drops it from the list with the × on its row. Removing the primary makes the first remaining folder the primary.
+- **Remove local project** removes the registration only; files and session logs stay on disk.
+
+Everything stays in the dialog until you press **Save**; **Cancel** or the × in the corner changes nothing. Switching the primary folder re-registers the project, so its existing sessions fall into Ungrouped and can be relinked.
 
 ## Install
 

@@ -338,7 +338,7 @@ await check("schema.parse 只接受合法形状", async () => {
 });
 
 console.log("# 2. Remote 标记与绑定");
-await check("原型标记等价于 @Remote：七个方法逐个 direct 端点", async () => {
+await check("原型标记等价于 @Remote：十个方法逐个 direct 端点", async () => {
 	const ctx = makeCtx({ root: "/nonexistent" });
 	apply(ctx);
 	const marker = Object.getPrototypeOf(ctx.service)[REMOTE_METHODS_KEY];
@@ -350,7 +350,10 @@ await check("原型标记等价于 @Remote：七个方法逐个 direct 端点", 
 		"workspaceApplications",
 		"openWorkspaceWith",
 		"revealPath",
-		"relinkSessions"
+		"relinkSessions",
+		"projectDirectoryAccess",
+		"pickProjectDirectory",
+		"saveProjectEdit"
 	]);
 	for (const entry of marker.methods) assert.deepEqual(entry.invocation, { kind: "direct" });
 });

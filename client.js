@@ -48,17 +48,16 @@ window.__ModuleLoader__.load({
 			"project.archiveConfirm": "全部归档",
 			"project.archiveFailed": "有 {failed} / {total} 个会话没能归档",
 			"project.editTitle": "编辑项目",
-			"project.editDesc": "修改项目名称与源文件夹。",
 			"project.name": "项目名称",
 			"project.folders": "源文件夹",
 			"project.primary": "主要",
 			"project.setPrimary": "设为主要",
-			"project.addFolder": "添加文件夹",
-			"project.folderHint": "主文件夹是会话运行的工作目录，切换主文件夹会把项目改挂到新文件夹上；其余文件夹只是这里的记录。",
-			"project.primaryConfirm": "切换主文件夹？",
-			"project.primaryConfirmAction": "切换",
-			"project.primaryTaken": "这个文件夹已经属于另一个项目",
-			"project.oldTitleSuffix": "（旧）",
+			"project.accessAdd": "添加文件夹",
+			"project.accessAddTitle": "选择文件夹并授予项目写入权限",
+			"project.accessUnavailable": "当前宿主无法管理项目文件夹。",
+			"project.removeLocal": "移除本地项目",
+			"project.keepLocal": "保留本地项目",
+			"project.accessFailed": "目录授权操作失败：{message}",
 			"project.folderDuplicate": "这个文件夹已经在列表里了",
 			"project.nameRequired": "项目名称不能为空",
 			"project.save": "保存",
@@ -165,17 +164,16 @@ window.__ModuleLoader__.load({
 			"project.archiveConfirm": "Archive all",
 			"project.archiveFailed": "{failed} of {total} sessions could not be archived",
 			"project.editTitle": "Edit project",
-			"project.editDesc": "Change the project name and its source folders.",
 			"project.name": "Project name",
 			"project.folders": "Source folders",
 			"project.primary": "Primary",
 			"project.setPrimary": "Set as primary",
-			"project.addFolder": "Add folder",
-			"project.folderHint": "The primary folder is the working directory its sessions run in; switching it re-registers the project on the new folder. The other folders are notes kept here.",
-			"project.primaryConfirm": "Switch the primary folder?",
-			"project.primaryConfirmAction": "Switch",
-			"project.primaryTaken": "That folder already belongs to another project",
-			"project.oldTitleSuffix": " (old)",
+			"project.accessAdd": "Add folder",
+			"project.accessAddTitle": "Choose a folder and grant the project write access",
+			"project.accessUnavailable": "Project folders are unavailable on this host.",
+			"project.removeLocal": "Remove local project",
+			"project.keepLocal": "Keep local project",
+			"project.accessFailed": "Could not update directory access: {message}",
 			"project.folderDuplicate": "That folder is already in the list",
 			"project.nameRequired": "The project name cannot be empty",
 			"project.save": "Save",
@@ -297,6 +295,10 @@ window.__ModuleLoader__.load({
 			'.dsm-project-label{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}',
 			'.dsm-project-input{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px}',
 			'.dsm-project-input:focus{border-color:var(--dsw-alias-state-business-primary);outline:none}',
+			'.dsm-project-name-field{display:flex;align-items:center;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);margin-bottom:16px}',
+			'.dsm-project-name-field:focus-within{border-color:var(--dsw-alias-state-business-primary)}',
+			'.dsm-project-name-field .dsm-project-input{border:0;border-radius:0}',
+			'.dsm-project-name-icon{display:inline-flex;flex:none;padding:0 10px;color:var(--dsw-alias-menu-icon)}',
 			'.dsm-project-folder-list{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);overflow:hidden}',
 			'.dsm-project-folder{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;border-top:.5px solid var(--dsw-alias-border-l2)}',
 			'.dsm-project-folder:first-child{border-top:0}',
@@ -308,8 +310,11 @@ window.__ModuleLoader__.load({
 			'.dsm-project-badge{flex:none;padding:1px 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}',
 			'.dsm-project-link{padding:2px;border:0;background:none;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
 			'.dsm-project-link:disabled{opacity:.5;cursor:default}',
-			'.dsm-project-confirm-text{color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}',
-			'.dsm-project-add{display:flex;align-items:center;gap:6px;width:100%;padding:8px 10px;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}',
+			'.dsm-project-promote{padding:3px 8px;border:0;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer}',
+			'@media(hover:hover){.dsm-project-promote{opacity:0}.dsm-project-folder:hover .dsm-project-promote,.dsm-project-folder:focus-within .dsm-project-promote{opacity:1}}',
+			'.dsm-project-remove-local.dsm-project-remove-local{margin-right:auto;color:var(--dsw-alias-state-text-error,#ef6666);background:color-mix(in srgb,currentColor 14%,transparent)}',
+			'.dsm-project-remove-local[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover)}',
+			'.dsm-project-add{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:8px 10px;border:0;border-top:.5px solid var(--dsw-alias-border-l2);background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:18px;text-align:left;cursor:pointer}',
 			'.dsm-project-add:hover:not(:disabled){color:var(--dsw-alias-label-primary)}',
 			'.dsm-project-hint{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}',
 			'.dsm-relink-button{-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27black%27%20d=%27M10%2013a5%205%200%200%200%207.07%200l3-3a5%205%200%200%200-7.07-7.07l-1.72%201.71a1%201%200%200%200%201.41%201.42l1.72-1.71a3%203%200%200%201%204.24%204.24l-3%203a3%203%200%200%201-4.24%200%201%201%200%200%200-1.41%201.41zm4-2a5%205%200%200%200-7.07%200l-3%203a5%205%200%200%200%207.07%207.07l1.71-1.71a1%201%200%200%200-1.41-1.42l-1.71%201.71a3%203%200%200%201-4.24-4.24l3-3a3%203%200%200%201%204.24%200%201%201%200%200%200%201.41-1.41z%27/%3E%3C/svg%3E") center/14px 14px no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27black%27%20d=%27M10%2013a5%205%200%200%200%207.07%200l3-3a5%205%200%200%200-7.07-7.07l-1.72%201.71a1%201%200%200%200%201.41%201.42l1.72-1.71a3%203%200%200%201%204.24%204.24l-3%203a3%203%200%200%201-4.24%200%201%201%200%200%200-1.41%201.41zm4-2a5%205%200%200%200-7.07%200l-3%203a5%205%200%200%200%207.07%207.07l1.71-1.71a1%201%200%200%200-1.41-1.42l-1.71%201.71a3%203%200%200%201-4.24-4.24l3-3a3%203%200%200%201%204.24%200%201%201%200%200%200%201.41-1.41z%27/%3E%3C/svg%3E") center/14px 14px no-repeat;color:var(--dsw-alias-menu-icon)}',
@@ -1515,112 +1520,14 @@ window.__ModuleLoader__.load({
 		 * registering the folder again brings them back. The metadata below is keyed by path (not by workspace id) for
 		 * the same reason: removing and re-adding a project must not lose its extra folders.
 		 *
-		 * A kernel workspace has exactly one path (sessions attach to it by cwd equality), so "extra folders" are this
-		 * plugin's own notes: they can be revealed, removed, or promoted to primary (which registers a new workspace
-		 * for the password path and drops the old registration — never a path mutation the kernel does not offer).
+		 * Folder selections stay in the dialog until the Host saves the workspace and its grants.
 		 */
 
-		/** Storage key for the plugin's project metadata (extra source folders), keyed by workspace path. */
-		const PROJECT_KEY = "dsh.session-menu.projects.v1";
 		/** Marker on the row whose menu is open, so it stays highlighted while the pointer is on the backdrop. */
 		const PROJECT_OPEN_MARKER = "data-session-menu-project-menu";
 		/** The kernel's project row / its action cluster / the span holding the title. */
 		const WORKSPACE_ROW_SELECTOR = '[data-row-key^="workspace:"]';
 		const WORKSPACE_ACTIONS_SELECTOR = '[class*="rowActions"]';
-
-		/**
-		 * Whether two spellings name the same folder: exact first, then case-insensitively, because macOS and Windows
-		 * both hand back whatever spelling the registration was made with.
-		 *
-		 * @param left - one path.
-		 * @param right - the other path.
-		 * @returns true when they name the same folder.
-		 */
-		function samePath(left, right) {
-			if (left === right) return true;
-			return typeof left === "string" && typeof right === "string" && left.toLowerCase() === right.toLowerCase();
-		}
-
-		/** An empty metadata store. */
-		function emptyProjectStore() {
-			return {
-				folders: {}
-			};
-		}
-
-		/**
-		 * Read the project metadata. A damaged or partial record keeps every default instead of failing: one bad
-		 * entry must never take the whole menu down.
-		 *
-		 * @returns `{ folders }`.
-		 */
-		function readStoredProjects() {
-			const store = emptyProjectStore();
-			try {
-				const raw = globalThis.localStorage?.getItem(PROJECT_KEY);
-				if (raw === null || raw === void 0) return store;
-				const parsed = JSON.parse(raw);
-				if (parsed === null || typeof parsed !== "object") return store;
-				const folders = parsed.folders;
-				if (folders !== null && typeof folders === "object" && !Array.isArray(folders)) {
-					for (const [path, list] of Object.entries(folders)) {
-						if (path === "" || !Array.isArray(list)) continue;
-						const clean = [];
-						for (const entry of list) {
-							if (typeof entry !== "string" || entry === "" || samePath(entry, path) || clean.some((known) => samePath(known, entry))) continue;
-							clean.push(entry);
-						}
-						if (clean.length > 0) store.folders[path] = clean;
-					}
-				}
-			} catch (_error) {
-				return emptyProjectStore();
-			}
-			return store;
-		}
-
-		/** The metadata store; every change replaces the object so readers see a new snapshot. */
-		let projectStore = readStoredProjects();
-
-		function writeStoredProjects() {
-			try {
-				globalThis.localStorage?.setItem(PROJECT_KEY, JSON.stringify({
-					version: 1,
-					folders: projectStore.folders
-				}));
-			} catch (_error) {
-				/* Private mode: the change applies to this session and is only lost after a refresh. */
-			}
-		}
-
-		/**
-		 * Extra folders recorded for a project (never its primary one).
-		 *
-		 * @param path - workspace path.
-		 * @returns the folder list.
-		 */
-		function projectFolders(path) {
-			for (const [key, list] of Object.entries(projectStore.folders)) {
-				if (samePath(key, path)) return list;
-			}
-			return [];
-		}
-
-		/**
-		 * Replace one project's extra folders; an empty list drops the entry.
-		 *
-		 * @param path - workspace path.
-		 * @param folders - the folder list.
-		 */
-		function setProjectFolders(path, folders) {
-			const next = {};
-			for (const [key, list] of Object.entries(projectStore.folders)) {
-				if (!samePath(key, path)) next[key] = list;
-			}
-			if (folders.length > 0) next[path] = folders;
-			projectStore = { folders: next };
-			writeStoredProjects();
-		}
 
 		/** The workspace rows the kernel is currently showing (empty until the list model pushes its first snapshot). */
 		function workspaceViews() {
@@ -1640,15 +1547,6 @@ window.__ModuleLoader__.load({
 			return workspaceViews().find((item) => item.workspaceId === workspaceId);
 		}
 
-		/**
-		 * One workspace by its folder path.
-		 *
-		 * @param path - folder path.
-		 * @returns the row, or undefined.
-		 */
-		function workspaceForPath(path) {
-			return workspaceViews().find((item) => samePath(item.path, path));
-		}
 
 		/**
 		 * Sessions the kernel accounts to one workspace, minus the archived ones (those are not listed under it).
@@ -1747,7 +1645,7 @@ window.__ModuleLoader__.load({
 					workspaceId: request.workspaceId,
 					path,
 					title
-				})
+				}, t)
 			}, {
 				key: "reveal",
 				label: t(REVEAL_LABEL_KEYS[platform] ?? "menu.reveal"),
@@ -1853,7 +1751,7 @@ window.__ModuleLoader__.load({
 			return h(ProjectMenuPanel, { key: request.seq, request, t });
 		}
 
-		/** Pending edit dialog: `{ workspaceId, path, title, name, folders, busy, error, confirming }`; null when closed. */
+		/** Pending edit draft, or null when the editor is closed. */
 		let projectEditRequest = null;
 
 		const projectEditListeners = new Set();
@@ -1889,21 +1787,37 @@ window.__ModuleLoader__.load({
 		 *
 		 * @param seed - `{ workspaceId, path, title }`.
 		 */
-		function openProjectEdit(seed) {
+		function openProjectEdit(seed, t) {
 			const workspace = findWorkspace(seed.workspaceId);
-			const path = typeof workspace?.path === "string" ? workspace.path : seed.path;
-			const title = typeof workspace?.title === "string" ? workspace.title : seed.title;
-			projectEditRequest = {
-				workspaceId: seed.workspaceId,
-				path,
-				title,
-				name: title,
-				folders: [...projectFolders(path)],
-				busy: false,
-				error: null,
-				confirming: null
+			const path = workspace?.path ?? seed.path;
+			const title = workspace?.title ?? seed.title;
+			const request = {
+				workspaceId: seed.workspaceId, id: {}, name: title, title,
+				paths: path ? [path] : [], primary: path, baselinePaths: [], tickets: [],
+				access: "loading", canAdd: false, picking: false, remove: false, busy: false, error: null
 			};
+			projectEditRequest = request;
 			publishProjectEdit();
+			void loadProjectFolders(request, t);
+		}
+
+		async function loadProjectFolders(request, t) {
+			const host = sessionMenuRemote;
+			if (typeof host?.projectDirectoryAccess !== "function") {
+				updateProjectEdit({ access: "unsupported" });
+				return;
+			}
+			const { ok, value } = await callHost(() => host.projectDirectoryAccess(request.workspaceId));
+			if (projectEditRequest?.id !== request.id) return;
+			if (ok && value?.ok === true && Array.isArray(value.paths) && typeof value.canAdd === "boolean") {
+				const paths = value.paths.filter((path) => typeof path === "string" && path !== "");
+				updateProjectEdit({ access: "ready", canAdd: value.canAdd, baselinePaths: paths,
+					paths: [...new Set([...request.paths, ...paths])] });
+			} else if (ok && value?.code === "unsupported") {
+				updateProjectEdit({ access: "unsupported" });
+			} else {
+				updateProjectEdit({ access: "failed", error: t("project.accessUnavailable") });
+			}
 		}
 
 		function closeProjectEdit() {
@@ -1912,125 +1826,70 @@ window.__ModuleLoader__.load({
 			publishProjectEdit();
 		}
 
-		/**
-		 * Failure reason of a thrown service error, as one line.
-		 *
-		 * @param reason - whatever was thrown.
-		 * @returns the message.
-		 */
+		/** Format a service error without exposing any dialog internals. */
 		function projectErrorText(reason) {
 			return reason instanceof Error ? reason.message : String(reason);
 		}
 
-		/**
-		 * Save the edit dialog: rename when the name changed, then store the folder list. Nothing is written before
-		 * the user presses save, so cancelling leaves the workspace untouched.
-		 *
-		 * @param t - string function.
-		 */
 		async function saveProjectEdit(t) {
 			const request = projectEditRequest;
-			if (request === null || request.busy) return;
+			if (request === null || request.busy || request.picking) return;
+			if (request.access !== "ready" && request.access !== "unsupported") return;
 			const name = request.name.trim();
-			if (name === "") {
+			if (!request.remove && name === "") {
 				updateProjectEdit({ error: t("project.nameRequired") });
 				return;
 			}
+			if (!request.remove && !request.primary) return;
 			updateProjectEdit({ busy: true, error: null });
 			try {
-				if (workspacesService === void 0) throw new Error(t("project.unavailable"));
-				if (name !== request.title) await workspacesService.rename(request.workspaceId, name);
-				setProjectFolders(request.path, request.folders);
-				closeProjectEdit();
+				if (request.access === "unsupported") {
+					if (workspacesService === void 0) throw new Error(t("project.unavailable"));
+					if (request.remove) await workspacesService.delete(request.workspaceId);
+					else if (name !== request.title) await workspacesService.rename(request.workspaceId, name);
+				} else {
+					const host = sessionMenuRemote;
+					if (typeof host?.saveProjectEdit !== "function") throw new Error(t("project.unavailable"));
+					const { ok, value, message } = await callHost(() => host.saveProjectEdit(request.workspaceId, {
+						name,
+						primary: request.primary,
+						paths: request.paths.filter((path) => path !== request.primary),
+						baselinePaths: request.baselinePaths,
+						tickets: request.tickets.filter((item) => request.paths.includes(item.path)).map((item) => item.ticket),
+						remove: request.remove
+					}));
+					if (!ok || value?.ok !== true) throw new Error(message || value?.error || t("project.unavailable"));
+				}
+				if (projectEditRequest?.id === request.id) closeProjectEdit();
 			} catch (reason) {
-				updateProjectEdit({ busy: false, error: projectErrorText(reason) });
+				if (projectEditRequest?.id === request.id) updateProjectEdit({ busy: false, error: projectErrorText(reason) });
 			}
 		}
 
-		/**
-		 * Append a folder picked from the host's directory picker to the open dialog.
-		 *
-		 * @param t - string function.
-		 */
 		async function addProjectFolder(t) {
 			const request = projectEditRequest;
-			if (request === null || request.busy) return;
-			let chosen = "";
-			try {
-				chosen = await pickDirectory(t);
-			} catch (reason) {
-				updateProjectEdit({ error: projectErrorText(reason) });
-				return;
-			}
+			const host = sessionMenuRemote;
+			if (request === null || request.busy || request.picking || request.remove || !request.canAdd ||
+				typeof host?.pickProjectDirectory !== "function") return;
+			updateProjectEdit({ picking: true, error: null });
+			const { ok, value, message } = await callHost(() => host.pickProjectDirectory(request.workspaceId));
 			const current = projectEditRequest;
-			if (current === null || typeof chosen !== "string" || chosen === "") return;
-			if (samePath(chosen, current.path) || current.folders.some((entry) => samePath(entry, chosen))) {
-				updateProjectEdit({ error: t("project.folderDuplicate") });
+			if (current?.id !== request.id) return;
+			if (!ok || value?.ok !== true || (value.path !== null && (typeof value.path !== "string" || typeof value.ticket !== "string"))) {
+				updateProjectEdit({ picking: false, error: message || value?.error || t("project.accessUnavailable") });
 				return;
 			}
-			updateProjectEdit({ folders: [...current.folders, chosen], error: null });
-		}
-
-		/**
-		 * Make one recorded folder the project's primary folder.
-		 *
-		 * The kernel has no path mutation: a workspace's path is what its sessions are matched against. So this
-		 * registers a workspace for the new path, carries the metadata over (the old folder becomes an extra folder),
-		 * renames the new registration to the project's own name, and only then drops the old one.
-		 * Sessions recorded under the old path stay on disk and reappear under "未分组"/"Ungrouped".
-		 *
-		 * @param t - string function.
-		 * @param path - the folder that becomes primary.
-		 */
-		async function switchProjectPrimary(t, path) {
-			const request = projectEditRequest;
-			if (request === null || request.busy) return;
-			updateProjectEdit({ busy: true, error: null, confirming: null });
-			try {
-				if (workspacesService === void 0) throw new Error(t("project.unavailable"));
-				const taken = workspaceForPath(path);
-				/*
-				 * An older folder that was renamed away can leave an empty duplicate registration behind; adopting it is
-				 * harmless and keeps the project identity. Only a workspace that still owns sessions is a real conflict.
-				 */
-				if (taken !== void 0 && taken.workspaceId !== request.workspaceId && (taken.sessionIds ?? []).length > 0) {
-					throw new Error(t("project.primaryTaken"));
-				}
-				const created = await workspacesService.create({ path });
-				if (created === null || typeof created !== "object" || typeof created.workspaceId !== "string") throw new Error(t("project.unavailable"));
-				const name = request.name.trim() === "" ? request.title : request.name.trim();
-				if (created.workspaceId === request.workspaceId) {
-					/* Same registration: a folder that resolves through a symlink can land on the project it already is. */
-					closeProjectEdit();
-					return;
-				}
-				if (created.workspaceId !== request.workspaceId) {
-					/* The old registration still owns the project name; free it first or the kernel answers workspace/name-conflict. */
-					const holder = workspaceViews().find((view) => view.workspaceId !== created.workspaceId && view.title === name);
-					const freedTitle = holder === void 0 ? void 0 : holder.workspaceId;
-					if (freedTitle !== void 0) await workspacesService.rename(freedTitle, `${name}${t("project.oldTitleSuffix")}`);
-					try {
-						if (name !== "" && name !== created.title) await workspacesService.rename(created.workspaceId, name);
-					} catch (reason) {
-						if (freedTitle !== void 0) await workspacesService.rename(freedTitle, name).catch(() => void 0);
-						throw reason;
-					}
-					const extras = [request.path, ...request.folders].filter((entry) => !samePath(entry, path));
-					setProjectFolders(path, extras);
-					setProjectFolders(request.path, []);
-					await workspacesService.delete(request.workspaceId);
-				}
-				updateProjectEdit({
-					workspaceId: created.workspaceId,
-					path,
-					title: name === "" ? created.title : name,
-					name: name === "" ? created.title : name,
-					folders: projectFolders(path),
-					busy: false
-				});
-			} catch (reason) {
-				updateProjectEdit({ busy: false, confirming: null, error: projectErrorText(reason) });
+			if (value.path === null) {
+				updateProjectEdit({ picking: false });
+				return;
 			}
+			if (current.paths.includes(value.path)) {
+				updateProjectEdit({ picking: false, error: t("project.folderDuplicate") });
+				return;
+			}
+			updateProjectEdit({ picking: false, paths: [...current.paths, value.path],
+				primary: current.primary || value.path,
+				tickets: [...current.tickets.filter((entry) => entry.path !== value.path), { path: value.path, ticket: value.ticket }] });
 		}
 
 		/** Pending confirmation: `{ kind, workspaceId, path, title, count, busy, error }`; null when closed. */
@@ -2115,148 +1974,71 @@ window.__ModuleLoader__.load({
 			}
 		}
 
-		/** One source-folder row: the primary folder carries the badge, every other folder can be promoted, revealed or dropped. */
-		function ProjectFolderRow({ path, primary, busy, confirming, t }) {
-			const parts = path.split(/[\\/]/).filter((part) => part !== "");
-			const name = parts.length === 0 ? path : parts[parts.length - 1];
-			const actions = [];
-			if (confirming) {
-				actions.push(h("span", { key: "ask", className: "dsm-project-confirm-text" }, t("project.primaryConfirm")));
-				actions.push(h("button", {
-					key: "yes",
-					type: "button",
-					className: "dsm-project-link",
-					disabled: busy,
-					onClick: () => void switchProjectPrimary(t, path)
-				}, t("project.primaryConfirmAction")));
-				actions.push(h("button", {
-					key: "no",
-					type: "button",
-					className: "dsm-project-link",
-					disabled: busy,
-					onClick: () => updateProjectEdit({ confirming: null })
-				}, t("project.cancel")));
-			} else {
-				if (primary) actions.push(h("span", { key: "badge", className: "dsm-project-badge" }, t("project.primary")));
-				else actions.push(h("button", {
-					key: "promote",
-					type: "button",
-					className: "dsm-project-link",
-					disabled: busy,
-					onClick: () => updateProjectEdit({ confirming: path })
-				}, t("project.setPrimary")));
-				actions.push(h("button", {
-					key: "reveal",
-					type: "button",
-					className: "dsm-icon-button",
-					"aria-label": t("project.revealFolder"),
-					title: t("project.revealFolder"),
-					disabled: busy,
-					onClick: () => void openPath(path, { t })
-				}, h(primitives.IconBrowseOutlineRegular, { size: 14 })));
-				if (!primary) actions.push(h("button", {
-					key: "drop",
-					type: "button",
-					className: "dsm-icon-button",
-					"aria-label": t("project.removeFolder"),
-					title: t("project.removeFolder"),
-					disabled: busy,
-					onClick: () => {
-						const current = projectEditRequest;
-						if (current === null) return;
-						updateProjectEdit({
-							folders: current.folders.filter((entry) => !samePath(entry, path)),
-							confirming: null
-						});
-					}
-				}, h(primitives.IconCloseFillRegular, { size: 12 })));
-			}
-			return h("div", {
-				key: path,
-				className: "dsm-project-folder",
-				"data-primary": primary ? "true" : void 0
-			}, h("span", { className: "dsm-project-folder-icon", "aria-hidden": "true" }, h(primitives.IconFolderOpenRegular, {
-				size: 14
-			})), h("span", {
-				className: "dsm-project-folder-text"
-			}, h("span", { className: "dsm-project-folder-name" }, name), h("span", {
-				className: "dsm-project-folder-path",
-				title: path
-			}, path)), h("span", { className: "dsm-project-folder-actions" }, actions));
+		function ProjectFolderRow({ path, primary, busy, editable, t }) {
+			const parts = path.split(/[\\/]/).filter(Boolean);
+			const name = parts.at(-1) ?? path;
+			return h("div", { className: "dsm-project-folder", "data-primary": primary ? "true" : void 0 },
+				h("span", { className: "dsm-project-folder-icon", "aria-hidden": "true" }, h(primitives.IconFolderOpenRegular, { size: 14 })),
+				h("span", { className: "dsm-project-folder-text" }, h("span", { className: "dsm-project-folder-name", title: path }, name)),
+				h("span", { className: "dsm-project-folder-actions" },
+					primary ? h("span", { className: "dsm-project-badge" }, t("project.primary")) : h("button", {
+						type: "button", className: "dsm-project-promote", disabled: busy,
+						onClick: () => updateProjectEdit({ primary: path, error: null })
+					}, t("project.setPrimary")),
+					editable && h("button", {
+						type: "button", className: "dsm-icon-button", disabled: busy,
+						"aria-label": t("project.removeFolder"), title: t("project.removeFolder"),
+						onClick: () => {
+							const current = projectEditRequest;
+							if (current === null) return;
+							const paths = current.paths.filter((entry) => entry !== path);
+							updateProjectEdit({ paths, primary: current.primary === path ? paths[0] ?? "" : current.primary, error: null });
+						}
+					}, h(primitives.IconCloseFillRegular, { size: 12 }))));
 		}
 
-		/** The edit dialog body. */
 		function ProjectEditForm({ request, t }) {
-			const busy = request.busy;
-			const canSave = !busy && request.name.trim() !== "";
-			const close = () => {
-				if (!busy) closeProjectEdit();
-			};
-			const rows = [h(ProjectFolderRow, {
-				key: `primary:${request.path}`,
-				path: request.path,
-				primary: true,
-				busy,
-				confirming: false,
-				t
-			})];
-			for (const folder of request.folders) {
-				rows.push(h(ProjectFolderRow, {
-					key: `folder:${folder}`,
-					path: folder,
-					primary: false,
-					busy,
-					confirming: request.confirming === folder,
-					t
-				}));
-			}
+			const busy = request.busy || request.picking;
+			const ready = request.access === "ready" || request.access === "unsupported";
+			const editable = request.access === "ready";
+			const canSave = ready && !busy && (request.remove || (request.name.trim() !== "" && Boolean(request.primary)));
+			const close = () => { if (!request.busy) closeProjectEdit(); };
+			const rows = request.paths.map((path) => h(ProjectFolderRow, {
+				key: path, path, primary: path === request.primary, busy: busy || request.remove, editable, t
+			}));
 			rows.push(h("button", {
-				key: "add",
-				type: "button",
-				className: "dsm-project-add",
-				disabled: busy,
+				key: "add", type: "button", className: "dsm-project-add",
+				disabled: busy || request.remove || request.access === "loading" || !request.canAdd,
+				title: t(request.canAdd ? "project.accessAddTitle" : "project.accessUnavailable"),
 				onClick: () => void addProjectFolder(t)
-			}, h(primitives.IconPlusOutlineRegular, { size: 14 }), h("span", null, t("project.addFolder"))));
+			}, h(primitives.IconPlusOutlineRegular, { size: 14 }), h("span", null, t("project.accessAdd"))));
 			return h(primitives.Modal, {
 				open: true,
 				onClose: close,
 				closeLabel: t("close"),
 				title: t("project.editTitle"),
-				description: t("project.editDesc"),
 				className: "dsm-project-modal",
-				footer: h(Fragment, null, h(primitives.Button, {
-					variant: "outline",
-					disabled: busy,
-					onClick: close
-				}, t("project.cancel")), h(primitives.Button, {
-					variant: "outline",
-					disabled: !canSave,
-					onClick: () => void saveProjectEdit(t)
-				}, busy ? t("project.saving") : t("project.save"))),
-				children: [h("label", {
-					className: "dsm-project-field",
-					key: "name"
-				}, h("span", { className: "dsm-project-label" }, t("project.name")), h("input", {
-					className: "dsm-project-input",
-					value: request.name,
-					maxLength: 120,
-					spellCheck: false,
-					disabled: busy,
-					"aria-label": t("project.name"),
-					onChange: (event) => updateProjectEdit({ name: event.target.value })
-				})), h("div", {
-					className: "dsm-project-field",
-					key: "folders"
-				}, h("span", { className: "dsm-project-label" }, t("project.folders")), h("div", {
-					className: "dsm-project-folder-list"
-				}, rows)), h("div", {
-					className: "dsm-project-hint",
-					key: "hint"
-				}, t("project.folderHint")), request.error !== null && h("div", {
-					className: "dsm-error-text",
-					role: "alert",
-					key: "error"
-				}, t("project.failedWith", { message: request.error }))]
+				footer: h(Fragment, null,
+					h(primitives.Button, {
+						variant: "ghost", className: "dsm-project-remove-local", disabled: busy || !ready,
+						"aria-pressed": request.remove,
+						onClick: () => updateProjectEdit({ remove: !request.remove, error: null })
+					}, t(request.remove ? "project.keepLocal" : "project.removeLocal")),
+					h(primitives.Button, { variant: "ghost", disabled: request.busy, onClick: close }, t("project.cancel")),
+					h(primitives.Button, { variant: "primary", disabled: !canSave, onClick: () => void saveProjectEdit(t) },
+						t(request.busy ? "project.saving" : "project.save"))),
+				children: [h("label", { className: "dsm-project-name-field", key: "name" },
+					h("span", { className: "dsm-project-name-icon", "aria-hidden": "true" }, h(primitives.IconFolderOpenRegular, { size: 14 })),
+					h("input", {
+						className: "dsm-project-input", value: request.name, maxLength: 120, spellCheck: false,
+						disabled: busy || request.remove, "aria-label": t("project.name"),
+						onChange: (event) => updateProjectEdit({ name: event.target.value })
+					})), h("div", { className: "dsm-project-field", key: "folders" },
+					h("span", { className: "dsm-project-label" }, t("project.folders")),
+					h("div", { className: "dsm-project-folder-list", "aria-busy": request.access === "loading" }, rows)),
+					request.error !== null && h("div", {
+						className: "dsm-error-text", role: "alert", key: "error"
+					}, t("project.failedWith", { message: request.error }))]
 			});
 		}
 
@@ -2844,6 +2626,15 @@ window.__ModuleLoader__.load({
 			return { mode: "strict", typeSymbol, create: () => schema, schema };
 		}
 
+		function projectAccessDescriptor(method, names) {
+			const id = `${PKG}#${REMOTE_NS}/${method}`;
+			return {
+				id, service: REMOTE_NS, namespace: REMOTE_NS, method, invocation: { kind: "direct" },
+				parameters: names.map((name) => ({ name, wire: name, source: "json", codec: strictCodec(`${id}:param:${name}`) })),
+				result: strictCodec(`${id}:result`)
+			};
+		}
+
 		const REMOTE_CONTRIBUTION = {
 			package: PKG,
 			descriptors: [{
@@ -2943,7 +2734,9 @@ window.__ModuleLoader__.load({
 					codec: strictCodec(`${PKG}#${REMOTE_NS}/relinkSessions:param:targetPath`)
 				}],
 				result: strictCodec(`${PKG}#${REMOTE_NS}/relinkSessions:result`)
-			}]
+			}, projectAccessDescriptor("projectDirectoryAccess", ["workspaceId"]),
+			projectAccessDescriptor("pickProjectDirectory", ["workspaceId"]),
+			projectAccessDescriptor("saveProjectEdit", ["workspaceId", "edit"])]
 		};
 
 		/** Incremented on every Remote mount and unmount: used to drop late mount results instead of writing back a stale handle. */
