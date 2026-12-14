@@ -4,11 +4,7 @@
 
 # dsh-session-menu
 
-Extends the DSH (DeepSeek Harness) sidebar session menu with copy working directory, reveal in Finder or File
-Explorer, open with another app, and permanent delete; a hover card showing the working directory and last error;
-one-click and bulk delete for archived sessions; and a project menu that adds several folders to one project and
-lets any of them be the primary folder, archives all its sessions, or removes the project. Sessions stranded in
-Ungrouped can be relinked, and one local session can edit files in every authorized folder.
+Extends the DSH (DeepSeek Harness) sidebar session menu so you can copy the working directory, reveal it in Finder or File Explorer, open it with another app, or permanently delete the session. Hover over a session to see its working directory and last error, or delete archived sessions individually or in bulk. Add multiple folders to a project, choose any of them as the primary folder, archive all sessions in the project, or remove the project. You can also relink ungrouped sessions and edit files across authorized folders from one local session.
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
@@ -16,36 +12,94 @@ Ungrouped can be relinked, and one local session can edit files in every authori
 
 **English** | [简体中文](README.md) | [繁體中文](README.zh-TW.md)
 
+[Interface](#interface) · [Install](#install) · [Uninstall](#uninstall) · [Configuration](#configuration)
+
 </div>
 
-![Session menu](https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/02-menu.zh.png)
+## Interface
 
-- **Copy working directory** puts the session's working directory on the clipboard.
-- **Show in Finder** reveals it in the file manager; File Explorer on Windows.
-- **Open with another app** lists installed IDEs, editors and terminals (VS Code, Cursor, iTerm2, Warp, Xcode, …) and opens the folder there.
-- **Delete session** removes the log and its child sessions after confirmation.
-- **Delete all archived sessions** clears them from the archived view.
-- **Hover card** shows the working directory and last error; the error copies its full text.
-- **Project menu** edits a project's folders, archives all its sessions, or removes the project.
-- **Relink** moves sessions stranded in Ungrouped back to a project.
+<table width="100%">
+  <tr>
+    <th width="50%">Session context menu</th>
+    <th width="50%">Settings panel</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/11-menu-comparison.en.png" width="400" alt="Native DSH menu on the left and Session Menu enabled on the right"></td>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/08-settings.en.png" width="400" alt="Session Menu settings panel"></td>
+  </tr>
+  <tr>
+    <th>Hover card</th>
+    <th>Single and bulk delete</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/05-hover.en.png" width="400" alt="Session hover cards"></td>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/06-bulk.en.png" width="400" alt="Delete controls for archived sessions"></td>
+  </tr>
+  <tr>
+    <th>Permanent delete confirmation</th>
+    <th>Archived session actions</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/03-delete.en.png" width="400" alt="Permanent delete confirmation dialog"></td>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/04-row.en.png" width="400" alt="Actions on an archived session row"></td>
+  </tr>
+  <tr>
+    <th>Edit project</th>
+    <th>Plugins page</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/09-project-folders.en.png" width="400" alt="Edit project dialog with a primary folder and additional folders"></td>
+    <td align="center" valign="top"><img src="https://raw.githubusercontent.com/big-head-pigeon/dsh-session-menu/main/assets/10-installed-plugin.en.png" width="400" alt="Session Menu on the Installed plugins page"></td>
+  </tr>
+</table>
 
 ## Install
 
-In DSH open **Plugins → Add plugin**, search for `dsh-session-menu`, install, then restart DSH.
+All three methods install `dsh-session-menu` from npm.
 
-Or from a terminal:
+### From the DSH app (recommended)
+
+1. Open **Plugins** in the DSH sidebar.
+2. Click **Add plugin** in the upper right.
+3. Enter `dsh-session-menu` and click **Install**.
+4. **Restart DSH.**
+
+### Ask an agent
+
+Send this to an agent in DSH.
+
+```text
+Install dsh-session-menu using the plugin manager, then remind me to restart DSH.
+```
+
+### From a terminal
 
 ```sh
 dsh plugin --profile desktop add dsh-session-menu
 ```
 
-Replace `desktop` with your profile name (a directory under `~/.dsh/profiles`).
+Replace `desktop` with your DSH profile name. Profiles are listed in `~/.dsh/profiles`. **Restart DSH** after installing.
 
-## Platform
+## Uninstall
 
-macOS and Windows 10/11 are tested; Linux is not. Reveal uses `open -R` on macOS and `explorer /select,` on Windows,
-and the wording follows the host platform. The **Open with another app** list can be replaced with `config.applications`
-in the profile's `cordis.patch.yml`.
+In **Settings → Plugins → Installed**, click the trash icon next to `dsh-session-menu` and confirm.
+
+## Configuration
+
+To customize **Open with another app**, add the following to your profile's `cordis.patch.yml`.
+
+```yaml
+config:
+  applications:
+    - kind: editor
+      paths:
+        - /Applications/Visual Studio Code.app
+    - kind: terminal
+      paths:
+        - /System/Applications/Utilities/Terminal.app
+```
+
+Each entry uses the **first path that exists**. The `config` block replaces the whole configuration. Restart DSH to apply the change.
 
 ## License
 
