@@ -4,11 +4,15 @@
 
 # dsh-session-menu
 
-Extends the DSH (DeepSeek Harness) sidebar session menu so you can copy the working directory, reveal it in Finder or File Explorer, open it with another app, or permanently delete the session. Hover over a session to see its working directory and last error, or delete archived sessions individually or in bulk. Add multiple folders to a project, choose any of them as the primary folder, archive all sessions in the project, or remove the project. You can also relink ungrouped sessions and edit files across authorized folders from one local session.
+Extends the DSH (DeepSeek Harness) sidebar session menu so you can copy the working directory, reveal it in Finder or File Explorer, open it with another app, or permanently delete the session. Hover over a session to see its working directory and last error, or delete archived sessions individually or in bulk. In the sidebar, **Add workspace** opens **Create project**, where you can choose one or more source folders and set the primary folder. Removing a project asks for confirmation and keeps local files and session history intact.
+
+Right-click a session, hover over **Move to project**, and select the destination. DSH 0.4 supports moving between projects as well as moving an ungrouped session into a project. The move changes sidebar membership, not the working directory or log. Use the link button next to **Ungrouped** to move ungrouped sessions in bulk.
+
+In the supported DSH 0.4 interface, the sidebar's **New session** starts without selecting a project. The conversation appears under **Ungrouped** unless you pick a project. Use **Choose project** to switch or select **Work without a project**. The ＋ button on a project row still starts a conversation in that project.
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.2.0%2B%20%7C%200.3.x-%234D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.2.0%2B%20%7C%200.3.x%20%7C%200.4-%234D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 
 **English** | [简体中文](README.md) | [繁體中文](README.zh-TW.md)
 

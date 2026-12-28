@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-menu",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "type": "module",
   "description": "Session context menu for the DeepSeek Harness sidebar: several folders per project with a selectable primary, permanent delete, reveal, open with another app, and a hover card.",
   "keywords": [
@@ -33,6 +33,7 @@
     "client.js",
     "cordis.patch.yml",
     "icon.svg",
+    "detail",
     "locale"
   ],
   "dsh": {
@@ -47,7 +48,7 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.4",
-    "@deepseek-ai/dsh-typert-protocol": ">=0.2.0-rc.2 <0.2.1-rc.0 || >=0.2.1-rc.1 <0.2.2-rc.0 || >=0.2.2-rc.0 <0.3.0-0 || >=0.3.0-0",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.2.0-rc.2 <0.2.1-rc.0 || >=0.2.1-rc.1 <0.2.2-rc.0 || >=0.2.2-rc.0 <0.3.0-0 || >=0.3.0-0 || >=0.4.0-rc.1",
     "react": "^18.2.0 || ^19.0.0"
   }
 }

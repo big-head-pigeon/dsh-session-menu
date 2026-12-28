@@ -344,6 +344,7 @@ console.log(`  symbols: ${slotUses.length} slots, ${primitiveUses.length} primit
  */
 const OPTIONAL_SLOTS = new Map([
 	["settings.section.icon", "0.2.2 才声明；旧内核里回调不执行，设置行保持内置齿轮"],
+	["contextMenu.icon", "仅给原生右键菜单补图标；不声明此插槽的内核不执行注入"],
 ]);
 /** 每个可选插槽在至少一个内核里存在过没有 —— 防止把拼错的键名当成「可选」蒙混过去。 */
 const optionalSeen = new Map([...OPTIONAL_SLOTS.keys()].map((slot) => [slot, false]));

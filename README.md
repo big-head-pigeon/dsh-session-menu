@@ -4,11 +4,15 @@
 
 # dsh-session-menu
 
-给 DSH（DeepSeek Harness）侧边栏的会话右键菜单补上复制工作目录、在访达或资源管理器中显示、用其他应用打开和永久删除会话，悬浮卡可查看工作目录和上次报错，归档会话可单条或批量删除，项目菜单支持为一个项目添加多个文件夹并任选一个设为主文件夹，也支持全部归档和移除项目，未分组会话可接回项目，同一个本机会话也能修改多个已授权目录里的文件。
+给 DSH（DeepSeek Harness）侧边栏的会话右键菜单补上复制工作目录、在访达或资源管理器中显示、用其他应用打开和永久删除会话。悬浮卡可查看工作目录和上次报错，归档会话可单条或批量删除。项目可以包含多个已授权的源文件夹，其中任一可设为主文件夹；侧边栏的「添加工作区」打开「创建项目」弹窗，移除项目则先确认，不删除本地文件或会话记录。
+
+右键会话，悬浮「移至项目」，选择目标项目即可直接移动。DSH 0.4 支持项目之间转移，也支持把未分组会话归类；移动只调整侧栏归属，不更改原工作目录或会话日志。「未分组」右侧的链条按钮可批量归类。
+
+在支持此功能的 DSH 0.4 界面中，侧栏「新会话」默认不选项目，可以直接输入，并归在「未分组」。也可通过「选择项目」切换项目或选「不在项目中工作」；项目行右侧的 ＋ 仍会在该项目中打开新会话。
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.2.0%2B%20%7C%200.3.x-%234D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.2.0%2B%20%7C%200.3.x%20%7C%200.4-%234D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 
 [English](README.en.md) | **简体中文** | [繁體中文](README.zh-TW.md)
 

@@ -132,9 +132,15 @@ await check("手写的 Remote 标记被真协议读成 direct 端点", async () 
 		{ method: "openWorkspaceWith", invocation: { kind: "direct" } },
 		{ method: "revealPath", invocation: { kind: "direct" } },
 		{ method: "relinkSessions", invocation: { kind: "direct" } },
+		{ method: "moveToProject", invocation: { kind: "direct" } },
+		{ method: "transferSessionToProject", invocation: { kind: "direct" } },
 		{ method: "projectDirectoryAccess", invocation: { kind: "direct" } },
 		{ method: "pickProjectDirectory", invocation: { kind: "direct" } },
-		{ method: "saveProjectEdit", invocation: { kind: "direct" } }
+		{ method: "saveProjectEdit", invocation: { kind: "direct" } },
+		{ method: "projectCreateAccess", invocation: { kind: "direct" } },
+		{ method: "pickProjectCreateDirectory", invocation: { kind: "direct" } },
+		{ method: "createProject", invocation: { kind: "direct" } },
+		{ method: "prepareUngroupedDirectory", invocation: { kind: "direct" } }
 	]);
 });
 
@@ -144,6 +150,7 @@ await check("真实调用走通（幂等 + 空 id 拦截）", async () => {
 	assert.deepEqual(await raw.deleteSession(""), { ok: false, removed: false, code: "session-id-required", error: "session id is required" });
 	assert.deepEqual(await raw.deleteSessions(["sid"]), { ok: true, deleted: 0, failed: 0, error: "" });
 	assert.deepEqual(await raw.deleteSessions(undefined), { ok: false, deleted: 0, failed: 0, code: "session-ids-required", error: "session ids are required" });
+	assert.equal((await raw.prepareUngroupedDirectory()).code, "not-authorized");
 });
 
 /* 「在访达中显示」：只跑拒绝分支，绝不真的弹 Finder。 */

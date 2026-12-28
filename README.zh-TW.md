@@ -4,11 +4,15 @@
 
 # dsh-session-menu
 
-這個外掛在 DSH（DeepSeek Harness）側邊欄的會話右鍵選單中加入複製工作目錄、在 Finder 或檔案總管中顯示、以其他應用程式開啟，以及永久刪除會話。懸浮資訊卡可顯示工作目錄和上次錯誤，已封存的會話可逐筆或批次刪除。專案選單支援加入多個資料夾並指定其中任一個為主要資料夾，也能封存專案內的所有會話或移除專案。未分組的會話可以重新連結到專案，同一個本機會話也能修改多個已授權資料夾中的檔案。
+這個外掛在 DSH（DeepSeek Harness）側邊欄的會話右鍵選單中加入複製工作目錄、在 Finder 或檔案總管中顯示、以其他應用程式開啟，以及永久刪除會話。懸浮資訊卡可顯示工作目錄和上次錯誤，已封存的會話可逐筆或批次刪除。從側邊欄「新增工作區」開啟「建立專案」，可加入多個來源資料夾並指定主要資料夾。移除專案前會先確認，不會刪除本機檔案或會話記錄。
+
+在會話上按右鍵，將滑鼠移到「移至專案」，選擇目標即可移動。DSH 0.4 支援跨專案移動以及將未分組的會話歸類；這只會變更側邊欄的專案歸屬，不會更動會話的工作目錄或記錄。「未分組」右側的連結按鈕可批次歸類。
+
+在支援此功能的 DSH 0.4 介面中，側邊欄的「新會話」預設不選專案，可以直接輸入，會話會放在「未分組」。從「選擇專案」可切換專案或選「不在專案中工作」；專案列右側的 ＋ 仍會在該專案中開始會話。
 
 [![npm](https://img.shields.io/npm/v/dsh-session-menu?label=npm&color=%234D6BFE)](https://www.npmjs.com/package/dsh-session-menu)
 [![license](https://img.shields.io/badge/license-MIT-%234D6BFE)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.2.0%2B%20%7C%200.3.x-%234D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.2.0%2B%20%7C%200.3.x%20%7C%200.4-%234D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
 
 [English](README.en.md) | [简体中文](README.md) | **繁體中文**
 

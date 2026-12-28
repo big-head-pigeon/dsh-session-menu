@@ -306,6 +306,7 @@ let headerPresent = true;
 
 globalThis.document = {
 	createElement: (tag) => new FakeNode(tag),
+	createElementNS: (namespaceURI, tag) => Object.assign(new FakeNode(tag), { namespaceURI }),
 	head: new FakeNode("head"),
 	body: new FakeNode("body"),
 	querySelector: (selector) => {
@@ -346,9 +347,22 @@ globalThis.requestAnimationFrame = (callback) => {
 	return 0;
 };
 globalThis.cancelAnimationFrame = () => {};
+const windowListeners = new Map();
+/** Fire every window-level listener registered for a type. */
+const emitWindow = (type, event) => {
+	for (const listener of [...(windowListeners.get(type) ?? [])]) listener(event);
+};
 globalThis.window = {
-	addEventListener() {},
-	removeEventListener() {},
+	addEventListener(type, listener) {
+		const list = windowListeners.get(type) ?? [];
+		if (!list.includes(listener)) list.push(listener);
+		windowListeners.set(type, list);
+	},
+	removeEventListener(type, listener) {
+		const list = windowListeners.get(type);
+		if (list === void 0) return;
+		windowListeners.set(type, list.filter((entry) => entry !== listener));
+	},
 	__ModuleLoader__: {
 		load(spec) {
 			globalThis.window.__loaded = spec;
@@ -405,7 +419,7 @@ const workspacesListeners = new Set();
 const publishWorkspaces = () => {
 	for (const listener of [...workspacesListeners]) listener();
 };
-const calls = { mounted: 0, deleted: [], bulkDeleted: [], openedWith: [], clearedMain: 0, revealed: [], workspace: { created: [], renamed: [], deleted: [], archived: [] }, relink: [] };
+const calls = { mounted: 0, deleted: [], bulkDeleted: [], openedWith: [], clearedMain: 0, revealed: [], workspace: { created: [], renamed: [], deleted: [], archived: [] }, relink: [], createPicked: 0, createdProjects: [] };
 /** 项目操作用到的失败注入：null 表示照常成功。 */
 let workspaceCreateFailure = null;
 /* 让 create 返回一条已经存在的登记，模拟「选中的文件夹其实就是当前项目」。 */
@@ -424,10 +438,13 @@ let deleteFailure = null;
 /** 宿主 reveal 的失败注入：null 表示照常成功。 */
 let revealFailure = null;
 /** 目录选择器：`null` 表示用户在面板里按了取消。 */
-let directoryPickerValue = "/Users/leon/Documents/导出";
-let directoryPickerFailure = null;
+/** Create-project picker/result overrides (null result means the user cancelled the native chooser). */
+let createPickPaths = [];
+let createAccessResult = { ok: true, canAdd: true };
+let createProjectFailure = null;
 /** 模拟真实 cordis 的 dotted key 解析：`remote.sessionMenu` 只有 $mount 之后才存在。 */
 let namespaceMounted = false;
+let ungroupedDirectoryResult = { ok: true, value: { ok: true, path: "/dsh-state/session-menu-ungrouped/session-test" } };
 /** 挂载时插件交进来的 contribution —— 用来核对 descriptor 与宿主方法是否逐字对齐。 */
 let mountContribution = null;
 
@@ -458,7 +475,18 @@ const enforceRemoteArity = () => {
 		arityCheckedMethods.add(descriptor.method);
 	}
 };
+const moveProviders = new Set();
+const notices = [];
+const transferCalls = [];
+let transferResult = { ok: true, value: { ok: true, linked: 1 } };
 const services = {
+	contextMenus: {
+		register: (provider) => {
+			moveProviders.add(provider);
+			return () => moveProviders.delete(provider);
+		},
+		notify: (text, success = false) => notices.push({ text, success })
+	},
 	sessions: {
 		list: {
 			getSnapshot: () => sessionsSnapshot,
@@ -546,20 +574,28 @@ const services = {
 			projectDirectoryAccess: async (workspaceId) => directoryAccessRemote("list", workspaceId),
 			pickProjectDirectory: async (workspaceId) => directoryAccessRemote("pick", workspaceId),
 			saveProjectEdit: async (workspaceId, edit) => directoryAccessRemote("save", workspaceId, edit),
-			relinkSessions: async (sessionIds, targetPath) => {
-				calls.relink.push({ sessionIds: [...sessionIds], targetPath });
+			projectCreateAccess: async () => ({ ok: true, value: createAccessResult }),
+			pickProjectCreateDirectory: async () => {
+				calls.createPicked += 1;
+				const next = createPickPaths.shift();
+				if (next === void 0) return { ok: true, value: { ok: true, path: null, ticket: null } };
+				return { ok: true, value: { ok: true, path: next.path, ticket: next.ticket } };
+			},
+			createProject: async (name, edit) => {
+				calls.createdProjects.push({ name, edit });
+				if (createProjectFailure !== null) return createProjectFailure;
+				return { ok: true, value: { ok: true, workspaceId: "w-new" } };
+			},
+			prepareUngroupedDirectory: async () => ungroupedDirectoryResult,
+			relinkSessions: async (_sessionIds, _targetPath) => { throw new Error("Do not move by path"); },
+			moveToProject: async (sessionIds, workspaceId) => {
+				calls.relink.push({ sessionIds: [...sessionIds], workspaceId });
 				if (relinkFailure !== null) return relinkFailure;
 				return { ok: true, value: { ok: true, linked: sessionIds.length, skipped: 0, failed: 0, details: [], error: "" } };
-			}
-		},
-		/**
-		 * 内核的原生目录选择器（`ctx.remote.directoryPicker`）：真实现会弹系统面板并返回绝对路径，
-		 * 取消时返回 null。这里只回答「用户选了什么」。
-		 */
-		directoryPicker: {
-			pick: async () => {
-				if (directoryPickerFailure !== null) return directoryPickerFailure;
-				return { ok: true, value: directoryPickerValue };
+			},
+			transferSessionToProject: async (sessionId, sourceWorkspaceId, workspaceId) => {
+				transferCalls.push([sessionId, sourceWorkspaceId, workspaceId]);
+				return transferResult;
 			}
 		}
 	}
@@ -634,8 +670,9 @@ const menuProps = { sessionId: "s1", displayTitle: "会话一", t, useMenuOpenSt
 
 console.log("# 2. 注册表");
 await check("插槽 / id / order 与设计一致", async () => {
-	const table = registrations.map((entry) => `${entry.name}#${entry.id}@${entry.order}`).sort();
+	const table = registrations.map((entry) => `${entry.name}#${entry.id ?? entry.key}@${entry.order}`).sort();
 	assert.deepEqual(table, [
+		"contextMenu.icon#session-menu.project@undefined",
 		"settings.section#session-menu@30",
 		"settings.section.icon#session-menu@30",
 		"shell.overlay#session-menu-delete-dialog@60",
@@ -711,14 +748,16 @@ await check("设置面板文案就是定好的那张表：六项开关各一条�
 		assert.equal(en[dropped], void 0, `${dropped} 不该再留在英文包里`);
 	}
 });
-await check("effect 覆盖样式 / 文案 / 服务 / remote / 标题行按钮 / 项目菜单 / 重链按钮", async () => {
+await check("effect 覆盖样式 / 文案 / 服务 / remote / 标题行按钮 / 项目菜单 / 创建项目 / 重链按钮", async () => {
 	assert.deepEqual(effects, [
 		`${PKG}: style`,
 		`${PKG}: dictionaries`,
 		`${PKG}: lists`,
 		`${PKG}: remote`,
+		`${PKG}: move menu`,
 		`${PKG}: header button`,
 		`${PKG}: project menu`,
+		`${PKG}: create project`,
 		`${PKG}: relink button`
 	]);
 	assert.equal(calls.mounted, 1);
@@ -867,6 +906,21 @@ await check("用开发者工具打开：列出宿主探测到的 IDE / 终端，
 		calls.openedWith.length = 0;
 	}
 });
+await check("macOS 上同名的 Explorer.app 不套用 Windows 资源管理器文案", async () => {
+	developerApplications = [
+		{ id: "/Applications/Explorer.app", name: "Explorer", kind: "fileManager", icon: "" }
+	];
+	try {
+		render("session-menu-open-with", submenuProps);
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		const { items } = openSubmenu("session-menu-open-with");
+		assert.deepEqual(items.map((item) => item.props.children), [
+			'menu.openWith|{"name":"Explorer"}'
+		]);
+	} finally {
+		developerApplications = [];
+	}
+});
 await check("悬浮卡补充工作目录 / 报错", async () => {
 	const idle = render("session-menu-hover-info", { sessionId: "s1", t });
 	const idleLines = idle.props.children;
@@ -941,6 +995,45 @@ await check("删掉主视图那个会话时把主视图归位（非主视图不�
 	rows.s1.retainedBy = { mainView: 0 };
 });
 
+await check("单条删除完成后以当前引用为准：不清掉新会话，列表已移除旧行也能清理旧视图", async () => {
+	const original = Symbol.for("cordis.original");
+	const navigation = { mainReference: { sessionId: "s1" } };
+	services.uiWorkspace[original] = navigation;
+	const before = calls.clearedMain;
+	const confirm = () => {
+		clickDelete();
+		const host = render("session-menu-delete-dialog", { t });
+		renderComponent(host.type, host.props).props.footer.props.children[1].props.onClick();
+	};
+	try {
+		let finish;
+		deleteFailure = new Promise(resolve => { finish = resolve; });
+		confirm();
+		assert.equal(calls.deleted.at(-1), "s1");
+		navigation.mainReference = { sessionId: "s2" };
+		finish({ ok: true, value: { ok: true, removed: true } });
+		await new Promise(resolve => setTimeout(resolve, 5));
+		assert.equal(calls.clearedMain, before);
+		assert.equal(render("session-menu-delete-dialog", { t }), null);
+
+		navigation.mainReference = { sessionId: "s1" };
+		deleteFailure = { ok: true, value: { ok: true, removed: false } };
+		confirm();
+		await new Promise(resolve => setTimeout(resolve, 5));
+		assert.equal(calls.clearedMain, before);
+
+		assert.equal(rows.s1.retainedBy.mainView, 0);
+		deleteFailure = null;
+		confirm();
+		await new Promise(resolve => setTimeout(resolve, 5));
+		assert.equal(calls.clearedMain, before + 1);
+		assert.equal(render("session-menu-delete-dialog", { t }), null);
+	} finally {
+		deleteFailure = null;
+		delete services.uiWorkspace[original];
+	}
+});
+
 await check("删除失败（宿主内层 ok:false）时留在弹窗里报错，不静默关掉", async () => {
 	deleteFailure = { ok: true, value: { ok: false, removed: false, code: "session-id-required", error: "session id is required" } };
 	clickDelete();
@@ -975,6 +1068,30 @@ await check("删不掉磁盘目录（remove-failed）时同样留在弹窗里，
 	retry.props.onClick();
 	await new Promise((resolve) => setTimeout(resolve, 5));
 	assert.equal(render("session-menu-delete-dialog", { t }), null, "重试成功后弹窗应关闭");
+});
+
+await check("原生删除失败显示对应原因，保持弹窗且允许重试", async () => {
+	for (const [code, key] of [
+		["delete-busy", "host.deleteBusy"],
+		["delete-stop-timeout", "host.deleteStopTimeout"],
+		["delete-unsupported", "host.deleteUnsupported"],
+		["delete-native-failed", "host.deleteNativeFailed"]
+	]) {
+		deleteFailure = { ok: true, value: { ok: false, removed: false, code, error: "Host diagnostic detail" } };
+		clickDelete();
+		const host = render("session-menu-delete-dialog", { t });
+		const form = renderComponent(host.type, host.props);
+		form.props.footer.props.children[1].props.onClick();
+		await new Promise(resolve => setTimeout(resolve, 5));
+		assert.notEqual(render("session-menu-delete-dialog", { t }), null, code);
+		const after = renderComponent(host.type, host.props);
+		assert.equal(after.props.children[2].props.children, `delete.failedWith|${JSON.stringify({ message: key })}`, code);
+		assert.equal(after.props.footer.props.children[1].props.disabled, false, code);
+		deleteFailure = null;
+		after.props.footer.props.children[1].props.onClick();
+		await new Promise(resolve => setTimeout(resolve, 5));
+		assert.equal(render("session-menu-delete-dialog", { t }), null, code);
+	}
 });
 
 await check("债 5：子会话没删干净时报出数量，弹窗不静默关掉（父会话已经没了）", async () => {
@@ -1079,23 +1196,58 @@ await check("点「全部删除」→ 调宿主 deleteSessions → 关弹窗", a
 	assert.deepEqual(calls.bulkDeleted, [["s1"]]);
 	assert.equal(render("session-menu-delete-dialog", { t }), null, "批量删除成功后弹窗应关闭");
 });
-await check("批量部分失败时报出「已删除 x 个，y 个失败」，并把弹窗留着", async () => {
-	setArchivedView(["s1"], ["s1"]);
-	headerButton().emit("click", { stopPropagation: () => {} });
-	deleteFailure = { ok: true, value: { ok: true, deleted: 1, failed: 1, error: "1 session(s) could not be deleted" } };
-	const host = render("session-menu-delete-dialog", { t });
-	const form = renderComponent(host.type, host.props);
-	const [, confirmButton] = form.props.footer.props.children;
-	confirmButton.props.onClick();
-	await new Promise((resolve) => setTimeout(resolve, 5));
-	assert.ok(render("session-menu-delete-dialog", { t }) !== null, "部分失败时弹窗应留着报数");
-	const after = renderComponent(host.type, host.props);
-	assert.equal(after.props.children[1].props.children, 'delete.archivedPartial|{"done":1,"failed":1}');
-	deleteFailure = null;
-	const [, retry] = after.props.footer.props.children;
-	retry.props.onClick();
-	await new Promise((resolve) => setTimeout(resolve, 5));
-	assert.equal(render("session-menu-delete-dialog", { t }), null);
+await check("批量部分失败保持弹窗，只清理宿主确认已移除的当前会话；旧宿主仅返回计数时不猜", async () => {
+	setArchivedView(["s1", "s2"], ["s1", "s2"]);
+	rows.s1.retainedBy = { mainView: 1 };
+	const before = calls.clearedMain;
+	try {
+		headerButton().emit("click", { stopPropagation: () => {} });
+		const host = render("session-menu-delete-dialog", { t });
+		const confirm = () => renderComponent(host.type, host.props).props.footer.props.children[1].props.onClick();
+		deleteFailure = { ok: true, value: { ok: false, deleted: 1, failed: 1, removedIds: ["s2"], code: "batch-failed" } };
+		confirm();
+		await new Promise(resolve => setTimeout(resolve, 5));
+		assert.notEqual(render("session-menu-delete-dialog", { t }), null);
+		assert.equal(renderComponent(host.type, host.props).props.children[1].props.children, 'delete.archivedPartial|{"done":1,"failed":1}');
+		assert.equal(calls.clearedMain, before);
+
+		deleteFailure = { ok: true, value: { ok: false, deleted: 1, failed: 1, removedIds: ["s1"], code: "batch-failed" } };
+		confirm();
+		await new Promise(resolve => setTimeout(resolve, 5));
+		assert.notEqual(render("session-menu-delete-dialog", { t }), null);
+		assert.equal(calls.clearedMain, before + 1);
+
+		deleteFailure = { ok: true, value: { ok: true, deleted: 1, failed: 0 } };
+		confirm();
+		await new Promise(resolve => setTimeout(resolve, 5));
+		assert.equal(render("session-menu-delete-dialog", { t }), null);
+		assert.equal(calls.clearedMain, before + 1);
+	} finally {
+		rows.s1.retainedBy = { mainView: 0 };
+		deleteFailure = null;
+		setArchivedView(["s1"], ["s1"]);
+	}
+});
+
+await check("超过 500 条归档会话时显示限制，不向旧宿主提交可能被截断的批量删除", async () => {
+	const ids = Array.from({ length: 501 }, (_, index) => `s${index + 1}`);
+	setArchivedView(ids, ["s1"]);
+	const before = calls.bulkDeleted.length;
+	try {
+		headerButton().emit("click", { stopPropagation: () => {} });
+		const host = render("session-menu-delete-dialog", { t });
+		const form = renderComponent(host.type, host.props);
+		const [cancel, confirm] = form.props.footer.props.children;
+		assert.equal(form.props.children[2].props.children, 'delete.failedWith|{"message":"host.deleteBatchLimit"}');
+		assert.equal(confirm.props.disabled, true);
+		confirm.props.onClick();
+		await new Promise(resolve => setTimeout(resolve, 5));
+		assert.equal(calls.bulkDeleted.length, before);
+		cancel.props.onClick();
+		assert.equal(render("session-menu-delete-dialog", { t }), null);
+	} finally {
+		setArchivedView(["s1"], ["s1"]);
+	}
 });
 await check("归档行的右键菜单里也有批量删除项，未归档行没有", async () => {
 	const item = render("session-menu-delete-archived", menuProps);
@@ -1274,7 +1426,7 @@ let instanceSeq = 0;
  * @param fail - true 时存储读写都抛错。
  * @returns 隔离实例的注册表、渲染器与卸载函数。
  */
-async function bootInstance(raw, fail = false) {
+async function bootInstance(raw, fail = false, extras = {}) {
 	const { storage, restore } = useStorage(raw, fail);
 	/* 每个实例都换一块干净的 body：真页面上一个插件只挂一次，替身里多个实例共用 body 会互相看见对方的监听。 */
 	const previousBody = globalThis.document?.body;
@@ -1285,7 +1437,7 @@ async function bootInstance(raw, fail = false) {
 		const moduleExports2 = spec.factory(requireStub);
 		const regs = [];
 		const disposers = [];
-		moduleExports2.apply({
+		const instanceCtx = {
 			effect: (fn) => {
 				const cleanup = fn();
 				if (typeof cleanup === "function") disposers.push(cleanup);
@@ -1296,10 +1448,14 @@ async function bootInstance(raw, fail = false) {
 				register: (registration, Component) => ({ ...registration, Component }),
 				inject: (key, generator) => {
 					collectRegistrations(generator, regs);
-				}
+				},
+				...extras.slots
 			},
-			get: (name) => ctx.get(name)
-		});
+			get: (name) => extras.services?.[name] ?? ctx.get(name)
+		};
+	if (extras.inject) instanceCtx.inject = (keys, mount) => extras.inject(keys, mount, instanceCtx);
+	else if (extras.services?.uiWorkspace) instanceCtx.inject = (_keys, mount) => mount(instanceCtx);
+		moduleExports2.apply(instanceCtx);
 		await new Promise((resolve) => setTimeout(resolve, 5));
 		const handle = {
 			exports: moduleExports2,
@@ -1544,6 +1700,27 @@ await check("宿主是 win32：菜单里那句「在访达中显示」改成「�
 	});
 });
 
+await check("Windows 资源管理器在打开方式菜单里显示本地化名称，而不是 explorer.exe", async () => {
+	const { zh, en } = dictionaries[0].dicts;
+	assert.equal(zh["app.explorer"], "文件资源管理器");
+	assert.equal(en["app.explorer"], "File Explorer");
+	await withHostPlatform("win32", async () => {
+		developerApplications = [
+			{ id: "C:\\Windows\\explorer.exe", name: "explorer", kind: "fileManager", icon: "" }
+		];
+		const instance = await bootInstance();
+		try {
+			instance.render("session-menu-open-with", submenuProps);
+			await new Promise((resolve) => setTimeout(resolve, 5));
+			const { items } = openSubmenu("session-menu-open-with", instance.render);
+			assert.deepEqual(items.map((item) => item.props.children), ['menu.openWith|{"name":"app.explorer"}']);
+		} finally {
+			developerApplications = [];
+			instance.unmount();
+		}
+	});
+});
+
 console.log("# 10. 项目菜单：⋯ 换成插件菜单，编辑项目，移除与归档");
 /** 项目元数据存储键：与 client.js 的 PROJECT_KEY 逐字一致。 */
 const PROJECT_KEY = "dsh.session-menu.projects.v1";
@@ -1581,18 +1758,30 @@ const mountProjectMenu = () => {
 	return { backdrop, surface, items: childNodes(surface) };
 };
 /** 编辑弹窗：名称输入框、源文件夹列表（每行已渲染成 div）与底部两个按钮。 */
-const editDialog = () => {
+const projectEditTree = () => {
 	const host = projectRender("session-menu-project-edit", { t });
 	if (host === null || host === void 0) return null;
-	const form = renderComponent(host.type, host.props);
+	return renderComponent(host.type, host.props);
+};
+const editDialog = () => {
+	const tree = projectEditTree();
+	if (tree === null) return null;
+	const form = tree.type === Fragment ? tree.props.children[0] : tree;
 	const list = form.props.children[1].props.children[1];
 	const nodes = childNodes(list);
 	return {
 		form,
 		list,
-		rows: nodes.filter((element) => element.type !== "button").map((element) => renderComponent(element.type, element.props)),
+		rows: nodes.filter((element) => element.type !== "button" && element.props?.className !== "dsm-project-empty")
+			.map((element) => renderComponent(element.type, element.props)),
 		add: nodes.find((element) => element.type === "button")
 	};
+};
+/** The stacked confirmation modal inside the edit dialog, or null when it is closed. */
+const removeConfirm = () => {
+	const tree = projectEditTree();
+	if (tree === null || tree.type !== Fragment) return null;
+	return renderComponent(tree.props.children[1].type, tree.props.children[1].props);
 };
 /** 取某一源文件夹行里写着指定文案的那个按钮。 */
 const folderAction = (row, label) => {
@@ -1647,7 +1836,7 @@ await check("移除项目：确认后只摘登记，会话与项目元数据都�
 	mountProjectMenu().items[3].props.onSelect();
 	const host = projectRender("session-menu-project-confirm", { t });
 	const form = renderComponent(host.type, host.props);
-	assert.equal(form.props.title, "project.removeTitle");
+	assert.equal(form.props.title, 'project.removeTitle|{"name":"Alpha"}');
 	assert.match(form.props.description, /project\.removeDesc/);
 	const [, confirm] = childNodes(form.props.footer);
 	await confirm.props.onClick();
@@ -1713,7 +1902,14 @@ await check("Project edits stay in the dialog until one save and can all be canc
 		assert.equal(findByAttr(editDialog().form, "className", "dsm-project-input").props.value, "Alpha");
 		removeFolder(1);
 		footer()[0].props.onClick();
-		assert.equal(footer()[0].props["aria-pressed"], true);
+		assert.ok(removeConfirm() !== null, "点移除本地项目先弹二次确认");
+		assert.equal(removeConfirm().props.title, 'project.removeTitle|{"name":"Alpha"}');
+		const confirmButtons = childNodes(removeConfirm().props.footer);
+		assert.equal(confirmButtons[0].props.children, "project.cancel");
+		assert.match(JSON.stringify(confirmButtons[1].props.children), /project\.removeConfirm/);
+		childNodes(removeConfirm().props.footer)[0].props.onClick();
+		assert.equal(removeConfirm(), null, "取消确认只关确认弹窗");
+		assert.ok(editDialog() !== null, "编辑弹窗还在");
 		footer()[1].props.onClick();
 		assert.equal(editDialog(), null);
 		assert.deepEqual(requested, [["list", "w-alpha"], ["pick", "w-alpha"]]);
@@ -1735,13 +1931,15 @@ await check("Project edits stay in the dialog until one save and can all be canc
 
 		await open();
 		footer()[0].props.onClick();
-		assert.equal(requested.at(-1)[0], "list");
-		footer()[2].props.onClick();
+		assert.ok(removeConfirm() !== null);
+		childNodes(removeConfirm().props.footer)[1].props.onClick();
 		await turn();
+		assert.equal(requested.at(-1)[0], "save");
 		assert.equal(requested.at(-1)[2].remove, true);
 		assert.equal(editDialog(), null);
 	} finally {
 		directoryAccessRemote = unavailableDirectoryAccess;
+		if (removeConfirm() !== null) childNodes(removeConfirm().props.footer)[0].props.onClick();
 		if (editDialog()) footer()[1].props.onClick();
 	}
 });
@@ -1757,6 +1955,219 @@ await check("An older host offers rename and removal without a record-only folde
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	assert.deepEqual(calls.workspace.renamed.at(-1), ["w-alpha", "Alpha 2"]);
 	assert.equal(editDialog(), null);
+});
+
+/** The kernel's add-workspace button carries the shortcut attribute, which is what the plugin matches. */
+const makeAddWorkspaceButton = () => {
+	const button = new FakeNode("button");
+	button.setAttribute("aria-label", "添加工作区");
+	button.setAttribute("aria-keyshortcuts", "Meta+O");
+	return button;
+};
+/** Click the native add-workspace button through every body capture listener. */
+const clickAddWorkspace = (button) => {
+	const listeners = document.body.listeners?.click ?? [];
+	const result = { prevented: 0, stopped: 0, immediate: 0 };
+	for (const listener of listeners) {
+		listener({
+			target: button,
+			preventDefault: () => { result.prevented += 1; },
+			stopPropagation: () => { result.stopped += 1; },
+			stopImmediatePropagation: () => { result.immediate += 1; }
+		});
+	}
+	return result;
+};
+/** Press Cmd+O through the window capture listeners. */
+const pressAddWorkspaceShortcut = (overrides = {}) => {
+	const result = { prevented: 0, stopped: 0, immediate: 0 };
+	emitWindow("keydown", {
+		code: "KeyO",
+		key: "o",
+		metaKey: true,
+		ctrlKey: false,
+		altKey: false,
+		shiftKey: false,
+		defaultPrevented: false,
+		repeat: false,
+		isComposing: false,
+		preventDefault: () => { result.prevented += 1; },
+		stopPropagation: () => { result.stopped += 1; },
+		stopImmediatePropagation: () => { result.immediate += 1; },
+		...overrides
+	});
+	return result;
+};
+const createFooter = () => childNodes(editDialog().form.props.footer).filter(Boolean);
+const createNameInput = () => findByAttr(editDialog().form, "className", "dsm-project-input");
+const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+await check("创建项目弹窗：从侧栏入口填写名称与多个文件夹后创建", async () => {
+	const rows = setProjectView(projectItems);
+	clickProjectTrigger(rows[0].trigger);
+	mountProjectMenu().backdrop.props.onPointerDown();
+	createAccessResult = { ok: true, canAdd: true };
+	createPickPaths = [{ path: ALPHA, ticket: "ticket-a" }, { path: BETA, ticket: "ticket-b" }];
+	calls.createPicked = 0;
+	calls.createdProjects.length = 0;
+	try {
+		const addButton = makeAddWorkspaceButton();
+		assert.deepEqual(clickAddWorkspace(addButton), { prevented: 1, stopped: 1, immediate: 1 }, "添加工作区按钮必须被拦下");
+		await turn();
+		assert.ok(editDialog() !== null, "应当打开创建项目弹窗");
+		assert.equal(editDialog().form.props.title, "project.createTitle");
+		assert.equal(createNameInput().props.value, "");
+		assert.equal(createNameInput().props.placeholder, "project.namePlaceholder");
+		assert.equal(createNameInput().props.autoFocus, true);
+		assert.equal(editDialog().rows.length, 0, "刚开始没有源文件夹");
+		assert.equal(editDialog().add.props.disabled, false);
+		assert.equal(createFooter()[1].props.disabled, true, "没有源文件夹时不能创建");
+
+		createNameInput().props.onChange({ target: { value: "  My Project  " } });
+		assert.equal(createFooter()[1].props.disabled, true, "只填名称仍不能创建");
+		editDialog().add.props.onClick();
+		await turn();
+		assert.equal(calls.createPicked, 1);
+		assert.equal(editDialog().rows.length, 1);
+		assert.equal(editDialog().rows[0].props["data-primary"], "true", "第一个文件夹自动成为主文件夹");
+		editDialog().add.props.onClick();
+		await turn();
+		assert.equal(editDialog().rows.length, 2);
+		folderAction(editDialog().rows[1], "project.setPrimary").props.onClick();
+		assert.equal(editDialog().rows[1].props["data-primary"], "true");
+		assert.equal(createNameInput().props.value, "  My Project  ");
+		assert.equal(createFooter()[1].props.disabled, false);
+		createFooter()[1].props.onClick();
+		await turn();
+		assert.deepEqual(calls.createdProjects, [{
+			name: "My Project",
+			edit: { primary: BETA, paths: [ALPHA], tickets: ["ticket-a", "ticket-b"] }
+		}]);
+		assert.equal(editDialog(), null, "创建成功后弹窗关闭");
+	} finally {
+		createPickPaths = [];
+		if (editDialog() !== null) createFooter()[0].props.onClick();
+	}
+});
+
+await check("创建项目：留空可以提交主要文件夹名，支持跨平台目录与根目录", async () => {
+	setProjectView(projectItems);
+	createAccessResult = { ok: true, canAdd: true };
+	calls.createdProjects.length = 0;
+	try {
+		for (const [path, expectedName] of [["/workspace/agent-commerce", "agent-commerce"], ["C:\\Projects\\Billing\\", "Billing"], ["/", "/"]]) {
+			createPickPaths = [{ path, ticket: "chosen" }];
+			clickAddWorkspace(makeAddWorkspaceButton());
+			await turn();
+			editDialog().add.props.onClick();
+			await turn();
+			assert.equal(createNameInput().props.value, "");
+			assert.equal(createNameInput().props.placeholder, expectedName);
+			assert.equal(createFooter()[1].props.disabled, false);
+			createFooter()[1].props.onClick();
+			await turn();
+			assert.deepEqual(calls.createdProjects.at(-1), { name: expectedName, edit: { primary: path, paths: [], tickets: ["chosen"] } });
+			assert.equal(editDialog(), null);
+		}
+	} finally {
+		createPickPaths = [];
+		if (editDialog() !== null) createFooter()[0].props.onClick();
+	}
+});
+
+await check("创建项目：默认名称随主要文件夹切换和移除，最后一个移除后禁用创建", async () => {
+	setProjectView(projectItems);
+	createAccessResult = { ok: true, canAdd: true };
+	createPickPaths = [{ path: ALPHA, ticket: "a" }, { path: BETA, ticket: "b" }];
+	calls.createdProjects.length = 0;
+	try {
+		clickAddWorkspace(makeAddWorkspaceButton());
+		await turn();
+		for (const _ of [ALPHA, BETA]) {
+			editDialog().add.props.onClick();
+			await turn();
+		}
+		assert.equal(createNameInput().props.placeholder, "alpha");
+		folderAction(editDialog().rows[1], "project.setPrimary").props.onClick();
+		assert.equal(createNameInput().props.placeholder, "beta");
+		createNameInput().props.onChange({ target: { value: "   " } });
+		assert.equal(createFooter()[1].props.disabled, false);
+		createNameInput().props.onBlur({ target: { value: "   " } });
+		assert.equal(createNameInput().props.value, "");
+		const removeFolder = (i) => findByAttr(editDialog().rows[i], "aria-label", "project.removeFolder").props.onClick();
+		removeFolder(1);
+		assert.equal(createNameInput().props.placeholder, "alpha");
+		assert.equal(createFooter()[1].props.disabled, false);
+		removeFolder(0);
+		assert.equal(createNameInput().props.placeholder, "project.namePlaceholder");
+		assert.equal(createFooter()[1].props.disabled, true);
+		createFooter()[1].props.onClick();
+		assert.equal(calls.createdProjects.length, 0);
+	} finally {
+		createPickPaths = [];
+		if (editDialog() !== null) createFooter()[0].props.onClick();
+	}
+});
+
+await check("只拦截侧栏按钮声明的快捷键；取消不创建，开关关掉后原生入口恢复", async () => {
+	setProjectView(projectItems);
+	createAccessResult = { ok: true, canAdd: true };
+	createPickPaths = [];
+	calls.createdProjects.length = 0;
+	const button = document.body.appendChild(makeAddWorkspaceButton());
+	button.setAttribute("aria-keyshortcuts", "Alt+Meta+O");
+	try {
+		assert.equal(pressAddWorkspaceShortcut().prevented, 0, "网页不拦截未声明的 Cmd+O");
+		assert.deepEqual(pressAddWorkspaceShortcut({ altKey: true }), { prevented: 1, stopped: 1, immediate: 1 });
+		await turn();
+		assert.ok(editDialog() !== null, "快捷键应打开创建项目弹窗");
+		assert.equal(editDialog().form.props.title, "project.createTitle");
+		createFooter()[0].props.onClick();
+		assert.equal(editDialog(), null);
+		assert.equal(calls.createdProjects.length, 0, "取消不能创建项目");
+
+		assert.equal(pressAddWorkspaceShortcut({ altKey: true, shiftKey: true }).prevented, 0);
+		button.setAttribute("aria-keyshortcuts", "Control+O");
+		assert.equal(pressAddWorkspaceShortcut({ metaKey: false, ctrlKey: true }).prevented, 1);
+		createFooter()[0].props.onClick();
+
+		setProjectMenuSwitch(false);
+		try {
+			assert.deepEqual(clickAddWorkspace(makeAddWorkspaceButton()), { prevented: 0, stopped: 0, immediate: 0 }, "关掉开关后按钮交给内核");
+			assert.deepEqual(pressAddWorkspaceShortcut({ metaKey: false, ctrlKey: true }), { prevented: 0, stopped: 0, immediate: 0 });
+			assert.equal(editDialog(), null);
+		} finally {
+			setProjectMenuSwitch(true);
+		}
+	} finally {
+		button.remove();
+		createPickPaths = [];
+		if (editDialog() !== null) createFooter()[0].props.onClick();
+	}
+});
+
+await check("创建项目：没有 ticket 的文件夹会被宿主拒绝时留在弹窗报错", async () => {
+	setProjectView(projectItems);
+	createAccessResult = { ok: true, canAdd: true };
+	createPickPaths = [{ path: ALPHA, ticket: "ticket-a" }];
+	createProjectFailure = { ok: true, value: { ok: false, code: "path-not-authorized", error: "Use the Host folder chooser to approve the selected folder." } };
+	try {
+		clickAddWorkspace(makeAddWorkspaceButton());
+		await turn();
+		createNameInput().props.onChange({ target: { value: "New" } });
+		editDialog().add.props.onClick();
+		await turn();
+		createFooter()[1].props.onClick();
+		await turn();
+		assert.ok(editDialog() !== null, "宿主拒绝时弹窗必须留着");
+		const errorNode = childNodes(editDialog().form).find((node) => node?.props?.role === "alert");
+		assert.ok(errorNode !== undefined, "应显示宿主返回的错误");
+		assert.match(JSON.stringify(errorNode), /Use the Host folder chooser/);
+	} finally {
+		createProjectFailure = null;
+		createPickPaths = [];
+		if (editDialog() !== null) createFooter()[0].props.onClick();
+	}
 });
 
 await check("开关关掉：⋯ 还给内核菜单", async () => {
@@ -1777,12 +2188,7 @@ await check("卸载后不留监听与装饰", async () => {
 	delete globalThis.localStorage;
 });
 
-console.log("# 11. 未分组：重新链接按钮与弹窗");
-
-/*
- * 未分组行没有工作区记录，所以内核不给它 ⋯ 菜单；插件在那一行注入一个链接按钮，弹窗里选目标文件夹后
- * 交给宿主改写会话头。这里只管「按钮出现在哪一行」「弹窗给了什么选择」「确认时发了什么」。
- */
+console.log("# 11. 未分组：项目子菜单与批量归类");
 const RELINK_TARGET = "/Users/leon/Z_AI_WorkSpace/01_Projects/dsh-session-menu";
 const RELINK_OLD = "/Users/leon/legacy-project";
 rows.o1 = { id: "o1", title: "公众号图片滑动交互优化", cwd: RELINK_OLD, running: false, blank: false, origin: "user", retainedBy: {}, projectionValues: {} };
@@ -1795,6 +2201,7 @@ const relinkItems = [
 ];
 const relinkRows = setProjectView(relinkItems);
 const relinkInstance = await bootInstance("{}");
+const moveProvider = [...moveProviders].at(-1);
 globalThis.localStorage = relinkInstance.storage;
 publishSessions();
 const [groupedRow, ungroupedRow] = relinkRows;
@@ -1811,33 +2218,38 @@ const openRelink = () => {
 	const [button] = relinkButtons();
 	let prevented = 0;
 	let stopped = 0;
-	globalThis.document.body.emit("click", { target: button, preventDefault: () => { prevented += 1; }, stopPropagation: () => { stopped += 1; } });
+	globalThis.document.body.emit("click", { target: button.firstChild.firstChild, preventDefault: () => { prevented += 1; }, stopPropagation: () => { stopped += 1; } });
 	return { prevented, stopped };
 };
 const relinkSelects = (form) => ({
 	source: form.props.children[0].props.children[1],
 	list: form.props.children[1].props.children[1],
-	target: form.props.children[2].props.children[1],
-	folder: form.props.children[2].props.children[2]
+	target: form.props.children[2].props.children[1]
 });
 
 await check("未分组行出现唯一的链接按钮，普通项目行一个都不多", async () => {
 	assert.equal(relinkButtons().length, 1, "未分组行只有一个按钮");
 	assert.equal(collectRelinkButtons([groupedRow.row]).length, 0, "普通项目行不注入按钮");
-	assert.equal(relinkButtons()[0].getAttribute("aria-label"), "relink.button", "无障碍名字走文案键");
-	assert.equal(relinkButtons()[0].getAttribute("data-nothing"), null);
+	const [button] = relinkButtons();
+	assert.equal(button.getAttribute("aria-label"), "relink.button");
+	assert.equal(button.getAttribute("aria-haspopup"), "dialog");
+	const icon = button.firstChild;
+	assert.equal(icon.getAttribute("aria-hidden"), "true");
+	assert.equal(icon.getAttribute("width"), "14");
+	assert.equal(icon.getAttribute("height"), "14");
+	assert.equal(icon.firstChild.getAttribute("href"), "#dsw-icon-link-outline-regular");
 	const click = openRelink();
 	assert.deepEqual(click, { prevented: 1, stopped: 1 }, "点插件按钮要阻止内核默认行为");
 	const form = relinkForm();
 	assert.ok(form !== null, "点完要弹窗");
 	assert.equal(form.props.title, "relink.title");
 	assert.equal(form.props.className, "dsm-relink-modal");
-	const { source, list, target, folder } = relinkSelects(form);
+	const { source, list, target } = relinkSelects(form);
 	assert.equal(source.props.value, RELINK_OLD, "默认来源 = 最忙的那个已失效文件夹");
 	assert.deepEqual(childNodes(source).map((option) => option.props.value), ["__all", RELINK_OLD, ""], "全部 + 两个来源");
 	assert.equal(list.props.children.length, 2, "只列当前来源的两条");
 	assert.equal(target.props.value, "", "没有共同目标时不预选");
-	assert.equal(folder.props.children, "relink.noTargetPath");
+	assert.deepEqual(childNodes(target).map((option) => option.props.value), ["", "w-target"]);
 	const [cancelButton, confirmButton] = childNodes(form.props.footer);
 	assert.equal(cancelButton.props.children, "project.cancel");
 	assert.equal(confirmButton.props.disabled, true, "没选目标不能确认");
@@ -1846,11 +2258,10 @@ await check("未分组行出现唯一的链接按钮，普通项目行一个都�
 
 await check("换目标文件夹 + 换来源：确认时只发当前来源的 id", async () => {
 	let form = relinkForm();
-	const { source, target } = relinkSelects(form);
-	target.props.onChange({ target: { value: RELINK_TARGET } });
+	const { target } = relinkSelects(form);
+	target.props.onChange({ target: { value: "w-target" } });
 	form = relinkForm();
-	assert.equal(relinkSelects(form).target.props.value, RELINK_TARGET);
-	assert.equal(relinkSelects(form).folder.props.children, RELINK_TARGET);
+	assert.equal(relinkSelects(form).target.props.value, "w-target");
 	assert.equal(childNodes(form.props.footer)[1].props.disabled, false, "选了目标就能确认");
 	relinkSelects(form).source.props.onChange({ target: { value: "__all" } });
 	form = relinkForm();
@@ -1860,13 +2271,14 @@ await check("换目标文件夹 + 换来源：确认时只发当前来源的 id"
 	assert.equal(relinkSelects(form).list.props.children.length, 2);
 	childNodes(form.props.footer)[1].props.onClick();
 	await new Promise((resolve) => setTimeout(resolve, 0));
-	assert.deepEqual(calls.relink, [{ sessionIds: ["o1", "o2"], targetPath: RELINK_TARGET }], "只发当前来源的两条");
+	assert.deepEqual(calls.relink, [{ sessionIds: ["o1", "o2"], workspaceId: "w-target" }], "只发当前来源的两条");
 	assert.equal(relinkForm(), null, "成功后弹窗关闭");
+	assert.deepEqual(notices.at(-1), { text: 'relink.done|{"linked":2}', success: true });
 });
 
 await check("宿主失败：弹窗留着并显示错误；关掉失败注入后恢复", async () => {
 	openRelink();
-	relinkSelects(relinkForm()).target.props.onChange({ target: { value: RELINK_TARGET } });
+	relinkSelects(relinkForm()).target.props.onChange({ target: { value: "w-target" } });
 	relinkFailure = { ok: false, error: new Error("host offline") };
 	childNodes(relinkForm().props.footer)[1].props.onClick();
 	await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1880,6 +2292,123 @@ await check("宿主失败：弹窗留着并显示错误；关掉失败注入后�
 	assert.equal(relinkForm(), null, "取消后关闭");
 });
 
+await check("单条移至项目：内核子菜单区分同名，只送一次工作区 ID，不弹窗", async () => {
+	const second = { workspaceId: "w-second", path: "/fixtures/设计", title: relinkItems[0].title, sessionIds: [] };
+	workspacesSnapshot = { ...workspacesSnapshot, items: [relinkItems[0], second] };
+	assert.equal(moveProvider.target, "session");
+	assert.equal(moveProvider.order, 510);
+	assert.deepEqual(moveProvider.resolve({ sessionId: "s1" }), []);
+	calls.relink.length = 0;
+	try {
+		const [action] = moveProvider.resolve({ sessionId: "o1" });
+		assert.equal(action.label, "menu.moveToProject");
+		assert.deepEqual(action.children.map(({ id, label }) => [id, label]), [["w-target", "dsh-session-menu"], ["w-second", "dsh-session-menu · 设计"]]);
+		assert.deepEqual(calls.relink, []);
+		await Promise.all([action.children[1].run(), action.children[1].run()]);
+		assert.deepEqual(calls.relink, [{ sessionIds: ["o1"], workspaceId: "w-second" }]);
+		assert.deepEqual(notices.at(-1), { text: 'relink.moved|{"name":"dsh-session-menu · 设计"}', success: true });
+		assert.equal(relinkForm(), null);
+	} finally {
+		workspacesSnapshot = { ...workspacesSnapshot, items: relinkItems };
+	}
+});
+
+await check("单条移至项目：无项目、运行中、项目消失和宿主拒绝均不报成功", async () => {
+	const resolve = () => moveProvider.resolve({ sessionId: "o1" })[0].children[0];
+	const action = resolve();
+	const before = calls.relink.length;
+	try {
+		rows.o1.running = true;
+		assert.deepEqual(resolve(), { id: "unavailable", disabled: true, label: "relink.running" });
+		await action.run();
+		assert.deepEqual(notices.at(-1), { text: "relink.running", success: false });
+		rows.o1.running = false;
+		workspacesSnapshot = { ...workspacesSnapshot, items: [] };
+		assert.deepEqual(resolve(), { id: "unavailable", disabled: true, label: "relink.noProjects" });
+		await action.run();
+		assert.deepEqual(notices.at(-1), { text: "relink.changed", success: false });
+		assert.equal(calls.relink.length, before);
+		workspacesSnapshot = { ...workspacesSnapshot, items: relinkItems };
+		relinkFailure = { ok: true, value: { ok: true, linked: 0, skipped: 1, failed: 0 } };
+		await action.run();
+		assert.deepEqual(notices.at(-1), { text: "relink.running", success: false });
+		relinkFailure = { ok: false, error: new Error("host offline") };
+		await action.run();
+		assert.deepEqual(notices.at(-1), { text: "host offline", success: false });
+	} finally {
+		rows.o1.running = false;
+		workspacesSnapshot = { ...workspacesSnapshot, items: relinkItems };
+		relinkFailure = null;
+	}
+});
+
+await check("项目内会话排除原项目，直接提交源和目标标识；失效选择与失败不报成功", async () => {
+	const source = { ...relinkItems[0], defaultEnvironmentId: "env-1" };
+	const target = { ...source, workspaceId: "w-destination", defaultEnvironmentId: "env-2", path: "/另一个目录", sessionIds: [] };
+	const state = workspacesSnapshot;
+	const resolve = () => moveProvider.resolve({ sessionId: "s1" });
+	try {
+		workspacesSnapshot = { ...state, items: [source] };
+		assert.deepEqual(resolve()[0].children, [{ id: "unavailable", disabled: true, label: "relink.noOtherProjects" }]);
+		workspacesSnapshot = { ...state, items: [source, target] };
+		const [destination] = resolve()[0].children;
+		assert.equal(destination.id, "w-destination");
+		assert.equal(destination.label, "dsh-session-menu · 另一个目录");
+		await Promise.all([destination.run(), destination.run()]);
+		assert.deepEqual(transferCalls, [["s1", "w-target", "w-destination"]]);
+		assert.equal(notices.at(-1).success, true);
+		assert.equal(relinkForm(), null);
+		transferResult = { ok: true, value: { ok: false, code: "transfer-recovery-failed" } };
+		await destination.run();
+		assert.deepEqual(notices.at(-1), { text: "relink.recoveryFailed", success: false });
+		workspacesSnapshot = { ...state, items: [{ ...source, sessionIds: [] }, { ...target, sessionIds: ["s1"] }] };
+		await destination.run();
+		assert.equal(transferCalls.length, 2);
+		assert.deepEqual(notices.at(-1), { text: "relink.changed", success: false });
+		workspacesSnapshot = { ...state, items: [source, target], archivedSessionIds: ["s1"] };
+		assert.deepEqual(resolve(), []);
+	} finally {
+		transferResult = { ok: true, value: { ok: true, linked: 1 } };
+		workspacesSnapshot = state;
+	}
+});
+
+await check("菜单服务晚于插件启动或恢复时挂载；没有环境 ID 的缓存行也可选择目标", async () => {
+	const providerCount = moveProviders.size;
+	const state = workspacesSnapshot;
+	let mountMenuService;
+	const instance = await bootInstance("{}", false, {
+		services: { workspaces: { ...services.workspaces, environments: { getSnapshot: () => ({}) } } },
+		inject: (keys, mount, ctx) => {
+			if (keys[0] !== "contextMenus") return;
+			mountMenuService = () => {
+				let cleanup;
+				mount({ ...ctx, get: name => name === "contextMenus" ? services.contextMenus : ctx.get(name), effect: fn => { cleanup = fn(); } });
+				return cleanup;
+			};
+		}
+	});
+	try {
+		assert.equal(moveProviders.size, providerCount);
+		const source = relinkItems[0];
+		const target = { workspaceId: "another", path: "/projects/another", title: "Another", sessionIds: [] };
+		assert.equal(source.defaultEnvironmentId, void 0);
+		workspacesSnapshot = { ...state, items: [source, target] };
+		for (let cycle = 0; cycle < 2; cycle += 1) {
+			const dispose = mountMenuService();
+			try {
+				assert.equal(moveProviders.size, providerCount + 1);
+				const [action] = [...moveProviders].at(-1).resolve({ sessionId: "s1" });
+				assert.equal(action.children[0].id, "another");
+			} finally { dispose(); }
+			assert.equal(moveProviders.size, providerCount);
+		}
+	} finally {
+		workspacesSnapshot = state;
+		instance.unmount();
+	}
+});
+
 await check("没有滞留会话时按钮自己消失；卸载后 body 上不留监听", async () => {
 	delete rows.o1;
 	delete rows.o2;
@@ -1890,9 +2419,131 @@ await check("没有滞留会话时按钮自己消失；卸载后 body 上不留�
 	const instanceBody = globalThis.document.body;
 	assert.ok((instanceBody.listeners.click ?? []).length >= 1, "这一行按钮的捕获监听还在");
 	relinkInstance.unmount();
+	assert.equal(moveProviders.has(moveProvider), false, "卸载要注销子菜单提供者");
 	assert.deepEqual([...(instanceBody.listeners.click ?? [])], [], "卸载要摘掉捕获监听");
 	assert.equal(collectRelinkButtons(relinkRows.map((entry) => entry.row)).length, 0, "卸载后按钮也撤掉");
 	delete globalThis.localStorage;
+});
+
+console.log("# 12. 新会话：默认不在项目中工作");
+
+function projectlessFixture() {
+	const events = [];
+	const project = { workspaceId: "p-team", title: "Team", path: "/projects/team", sessionIds: ["project-blank"] };
+	const workspaces = { items: [project], archivedSessionIds: [] };
+	const catalog = { byId: { "project-blank": { blank: true, cwd: project.path, projectionValues: { agentPreset: "standard" } } } };
+	const nativeStart = (...args) => events.push(["native", ...args]);
+	const native = ({ renderSlot, variant }) => h(Fragment, null,
+		renderSlot("conversation.hero.workspace", { open: true, anchorRef: { current: null }, selectedId: variant === "embedded" ? project.workspaceId : void 0,
+			onPick: id => events.push(["pick", id]), onClose: () => {} }),
+		renderSlot("conversation.composer.bar", { variant: "hero", disabled: true, placeholder: "native gate", onRequestWorkspace: () => {} }));
+	const factory = { module: "@deepseek-ai/dsh-client-ui-conversation", scope: "session-maybe", component: native,
+		children: { "conversation.composer.bar": {}, "conversation.hero.workspace": {} } };
+	const navigation = { startSession: nativeStart, openSession: id => events.push(["open", id]) };
+	const opts = { cwd: "/dsh-state/session-menu-ungrouped/session-test" };
+	let controller;
+	const layout = { beginNavigation: () => {
+		controller?.abort();
+		controller = new AbortController();
+		return controller.signal;
+	} };
+	const extras = {
+		services: {
+			sessions: {
+				list: { getSnapshot: () => catalog, subscribe: () => () => {} },
+				create: async request => {
+					events.push(["create", request]);
+					const id = `new-${events.length}`;
+					catalog.byId[id] = { blank: true, cwd: request.cwd };
+					return id;
+				},
+				using: async (id, options, onReady) => {
+					assert.equal(options.facets.conversation, true);
+					events.push(["retain", id]);
+					await onReady({ ready: Promise.resolve() });
+				}
+			},
+			workspaces: { list: { getSnapshot: () => workspaces, subscribe: () => () => {} } },
+			uiWorkspace: { [Symbol.for("cordis.original")]: navigation }, layout
+		},
+		slots: { _core: { factory: () => factory, subscribeFactory: () => () => {} } }
+	};
+	const renderHero = (sessionId, block, variant = "main") => {
+		const wrapped = renderComponent(factory.component, {
+			variant, sessionId, t,
+			useSessions: select => select(catalog), useWorkspaces: select => select(workspaces),
+			useComposerBlock: select => select(block), useRemoteAccess: () => true,
+			renderSlot: (name, props) => h(name, props), moveDraft: id => events.push(["moveDraft", id])
+		});
+		return childNodes(renderComponent(wrapped.type, wrapped.props));
+	};
+	return { events, factory, native, extras, opts, navigation, nativeStart, layout, renderHero };
+}
+
+await check("全局新会话只传独立目录；显式项目与业务草稿调用保持原路，卸载恢复", async () => {
+	const f = projectlessFixture();
+	const instance = await bootInstance("{}", false, f.extras);
+	try {
+		f.navigation.startSession("p-team");
+		f.navigation.startSession(void 0, { prompt: "Provided by another plugin" });
+		f.navigation.startSession();
+		f.navigation.startSession();
+		await turn();
+		assert.deepEqual(f.events, [["native", "p-team"], ["native", void 0, { prompt: "Provided by another plugin" }], ["create", f.opts], ["open", "new-3"]]);
+		f.navigation.startSession();
+		await turn();
+		assert.deepEqual(f.events.slice(4), [["open", "new-3"]]);
+	} finally { instance.unmount(); }
+	assert.equal(f.navigation.startSession, f.nativeStart);
+	assert.equal(f.factory.component, f.native);
+});
+
+await check("项目选择器用原生菜单，切回未分组保留完整草稿，且不绕过模型阻止条件", async () => {
+	const f = projectlessFixture();
+	const instance = await bootInstance("{}", false, f.extras);
+	try {
+		const [picker, originalComposer] = f.renderHero("project-blank");
+		assert.equal(originalComposer.props.disabled, true);
+		const menu = renderComponent(picker.type, picker.props);
+		const none = menu.props.footer.find(item => item.label === "new.withoutProject");
+		assert.ok(none);
+		assert.equal(menu.props.search.label, "new.searchProjects");
+		assert.equal(menu.props.items[0].id, "p-team");
+		menu.props.onSelect(none.id);
+		await turn();
+		assert.deepEqual(f.events, [["create", { ...f.opts, agentPreset: "standard" }], ["retain", "new-1"], ["moveDraft", "new-1"], ["open", "new-1"]]);
+		const block = { reason: "Pick a model" };
+		const [ungroupedPicker, composer] = f.renderHero("new-1", block);
+		assert.equal(composer.props.disabled, void 0);
+		assert.equal(composer.props.onRequestWorkspace, void 0);
+		assert.equal(composer.props.blocked, block);
+		const ungroupedMenu = renderComponent(ungroupedPicker.type, ungroupedPicker.props);
+		assert.equal(ungroupedMenu.props.selectedId, none.id);
+		ungroupedMenu.props.onSelect("p-team");
+		assert.deepEqual(f.events.at(-1), ["pick", "p-team"]);
+		assert.equal(f.renderHero("new-1", block, "embedded")[1].props.disabled, true);
+	} finally { instance.unmount(); }
+});
+
+await check("项目外目录准备失败不回退到旧项目，晚到的导航不抢占用户选择", async () => {
+	const f = projectlessFixture();
+	const instance = await bootInstance("{}", false, f.extras);
+	const previous = ungroupedDirectoryResult;
+	try {
+		ungroupedDirectoryResult = { ok: true, value: { ok: false, error: "Directory refused" } };
+		f.navigation.startSession();
+		await turn();
+		assert.deepEqual(f.events, []);
+		assert.match(notices.at(-1).text, /Directory refused/);
+		ungroupedDirectoryResult = previous;
+		f.navigation.startSession();
+		f.layout.beginNavigation();
+		await turn();
+		assert.deepEqual(f.events, []);
+	} finally {
+		ungroupedDirectoryResult = previous;
+		instance.unmount();
+	}
 });
 
 console.log(`\n${passes} passed, ${failures} failed`);

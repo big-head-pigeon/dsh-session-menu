@@ -25,6 +25,8 @@ window.__ModuleLoader__.load({
 		const NS = "session-menu";
 		/** Host Remote service key (also the wire namespace). */
 		const REMOTE_NS = "sessionMenu";
+		/** Match the host cap, including when a refreshed client reaches an older host. */
+		const DELETE_BATCH_LIMIT = 500;
 
 		/** Chinese strings. */
 		const zh = {
@@ -37,18 +39,26 @@ window.__ModuleLoader__.load({
 			"menu.delete": "永久删除会话",
 			"menu.deleteArchived": "删除所有已归档会话",
 			"menu.deleteArchivedCount": "删除所有已归档会话（{n} 个）",
+			"menu.moveToProject": "移至项目",
 			"project.edit": "编辑项目…",
 			"project.archiveAll": "全部归档…",
 			"project.remove": "移除项目…",
-			"project.removeTitle": "要移除项目？",
-			"project.removeDesc": "将把“{name}”从项目列表中移除。文件夹与会话记录都会保留，它的会话会显示在“未分组”下；重新添加这个文件夹就能恢复。",
+			"project.removeTitle": "移除 {name}？",
+			"project.removeDesc": "只从 DSH 中移除项目，不会删除电脑上的文件或会话记录。项目中的会话将移至「未分组」。",
 			"project.removeConfirm": "移除项目",
 			"project.archiveTitle": "要归档全部会话？",
 			"project.archiveDesc": "将归档“{name}”下的 {n} 个会话，正在运行的会话会先停止。归档的会话不再显示在项目下，之后可以取消归档。",
 			"project.archiveConfirm": "全部归档",
 			"project.archiveFailed": "有 {failed} / {total} 个会话没能归档",
 			"project.editTitle": "编辑项目",
+			"project.create": "创建项目",
+			"project.createTitle": "创建项目",
+			"project.creating": "正在创建…",
+			"project.createUnavailable": "当前宿主无法创建项目。",
+			"project.namePlaceholder": "留空则使用主要文件夹名称",
+			"project.adding": "正在选择文件夹…",
 			"project.name": "项目名称",
+			"project.nameOptional": "项目名称（选填）",
 			"project.folders": "源文件夹",
 			"project.primary": "主要",
 			"project.setPrimary": "设为主要",
@@ -56,7 +66,7 @@ window.__ModuleLoader__.load({
 			"project.accessAddTitle": "选择文件夹并授予项目写入权限",
 			"project.accessUnavailable": "当前宿主无法管理项目文件夹。",
 			"project.removeLocal": "移除本地项目",
-			"project.keepLocal": "保留本地项目",
+			"project.removing": "正在移除…",
 			"project.accessFailed": "目录授权操作失败：{message}",
 			"project.folderDuplicate": "这个文件夹已经在列表里了",
 			"project.nameRequired": "项目名称不能为空",
@@ -68,29 +78,46 @@ window.__ModuleLoader__.load({
 			"project.unavailable": "项目服务还没准备好，请刷新界面后重试。",
 			"project.revealFolder": "在文件管理器中显示这个文件夹",
 			"project.removeFolder": "从列表里去掉这个文件夹",
-			"picker.unavailable": "当前环境没有文件夹选择器",
 			"settings.projectMenu.label": "项目菜单",
 			"settings.projectMenu.hint": "把项目行右侧的 ⋯ 换成编辑项目、归档与移除，并管理额外的源文件夹。",
-			"relink.button": "重新链接未分组的会话",
-			"relink.title": "重新链接会话",
-			"relink.desc": "这些会话不在任何项目里（原文件夹可能已经改名或删除）。选一个项目文件夹，把它们接回去。",
-			"relink.listTitle": "待链接的会话",
+			"relink.button": "批量移至项目",
+			"relink.title": "批量移至项目",
+			"relink.desc": "按原工作目录选择会话，再选择一个已有项目。",
+			"relink.moved": "已移至「{name}」",
+			"relink.noProjects": "暂无可选项目",
+			"relink.noOtherProjects": "没有其他项目",
+			"relink.recoveryFailed": "移动未完成，未能恢复原项目归属。会话记录仍在，请刷新后确认会话所在位置。",
+			"relink.transferBusy": "这个会话正在移动，请稍后再试。",
+			"relink.transferDenied": "只有宿主所有者可以跨项目移动会话。",
+			"relink.transferFailed": "未能移至目标项目，请刷新后重试。",
+			"relink.transferUnsupported": "当前宿主不支持跨项目移动，请重启 DSH 后再试。",
+			"relink.running": "会话正在运行，结束后再移至项目",
+			"relink.skipped": "跳过 {n} 个会话",
+			"relink.changed": "会话或项目已变更，请重新选择。",
+			"relink.listTitle": "待移动的会话",
 			"relink.source": "会话来源",
 			"relink.allSources": "全部未分组会话（{n}）",
-			"relink.target": "链接到",
+			"relink.target": "目标项目",
 			"relink.choose": "选择一个项目…",
-			"relink.noTargetPath": "还没有选择文件夹",
-			"relink.noFolder": "原文件夹已不存在",
-			"relink.otherFolder": "选择其他文件夹…",
+			"relink.noFolder": "无工作目录",
 			"relink.untitled": "未命名会话",
 			"relink.empty": "现在没有落在「未分组」里的会话。",
-			"relink.confirmCount": "重新链接 {n} 个会话",
-			"relink.busy": "正在重新链接…",
-			"relink.done": "已重新链接 {linked} 个会话",
-			"relink.failed": "{failed} 个会话没能链接",
-			"relink.failedShort": "重新链接失败",
-			"relink.noTarget": "先选一个文件夹再重新链接",
+			"relink.confirmCount": "移动 {n} 个会话",
+			"relink.busy": "正在移动…",
+			"relink.done": "已移动 {linked} 个会话",
+			"relink.failed": "{failed} 个会话移动失败",
+			"relink.failedShort": "未能移至项目",
+			"relink.noTarget": "请先选择项目",
 			"relink.unavailable": "宿主接口还没准备好，请重启 DSH 后再试。",
+			"new.chooseProject": "选择项目",
+			"new.searchProjects": "搜索项目",
+			"new.noMatches": "没有匹配的项目",
+			"new.withoutProject": "不在项目中工作",
+			"new.addProject": "新建项目…",
+			"new.switching": "正在切换到未分组会话…",
+			"new.prompt": "随心输入",
+			"new.createFailed": "无法开始未分组会话：{message}",
+			"new.unavailable": "当前宿主不支持未分组新建，请重启 DSH 后再试。",
 			"host.workspaceUnavailable": "当前宿主无法移动会话，请升级 DSH 后再试。",
 			"host.workspaceCreateFailed": "宿主拒绝在这个文件夹上建项目。",
 			"host.relinkFailed": "有会话没能重新链接。",
@@ -119,10 +146,16 @@ window.__ModuleLoader__.load({
 			"host.pathUnverified": "这个目录在宿主文件系统里对不上（路径没过校验）",
 			"host.batchFailed": "一个会话都没删掉",
 			"host.removeFailed": "删不掉：日志目录还在磁盘上",
+			"host.deleteBusy": "会话记录仍被占用，未确认删除。请等当前操作结束后重试。",
+			"host.deleteStopTimeout": "等待会话停止超时，未确认删除。请稍后重试。",
+			"host.deleteUnsupported": "当前会话的存储方式不支持永久删除。",
+			"host.deleteNativeFailed": "删除未能完整完成，部分记录可能已删除。请刷新后核对会话状态。",
+			"host.deleteBatchLimit": "一次最多批量删除 500 条会话。本次未删除任何会话。请先单独删除部分会话，再重试。",
 			"host.revealFailed": "没能在文件管理器里选中它",
 			"host.applicationRequired": "没有指定要用哪个应用打开",
 			"app.terminal": "终端",
 			"app.finder": "访达",
+			"app.explorer": "文件资源管理器",
 			"app.windowsTerminal": "Windows 终端",
 			"app.commandPrompt": "命令提示符",
 			"app.powershell": "Windows PowerShell",
@@ -153,18 +186,26 @@ window.__ModuleLoader__.load({
 			"menu.delete": "Delete session",
 			"menu.deleteArchived": "Delete all archived sessions",
 			"menu.deleteArchivedCount": "Delete all archived sessions ({n})",
+			"menu.moveToProject": "Move to project",
 			"project.edit": "Edit project…",
 			"project.archiveAll": "Archive all…",
 			"project.remove": "Remove project…",
-			"project.removeTitle": "Remove this project?",
-			"project.removeDesc": "This removes “{name}” from the project list. The folder and every session stay on disk; its sessions move to “Ungrouped”, and adding the folder again restores them.",
+			"project.removeTitle": "Remove {name}?",
+			"project.removeDesc": "This only removes the project from DSH. Your files and session history stay on disk. Sessions move to Ungrouped.",
 			"project.removeConfirm": "Remove project",
 			"project.archiveTitle": "Archive every session?",
 			"project.archiveDesc": "This archives {n} sessions under “{name}” and stops the ones still running. Archived sessions leave the project and can be unarchived later.",
 			"project.archiveConfirm": "Archive all",
 			"project.archiveFailed": "{failed} of {total} sessions could not be archived",
 			"project.editTitle": "Edit project",
+			"project.create": "Create project",
+			"project.createTitle": "Create project",
+			"project.creating": "Creating…",
+			"project.createUnavailable": "Creating projects is unavailable on this host.",
+			"project.namePlaceholder": "Defaults to the primary folder name",
+			"project.adding": "Choosing a folder…",
 			"project.name": "Project name",
+			"project.nameOptional": "Project name (optional)",
 			"project.folders": "Source folders",
 			"project.primary": "Primary",
 			"project.setPrimary": "Set as primary",
@@ -172,7 +213,7 @@ window.__ModuleLoader__.load({
 			"project.accessAddTitle": "Choose a folder and grant the project write access",
 			"project.accessUnavailable": "Project folders are unavailable on this host.",
 			"project.removeLocal": "Remove local project",
-			"project.keepLocal": "Keep local project",
+			"project.removing": "Removing…",
 			"project.accessFailed": "Could not update directory access: {message}",
 			"project.folderDuplicate": "That folder is already in the list",
 			"project.nameRequired": "The project name cannot be empty",
@@ -184,29 +225,46 @@ window.__ModuleLoader__.load({
 			"project.unavailable": "The project service is not ready yet; refresh the page and try again.",
 			"project.revealFolder": "Reveal this folder in the file manager",
 			"project.removeFolder": "Drop this folder from the list",
-			"picker.unavailable": "This environment has no folder picker",
 			"settings.projectMenu.label": "Project menu",
 			"settings.projectMenu.hint": "Turns the ⋯ on a project row into edit project, archive and remove, and manages extra source folders.",
-			"relink.button": "Relink ungrouped sessions",
-			"relink.title": "Relink sessions",
-			"relink.desc": "These sessions belong to no project (their folder may have been renamed or removed). Pick a project folder to move them into.",
-			"relink.listTitle": "Sessions to relink",
+			"relink.button": "Move sessions in bulk",
+			"relink.title": "Move sessions in bulk",
+			"relink.desc": "Select sessions by their original working directory, then choose an existing project.",
+			"relink.moved": "Moved to “{name}”",
+			"relink.noProjects": "No projects available",
+			"relink.noOtherProjects": "No other projects",
+			"relink.recoveryFailed": "The move did not finish and the original project could not be restored. The session log is intact; refresh to check where the session appears.",
+			"relink.transferBusy": "This session is already being moved. Try again shortly.",
+			"relink.transferDenied": "Only the Host owner can move sessions between projects.",
+			"relink.transferFailed": "Could not move to the destination project. Refresh and try again.",
+			"relink.transferUnsupported": "This Host cannot move sessions between projects. Restart DSH and try again.",
+			"relink.running": "Wait for the session to finish before moving it",
+			"relink.skipped": "Skipped {n} session(s)",
+			"relink.changed": "The session or project changed. Please select again.",
+			"relink.listTitle": "Sessions to move",
 			"relink.source": "Sessions from",
 			"relink.allSources": "All ungrouped sessions ({n})",
-			"relink.target": "Relink to",
+			"relink.target": "Target project",
 			"relink.choose": "Choose a project…",
-			"relink.noTargetPath": "No folder chosen yet",
-			"relink.noFolder": "the original folder is gone",
-			"relink.otherFolder": "Choose another folder…",
+			"relink.noFolder": "No working directory",
 			"relink.untitled": "Untitled session",
 			"relink.empty": "Nothing is stranded in “Ungrouped” right now.",
-			"relink.confirmCount": "Relink {n} session(s)",
-			"relink.busy": "Relinking…",
-			"relink.done": "Relinked {linked} session(s)",
-			"relink.failed": "{failed} session(s) could not be relinked",
-			"relink.failedShort": "Relinking failed",
-			"relink.noTarget": "Choose a folder before relinking",
+			"relink.confirmCount": "Move {n} session(s)",
+			"relink.busy": "Moving…",
+			"relink.done": "Moved {linked} session(s)",
+			"relink.failed": "Could not move {failed} session(s)",
+			"relink.failedShort": "Could not move to project",
+			"relink.noTarget": "Choose a project first",
 			"relink.unavailable": "The host endpoint is not ready; restart DSH and try again.",
+			"new.chooseProject": "Choose project",
+			"new.searchProjects": "Search projects",
+			"new.noMatches": "No matching projects",
+			"new.withoutProject": "Work without a project",
+			"new.addProject": "Create project…",
+			"new.switching": "Switching to an ungrouped session…",
+			"new.prompt": "Ask anything",
+			"new.createFailed": "Could not start an ungrouped session: {message}",
+			"new.unavailable": "The host is not ready to create ungrouped sessions. Restart DSH and try again.",
 			"host.workspaceUnavailable": "This host cannot move sessions; update DSH and try again.",
 			"host.workspaceCreateFailed": "The host refused to create a project on that folder.",
 			"host.relinkFailed": "Some sessions could not be relinked.",
@@ -235,10 +293,16 @@ window.__ModuleLoader__.load({
 			"host.pathUnverified": "The host could not resolve that directory.",
 			"host.batchFailed": "No sessions could be deleted.",
 			"host.removeFailed": "Could not delete: the log directory is still on disk.",
+			"host.deleteBusy": "The session records are still in use. Deletion was not confirmed. Wait for the current operation to finish, then try again.",
+			"host.deleteStopTimeout": "Timed out waiting for the session to stop. Deletion was not confirmed. Try again shortly.",
+			"host.deleteUnsupported": "The current session's storage does not support permanent deletion.",
+			"host.deleteNativeFailed": "Deletion did not fully complete; some records may already be deleted. Refresh to check the session status.",
+			"host.deleteBatchLimit": "You can delete at most 500 sessions at once. No sessions were deleted. Delete some individually, then try again.",
 			"host.revealFailed": "Could not select it in the file manager.",
 			"host.applicationRequired": "No application was specified",
 			"app.terminal": "Terminal",
 			"app.finder": "Finder",
+			"app.explorer": "File Explorer",
 			"app.windowsTerminal": "Windows Terminal",
 			"app.commandPrompt": "Command Prompt",
 			"app.powershell": "Windows PowerShell",
@@ -260,6 +324,8 @@ window.__ModuleLoader__.load({
 
 		/** Class of this plugin's own settings-nav glyph; the section contributes it through `settings.section.icon`. */
 		const SETTINGS_NAV_GLYPH_CLASS = "dsm-settings-nav-glyph";
+		const RELINK_ICON_ID = "dsw-icon-link-outline-regular";
+		const RELINK_FALLBACK_ICON = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="black"><path d="M6.5 9.5a2.5 2.5 0 0 0 3.5 0L13 6.5a2.5 2.5 0 0 0-3.5-3.5L8 4.5M9.5 6.5a2.5 2.5 0 0 0-3.5 0L3 9.5a2.5 2.5 0 0 0 3.5 3.5L8 11.5"/></svg>')}")`;
 
 		/** The plugin icon (icon.svg: three session rows plus the trailing dots) as a single-colour CSS mask — only the alpha channel is used, the colour comes from currentColor. */
 		const SETTINGS_NAV_ICON = "url(\"data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20x='3.5'%20y='6.8'%20width='17'%20height='2.8'%20rx='1.4'%20fill='%23000'/%3E%3Crect%20x='3.5'%20y='14.6'%20width='17'%20height='2.8'%20rx='1.4'%20fill='%23000'/%3E%3Crect%20x='3.5'%20y='22.4'%20width='10.5'%20height='2.8'%20rx='1.4'%20fill='%23000'/%3E%3Ccircle%20cx='26'%20cy='8.2'%20r='1.9'%20fill='%23000'/%3E%3Ccircle%20cx='26'%20cy='16'%20r='1.9'%20fill='%23000'/%3E%3Ccircle%20cx='26'%20cy='23.8'%20r='1.9'%20fill='%23000'/%3E%3C/svg%3E\")";
@@ -291,15 +357,25 @@ window.__ModuleLoader__.load({
 			'[data-session-menu-project-menu="true"]{background:var(--dsw-alias-interactive-bg-hover);border-radius:var(--dsw-radius-md)}',
 			'[data-session-menu-project-menu="true"] [class*="rowActions"]{opacity:1}',
 			'.dsm-project-modal.dsm-project-modal{width:min(560px,100%)}',
+			'.dsm-project-confirm-modal.dsm-project-confirm-modal{width:min(440px,100%)}',
 			'.dsm-project-field{display:flex;flex-direction:column;gap:6px;margin:0 0 16px}',
 			'.dsm-project-label{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}',
 			'.dsm-project-input{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px}',
 			'.dsm-project-input:focus{border-color:var(--dsw-alias-state-business-primary);outline:none}',
 			'.dsm-project-name-field{display:flex;align-items:center;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);margin-bottom:16px}',
+			'.dsm-project-name-label{display:block;margin-bottom:6px}',
+			'.dsm-project-name-field .dsm-project-input{min-width:0;min-height:40px;font-size:14px}',
 			'.dsm-project-name-field:focus-within{border-color:var(--dsw-alias-state-business-primary)}',
 			'.dsm-project-name-field .dsm-project-input{border:0;border-radius:0}',
 			'.dsm-project-name-icon{display:inline-flex;flex:none;padding:0 10px;color:var(--dsw-alias-menu-icon)}',
-			'.dsm-project-folder-list{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);overflow:hidden}',
+			'.dsm-project-folder-list{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);overflow:auto;max-height:clamp(100px,35vh,280px);overscroll-behavior:contain}',
+			'.dsm-project-folder-list>*{flex-shrink:0}',
+			'.dsm-project-folder-list .dsm-project-add:first-child{justify-content:center;min-height:88px;border-top:0;font-size:14px}',
+			'.dsm-project-folder-list .dsm-project-add:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
+			'.dsm-project-folder-list .dsm-project-add:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-3px}',
+			'.dsm-project-folder .dsm-icon-button{width:24px;height:24px}',
+			'.dsm-project-folder .dsm-icon-button:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+			'.dsm-project-confirm-modal button.dsm-project-remove-confirm{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,currentColor 12%,transparent);border-color:transparent}',
 			'.dsm-project-folder{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;border-top:.5px solid var(--dsw-alias-border-l2)}',
 			'.dsm-project-folder:first-child{border-top:0}',
 			'.dsm-project-folder-icon{display:inline-flex;flex:none;color:var(--dsw-alias-menu-icon)}',
@@ -313,19 +389,24 @@ window.__ModuleLoader__.load({
 			'.dsm-project-promote{padding:3px 8px;border:0;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer}',
 			'@media(hover:hover){.dsm-project-promote{opacity:0}.dsm-project-folder:hover .dsm-project-promote,.dsm-project-folder:focus-within .dsm-project-promote{opacity:1}}',
 			'.dsm-project-remove-local.dsm-project-remove-local{margin-right:auto;color:var(--dsw-alias-state-text-error,#ef6666);background:color-mix(in srgb,currentColor 14%,transparent)}',
-			'.dsm-project-remove-local[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover)}',
 			'.dsm-project-add{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:8px 10px;border:0;border-top:.5px solid var(--dsw-alias-border-l2);background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:18px;text-align:left;cursor:pointer}',
 			'.dsm-project-add:hover:not(:disabled){color:var(--dsw-alias-label-primary)}',
 			'.dsm-project-hint{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}',
-			'.dsm-relink-button{-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27black%27%20d=%27M10%2013a5%205%200%200%200%207.07%200l3-3a5%205%200%200%200-7.07-7.07l-1.72%201.71a1%201%200%200%200%201.41%201.42l1.72-1.71a3%203%200%200%201%204.24%204.24l-3%203a3%203%200%200%201-4.24%200%201%201%200%200%200-1.41%201.41zm4-2a5%205%200%200%200-7.07%200l-3%203a5%205%200%200%200%207.07%207.07l1.71-1.71a1%201%200%200%200-1.41-1.42l-1.71%201.71a3%203%200%200%201-4.24-4.24l3-3a3%203%200%200%201%204.24%200%201%201%200%200%200%201.41-1.41z%27/%3E%3C/svg%3E") center/14px 14px no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27black%27%20d=%27M10%2013a5%205%200%200%200%207.07%200l3-3a5%205%200%200%200-7.07-7.07l-1.72%201.71a1%201%200%200%200%201.41%201.42l1.72-1.71a3%203%200%200%201%204.24%204.24l-3%203a3%203%200%200%201-4.24%200%201%201%200%200%200-1.41%201.41zm4-2a5%205%200%200%200-7.07%200l-3%203a5%205%200%200%200%207.07%207.07l1.71-1.71a1%201%200%200%200-1.41-1.42l-1.71%201.71a3%203%200%200%201-4.24-4.24l3-3a3%203%200%200%201%204.24%200%201%201%200%200%200%201.41-1.41z%27/%3E%3C/svg%3E") center/14px 14px no-repeat;color:var(--dsw-alias-menu-icon)}',
-			'.dsm-relink-button:hover{color:var(--dsw-alias-label-primary)}',
+			'.dsm-relink-button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;margin:-4px;padding:0;border:0;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}',
+			`:root:not(:has(#${RELINK_ICON_ID})) .dsm-relink-button>svg{display:none}`,
+			`:root:not(:has(#${RELINK_ICON_ID})) .dsm-relink-button::before{content:"";width:14px;height:14px;background:currentColor;mask:${RELINK_FALLBACK_ICON} center/contain no-repeat}`,
+			'.dsm-relink-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-2px}',
+			// Keep the action in the Tab order, but out of the layout and hit testing until row hover or keyboard focus.
+			// Non-hover devices use the native action strip's existing expanded/collapsed rules.
+			'@media(hover:hover){[data-row-key="workspace:"]>[class*="rowActions"]:has(>.dsm-relink-button){display:inline-flex}[data-row-key="workspace:"]:not(:hover)>[class*="rowActions"]:has(>.dsm-relink-button:not(:focus-visible)){position:absolute;opacity:0;pointer-events:none}.dsm-relink-button:hover{color:var(--dsw-alias-label-primary)}}',
 			'.dsm-relink-modal.dsm-relink-modal{width:min(560px,100%)}',
 			'.dsm-relink-list{display:flex;flex-direction:column;max-height:220px;overflow:auto;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md)}',
-			'.dsm-relink-row{display:flex;flex-direction:column;gap:1px;padding:6px 10px;border-top:.5px solid var(--dsw-alias-border-l2)}',
+			'.dsm-relink-row{display:flex;flex-direction:column;flex:none;gap:1px;padding:6px 10px;border-top:.5px solid var(--dsw-alias-border-l2)}',
 			'.dsm-relink-row:first-child{border-top:0}',
 			'.dsm-relink-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px;color:var(--dsw-alias-label-primary)}',
 			'.dsm-relink-path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
 			'.dsm-relink-empty{padding:10px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+			'button[data-dsm-project-placeholder],button[data-dsm-project-placeholder]>svg{color:var(--dsw-alias-label-tertiary)}',
 			'.dsm-hover-lines{display:flex;flex-direction:column;gap:8px}',
 			'.dsm-hover-path{overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:16px;white-space:nowrap}',
 			'.dsm-hover-status{display:flex;align-items:center;gap:8px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:20px}',
@@ -433,8 +514,8 @@ window.__ModuleLoader__.load({
 		let workspacesService;
 		/** Host Remote: deleting a session, revealing a path and opening a workspace all go through `remote.sessionMenu`. */
 		let sessionMenuRemote;
-		/** Kernel Remote for choosing a folder (project source folders, relinking); absent in installs that do not mount it. */
-		let directoryPickerRemote;
+		/** Whether this host exposes the create-project endpoints; older hosts keep the kernel's folder-picker flow. */
+		let createProjectSupported = false;
 		/** This plugin's client context, used to remount the remote service when it is not ready at delete time. */
 		let pluginCtx;
 
@@ -490,13 +571,15 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * Main view session id (undefined when there is no session list).
+		 * Main view session id, using the live reference when available: the removal event can drop its list row before the Remote resolves.
 		 * @returns the session id or undefined.
 		 */
 		function currentMainSessionId() {
-			if (sessionsList === void 0) return void 0;
 			try {
-				return mainSessionId(sessionsList.getSnapshot());
+				const facade = pluginCtx?.get?.("uiWorkspace");
+				const navigation = facade?.[Symbol.for("cordis.original")] ?? facade;
+				if (navigation && "mainReference" in navigation) return navigation.mainReference?.sessionId;
+				return mainSessionId(sessionsList?.getSnapshot());
 			} catch (_error) {
 				return void 0;
 			}
@@ -928,6 +1011,11 @@ window.__ModuleLoader__.load({
 			"application-required": "host.applicationRequired",
 			"batch-failed": "host.batchFailed",
 			"remove-failed": "host.removeFailed",
+			"delete-busy": "host.deleteBusy",
+			"delete-stop-timeout": "host.deleteStopTimeout",
+			"delete-unsupported": "host.deleteUnsupported",
+			"delete-native-failed": "host.deleteNativeFailed",
+			"delete-batch-limit": "host.deleteBatchLimit",
 			"reveal-failed": "host.revealFailed",
 			"workspace-unavailable": "host.workspaceUnavailable",
 			"workspace-create-failed": "host.workspaceCreateFailed",
@@ -1040,12 +1128,14 @@ window.__ModuleLoader__.load({
 		/**
 		 * The name an application shows in the menu.
 		 * @param application - `{ id, name }`; `id` is the absolute application path.
+		 * @param platform - the host OS, not the browser OS.
 		 * @param t - the string function injected by the component.
 		 * @returns the display name.
 		 */
-		function appName(application, t) {
+		function appName(application, platform, t) {
 			const id = typeof application?.id === "string" ? application.id : "";
 			const file = id.split(/[\\/]/).pop() ?? "";
+			if (platform === "win32" && file.toLowerCase() === "explorer.exe") return t("app.explorer");
 			const base = file.replace(/\.(app|exe)$/i, "");
 			if (base !== "") {
 				const key = APP_NAME_KEYS[base.toLowerCase()];
@@ -1084,11 +1174,12 @@ window.__ModuleLoader__.load({
 		function OpenWithMenuItem({ sessionId, useMenuOpenState, t }) {
 			const row = useSessionRow(sessionId);
 			const applications = useDeveloperApplications();
+			const platform = useHostPlatform();
 			const cwd = typeof row?.cwd === "string" && row.cwd !== "" ? row.cwd : void 0;
 			if (useItems().openWith === false) return null;
 			const items = applications.map((application) => ({
 				key: application.id,
-				label: t("menu.openWith", { name: appName(application, t) }),
+				label: t("menu.openWith", { name: appName(application, platform, t) }),
 				icon: application.icon === ""
 					? h(primitives.IconRightUpOutlineRegular)
 					: h("img", { className: "dsm-app-icon", src: application.icon, alt: "" }),
@@ -1381,12 +1472,90 @@ window.__ModuleLoader__.load({
 				button.remove();
 			};
 		}
+
+		/** Labels used by the kernel's sidebar add-workspace button. */
+		const ADD_WORKSPACE_LABELS = new Set(["添加工作区", "Add workspace", "新增工作區", "ワークスペースを追加"]);
+
+		function isAddWorkspaceButton(button) {
+			if (button === null || button === void 0 || typeof button.getAttribute !== "function") return false;
+			if (typeof button.closest === "function" && button.closest("[data-row-key]") !== null) return false;
+			const label = button.getAttribute("aria-label") ?? "";
+			return ADD_WORKSPACE_LABELS.has(label);
+		}
+
+		function matchesAddWorkspaceShortcut(button, event) {
+			return (button.getAttribute("aria-keyshortcuts") ?? "").toLowerCase().split(/\s+/).some(shortcut => {
+				const parts = shortcut.split("+");
+				if (!/^(?:key)?o$/.test(parts.pop() ?? "")) return false;
+				return parts.includes("meta") === !!event.metaKey &&
+					(parts.includes("control") || parts.includes("ctrl")) === !!event.ctrlKey &&
+					parts.includes("alt") === !!event.altKey && parts.includes("shift") === !!event.shiftKey;
+			});
+		}
+
+		/**
+		 * Replace the kernel's add-workspace button and its advertised shortcut with the Codex-style
+		 * create-project draft. The switch turned off returns the native behavior untouched.
+		 *
+		 * @param ctx - the client plugin context.
+		 * @returns the cleanup function.
+		 */
+		function installCreateProject(ctx) {
+			const body = typeof document === "undefined" ? null : document?.body ?? null;
+			if (body === null || typeof body.addEventListener !== "function") return () => {};
+			const windowRef = typeof window === "undefined" ? null : window;
+			const t = typeof ctx?.locale?.bind === "function" ? ctx.locale.bind(NS) : (key) => zh[key] ?? key;
+			const modalOpen = () => projectEditRequest !== null || projectMenuRequest !== null || projectConfirmRequest !== null;
+			const onClick = (event) => {
+				if (itemSettings.projectMenu === false) return;
+				if (createProjectSupported !== true) return;
+				const target = event?.target;
+				if (target === null || target === void 0 || typeof target !== "object") return;
+				const element = typeof target.closest === "function" ? target : target.parentElement;
+				if (element === null || element === void 0 || typeof element.closest !== "function") return;
+				const button = element.closest("button");
+				if (!isAddWorkspaceButton(button)) return;
+				if (typeof event.preventDefault === "function") event.preventDefault();
+				if (typeof event.stopPropagation === "function") event.stopPropagation();
+				if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
+				if (projectEditRequest === null) openProjectCreate(t);
+			};
+			const onKeyDown = (event) => {
+				if (itemSettings.projectMenu === false) return;
+				if (createProjectSupported !== true) return;
+				if (event === null || event === void 0 || typeof event !== "object") return;
+				if (event.defaultPrevented === true || event.isComposing === true || event.repeat === true) return;
+				const key = typeof event.key === "string" ? event.key.toLowerCase() : "";
+				const code = typeof event.code === "string" ? event.code : "";
+				if (code !== "KeyO" && key !== "o") return;
+				if (![...body.querySelectorAll("button")].some(button => isAddWorkspaceButton(button) && matchesAddWorkspaceShortcut(button, event))) return;
+				if (modalOpen()) return;
+				/* The kernel blocks shortcuts for unrelated modals; mirror that check so the draft never stacks on top. */
+				if (typeof document.querySelector === "function" && document.querySelector('[role="dialog"][aria-modal="true"]') !== null) return;
+				if (typeof event.preventDefault === "function") event.preventDefault();
+				if (typeof event.stopPropagation === "function") event.stopPropagation();
+				if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
+				openProjectCreate(t);
+			};
+			body.addEventListener("click", onClick, true);
+			if (windowRef !== null && typeof windowRef.addEventListener === "function") {
+				windowRef.addEventListener("keydown", onKeyDown, true);
+			}
+			return () => {
+				body.removeEventListener("click", onClick, true);
+				if (windowRef !== null && typeof windowRef.removeEventListener === "function") {
+					windowRef.removeEventListener("keydown", onKeyDown, true);
+				}
+				if (projectEditRequest?.mode === "create") closeProjectEdit();
+			};
+		}
 		// #endregion
 
 		// #region Delete confirmation dialog
 		/** Confirmation before permanent deletion: the same skeleton as the official archive dialog, danger-colored confirm button, no checkbox. */
 		function DeleteConfirmForm({ request, t }) {
 			const bulk = request.mode === "all";
+			const overLimit = bulk && request.sessionIds.length > DELETE_BATCH_LIMIT;
 			const [busy, setBusy] = React.useState(false);
 			const [error, setError] = React.useState(null);
 			const [partial, setPartial] = React.useState(null);
@@ -1396,7 +1565,7 @@ window.__ModuleLoader__.load({
 			/** Failure reason: reuse what the host reported, otherwise fall back to the "service is not ready" string. */
 			const reasonOf = (message) => (message === "" ? t("delete.unavailable") : message);
 			const confirm = () => {
-				if (busy) return;
+				if (busy || overLimit) return;
 				setBusy(true);
 				setError(null);
 				setPartial(null);
@@ -1405,16 +1574,16 @@ window.__ModuleLoader__.load({
 						if (sessionMenuRemote === void 0 && pluginCtx !== void 0) await mountRemote(pluginCtx);
 						if (sessionMenuRemote === void 0) throw new Error(t("delete.unavailable"));
 						if (bulk) {
-							const ids = request.sessionIds;
-							const wasMainView = ids.includes(currentMainSessionId());
-							const call = await callHost(() => sessionMenuRemote.deleteSessions(ids));
+							const call = await callHost(() => sessionMenuRemote.deleteSessions(request.sessionIds));
 							const value = call.value;
 							/* A protocol-layer failure (not connected / endpoint gone) yields no business result at all, so the whole batch counts as failed. */
 							if (!call.ok) throw new Error(reasonOf(call.message));
 							if (value === null || typeof value !== "object") throw new Error(t("delete.unavailable"));
 							/* Only zero deletions count as a total failure (the host may have rejected the whole batch). */
 							if (value.ok !== true && (value.deleted ?? 0) === 0) throw new Error(reasonOf(businessFailure(value, t)));
-							if (wasMainView) clearMainView();
+							/* Older hosts only send counts. Never infer which active Session they removed. */
+							const current = currentMainSessionId();
+							if (current !== void 0 && Array.isArray(value.removedIds) && value.removedIds.includes(current)) clearMainView();
 							/* On partial failure stay in the dialog and report the counts, so the user knows which step did not work. */
 							if ((value.failed ?? 0) > 0) {
 								setPartial({ done: value.deleted ?? 0, failed: value.failed });
@@ -1423,12 +1592,11 @@ window.__ModuleLoader__.load({
 							closeDeleteDialog();
 							return;
 						}
-						const wasMainView = currentMainSessionId() === request.sessionId;
 						const call = await callHost(() => sessionMenuRemote.deleteSession(request.sessionId));
 						const value = call.value;
 						if (!call.ok) throw new Error(reasonOf(call.message));
 						if (value === null || typeof value !== "object" || value.ok !== true) throw new Error(reasonOf(businessFailure(value, t)));
-						if (wasMainView) clearMainView();
+						if (value.removed === true && currentMainSessionId() === request.sessionId) clearMainView();
 						/* The parent session is gone either way; when a few sub-sessions survived, report the count. */
 						if ((value.failed ?? 0) > 0) {
 							setPartial({ done: 1, failed: value.failed });
@@ -1450,13 +1618,14 @@ window.__ModuleLoader__.load({
 				description: bulk ? t("delete.archivedDesc", { n: request.sessionIds.length }) : t("delete.desc"),
 				footer: h(Fragment, null,
 					h(primitives.Button, { variant: "outline", disabled: busy, onClick: close }, t("delete.cancel")),
-					h(primitives.Button, { variant: "outline", disabled: busy, onClick: confirm },
+					h(primitives.Button, { variant: "outline", disabled: busy || overLimit, onClick: confirm },
 						h("span", { className: "dsm-danger-label" }, bulk ? t("delete.archivedConfirm") : t("delete.confirm")))),
 				children: [
 					busy && h("div", { className: "dsm-status-text", role: "status", key: "busy" }, bulk ? t("delete.archivedPending") : t("delete.pending")),
 					partial !== null && h("div", { className: "dsm-status-text", role: "status", key: "partial" },
 						t(bulk ? "delete.archivedPartial" : "delete.partial", { done: partial.done, failed: partial.failed })),
-					error !== null && h("div", { className: "dsm-error-text", role: "alert", key: "error" }, t("delete.failedWith", { message: error }))
+					(error !== null || overLimit) && h("div", { className: "dsm-error-text", role: "alert", key: "error" },
+						t("delete.failedWith", { message: error ?? t("host.deleteBatchLimit") }))
 				]
 			});
 		}
@@ -1484,30 +1653,6 @@ window.__ModuleLoader__.load({
 		}
 		// #endregion
 
-		// #region Directory picker
-		/**
-		 * Ask the kernel's directory picker for a folder.
-		 *
-		 * The picker is a first-party Remote namespace of its own, and a trimmed install may not mount it — then the
-		 * caller says so instead of pretending. Cancelling is not a failure: it answers undefined, and the previous
-		 * choice stands.
-		 *
-		 * @param t - string function.
-		 * @returns the chosen folder, or undefined when the user cancelled.
-		 */
-		async function pickDirectory(t) {
-			if (directoryPickerRemote === void 0 && pluginCtx !== void 0) {
-				await mountRemote(pluginCtx);
-				directoryPickerRemote = pluginCtx.get("remote.directoryPicker");
-			}
-			if (directoryPickerRemote === void 0 || typeof directoryPickerRemote.pick !== "function") throw new Error(t("picker.unavailable"));
-			const call = await callHost(() => directoryPickerRemote.pick());
-			if (!call.ok) throw new Error(call.message === "" ? t("picker.unavailable") : call.message);
-			const picked = call.value;
-			return typeof picked === "string" && picked !== "" ? picked : void 0;
-		}
-		// #endregion
-
 		// #region Project menu
 		/*
 		 * The project row (a workspace in the kernel's words) is drawn by the sidebar itself and exposes no slot, so
@@ -1517,8 +1662,7 @@ window.__ModuleLoader__.load({
 		 *
 		 * "Remove" is deliberately not "delete": it only drops the registration (`workspaces.delete`), which keeps the
 		 * folder and every session log on disk. The kernel then lists those sessions under "未分组"/"Ungrouped", and
-		 * registering the folder again brings them back. The metadata below is keyed by path (not by workspace id) for
-		 * the same reason: removing and re-adding a project must not lose its extra folders.
+			 * the move action can attach those sessions to another project.
 		 *
 		 * Folder selections stay in the dialog until the Host saves the workspace and its grants.
 		 */
@@ -1534,7 +1678,7 @@ window.__ModuleLoader__.load({
 			const snapshot = workspacesList?.getSnapshot?.();
 			const items = snapshot?.items;
 			if (!Array.isArray(items)) return [];
-			return items.filter((item) => item !== null && typeof item === "object" && typeof item.workspaceId === "string");
+			return items.filter((item) => item !== null && typeof item === "object" && typeof item.workspaceId === "string" && item.workspaceId !== "");
 		}
 
 		/**
@@ -1792,13 +1936,44 @@ window.__ModuleLoader__.load({
 			const path = workspace?.path ?? seed.path;
 			const title = workspace?.title ?? seed.title;
 			const request = {
-				workspaceId: seed.workspaceId, id: {}, name: title, title,
+				mode: "edit", workspaceId: seed.workspaceId, id: {}, name: title, title,
 				paths: path ? [path] : [], primary: path, baselinePaths: [], tickets: [],
-				access: "loading", canAdd: false, picking: false, remove: false, busy: false, error: null
+				access: "loading", canAdd: false, picking: false, busy: false, error: null,
+				confirmRemove: false, removeError: null
 			};
 			projectEditRequest = request;
 			publishProjectEdit();
 			void loadProjectFolders(request, t);
+		}
+
+		/** Open a draft with an optional name and one or more source folders. */
+		function openProjectCreate(t, onCreated) {
+			const request = {
+				mode: "create", workspaceId: null, id: {}, name: "", title: "",
+				paths: [], primary: "", baselinePaths: [], tickets: [],
+				access: "loading", canAdd: false, picking: false, busy: false, error: null,
+				confirmRemove: false, removeError: null, onCreated
+			};
+			projectEditRequest = request;
+			publishProjectEdit();
+			void loadProjectCreateAccess(request, t);
+		}
+
+		async function loadProjectCreateAccess(request, t) {
+			const host = sessionMenuRemote;
+			if (typeof host?.projectCreateAccess !== "function") {
+				updateProjectEdit({ access: "unsupported", error: t("project.createUnavailable") });
+				return;
+			}
+			const { ok, value } = await callHost(() => host.projectCreateAccess());
+			if (projectEditRequest?.id !== request.id) return;
+			if (ok && value?.ok === true && typeof value.canAdd === "boolean") {
+				updateProjectEdit({ access: "ready", canAdd: value.canAdd });
+			} else if (ok && value?.code === "unsupported") {
+				updateProjectEdit({ access: "unsupported", error: t("project.createUnavailable") });
+			} else {
+				updateProjectEdit({ access: "failed", error: t("project.createUnavailable") });
+			}
 		}
 
 		async function loadProjectFolders(request, t) {
@@ -1831,22 +2006,44 @@ window.__ModuleLoader__.load({
 			return reason instanceof Error ? reason.message : String(reason);
 		}
 
+		function defaultProjectName(request) {
+			if (request.mode !== "create" || !request.primary) return "";
+			const path = request.primary;
+			// The Host and client can run on different platforms. POSIX folder names can contain backslashes.
+			const separator = /^[a-z]:[\\/]|^\\\\/i.test(path) ? /[\\/]/ : "/";
+			return path.split(separator).filter(Boolean).at(-1)?.trim() || path;
+		}
+
 		async function saveProjectEdit(t) {
 			const request = projectEditRequest;
 			if (request === null || request.busy || request.picking) return;
-			if (request.access !== "ready" && request.access !== "unsupported") return;
-			const name = request.name.trim();
-			if (!request.remove && name === "") {
+			const creating = request.mode === "create";
+			if (creating ? request.access !== "ready" : (request.access !== "ready" && request.access !== "unsupported")) return;
+			const name = request.name.trim() || defaultProjectName(request);
+			if (name === "") {
 				updateProjectEdit({ error: t("project.nameRequired") });
 				return;
 			}
-			if (!request.remove && !request.primary) return;
+			if (!request.primary) return;
 			updateProjectEdit({ busy: true, error: null });
 			try {
-				if (request.access === "unsupported") {
+				if (creating) {
+					const host = sessionMenuRemote;
+					if (typeof host?.createProject !== "function") throw new Error(t("project.unavailable"));
+					const { ok, value, message } = await callHost(() => host.createProject(name, {
+						primary: request.primary,
+						paths: request.paths.filter((path) => path !== request.primary),
+						tickets: request.tickets.filter((item) => request.paths.includes(item.path)).map((item) => item.ticket)
+					}));
+					if (!ok || value?.ok !== true) throw new Error(message || value?.error || t("project.unavailable"));
+					if (projectEditRequest?.id === request.id) {
+						closeProjectEdit();
+						if (typeof value.workspaceId === "string") request.onCreated?.(value.workspaceId);
+					}
+					return;
+				} else if (request.access === "unsupported") {
 					if (workspacesService === void 0) throw new Error(t("project.unavailable"));
-					if (request.remove) await workspacesService.delete(request.workspaceId);
-					else if (name !== request.title) await workspacesService.rename(request.workspaceId, name);
+					if (name !== request.title) await workspacesService.rename(request.workspaceId, name);
 				} else {
 					const host = sessionMenuRemote;
 					if (typeof host?.saveProjectEdit !== "function") throw new Error(t("project.unavailable"));
@@ -1856,7 +2053,7 @@ window.__ModuleLoader__.load({
 						paths: request.paths.filter((path) => path !== request.primary),
 						baselinePaths: request.baselinePaths,
 						tickets: request.tickets.filter((item) => request.paths.includes(item.path)).map((item) => item.ticket),
-						remove: request.remove
+						remove: false
 					}));
 					if (!ok || value?.ok !== true) throw new Error(message || value?.error || t("project.unavailable"));
 				}
@@ -1866,13 +2063,47 @@ window.__ModuleLoader__.load({
 			}
 		}
 
+		/**
+		 * Remove the project after the edit dialog's confirmation modal. The edit dialog stays behind the modal;
+		 * cancelling only closes the modal, confirming removes the registration and closes both.
+		 */
+		async function removeProjectFromEdit(t) {
+			const request = projectEditRequest;
+			if (request === null || request.mode === "create" || request.busy || request.picking) return;
+			updateProjectEdit({ busy: true, removeError: null });
+			try {
+				if (request.access === "unsupported") {
+					if (workspacesService === void 0) throw new Error(t("project.unavailable"));
+					await workspacesService.delete(request.workspaceId);
+				} else {
+					const host = sessionMenuRemote;
+					if (typeof host?.saveProjectEdit !== "function") throw new Error(t("project.unavailable"));
+					const { ok, value, message } = await callHost(() => host.saveProjectEdit(request.workspaceId, {
+						name: request.name.trim(),
+						primary: request.primary,
+						paths: request.paths.filter((path) => path !== request.primary),
+						baselinePaths: request.baselinePaths,
+						tickets: request.tickets.filter((item) => request.paths.includes(item.path)).map((item) => item.ticket),
+						remove: true
+					}));
+					if (!ok || value?.ok !== true) throw new Error(message || value?.error || t("project.unavailable"));
+				}
+				if (projectEditRequest?.id === request.id) closeProjectEdit();
+			} catch (reason) {
+				if (projectEditRequest?.id === request.id) updateProjectEdit({ busy: false, removeError: projectErrorText(reason) });
+			}
+		}
+
 		async function addProjectFolder(t) {
 			const request = projectEditRequest;
 			const host = sessionMenuRemote;
-			if (request === null || request.busy || request.picking || request.remove || !request.canAdd ||
-				typeof host?.pickProjectDirectory !== "function") return;
+			const creating = request?.mode === "create";
+			if (request === null || request.busy || request.picking || !request.canAdd) return;
+			if (creating ? typeof host?.pickProjectCreateDirectory !== "function" : typeof host?.pickProjectDirectory !== "function") return;
 			updateProjectEdit({ picking: true, error: null });
-			const { ok, value, message } = await callHost(() => host.pickProjectDirectory(request.workspaceId));
+			const { ok, value, message } = creating
+				? await callHost(() => host.pickProjectCreateDirectory())
+				: await callHost(() => host.pickProjectDirectory(request.workspaceId));
 			const current = projectEditRequest;
 			if (current?.id !== request.id) return;
 			if (!ok || value?.ok !== true || (value.path !== null && (typeof value.path !== "string" || typeof value.ticket !== "string"))) {
@@ -1979,7 +2210,9 @@ window.__ModuleLoader__.load({
 			const name = parts.at(-1) ?? path;
 			return h("div", { className: "dsm-project-folder", "data-primary": primary ? "true" : void 0 },
 				h("span", { className: "dsm-project-folder-icon", "aria-hidden": "true" }, h(primitives.IconFolderOpenRegular, { size: 14 })),
-				h("span", { className: "dsm-project-folder-text" }, h("span", { className: "dsm-project-folder-name", title: path }, name)),
+				h("span", { className: "dsm-project-folder-text", title: path },
+					h("span", { className: "dsm-project-folder-name" }, name),
+					parts.length > 1 && h("span", { className: "dsm-project-folder-path" }, path.slice(0, path.lastIndexOf(name)).replace(/[\\/]+$/, ""))),
 				h("span", { className: "dsm-project-folder-actions" },
 					primary ? h("span", { className: "dsm-project-badge" }, t("project.primary")) : h("button", {
 						type: "button", className: "dsm-project-promote", disabled: busy,
@@ -1999,46 +2232,80 @@ window.__ModuleLoader__.load({
 
 		function ProjectEditForm({ request, t }) {
 			const busy = request.busy || request.picking;
-			const ready = request.access === "ready" || request.access === "unsupported";
+			const creating = request.mode === "create";
+			const ready = creating ? request.access === "ready" : request.access === "ready" || request.access === "unsupported";
 			const editable = request.access === "ready";
-			const canSave = ready && !busy && (request.remove || (request.name.trim() !== "" && Boolean(request.primary)));
-			const close = () => { if (!request.busy) closeProjectEdit(); };
+			const defaultName = defaultProjectName(request);
+			const canSave = ready && !busy && Boolean(request.primary) && Boolean(request.name.trim() || defaultName);
+			const close = () => { if (!request.busy && !request.confirmRemove) closeProjectEdit(); };
 			const rows = request.paths.map((path) => h(ProjectFolderRow, {
-				key: path, path, primary: path === request.primary, busy: busy || request.remove, editable, t
+				key: path, path, primary: path === request.primary, busy, editable, t
 			}));
 			rows.push(h("button", {
 				key: "add", type: "button", className: "dsm-project-add",
-				disabled: busy || request.remove || request.access === "loading" || !request.canAdd,
+				disabled: busy || request.access === "loading" || !request.canAdd,
 				title: t(request.canAdd ? "project.accessAddTitle" : "project.accessUnavailable"),
 				onClick: () => void addProjectFolder(t)
-			}, h(primitives.IconPlusOutlineRegular, { size: 14 }), h("span", null, t("project.accessAdd"))));
-			return h(primitives.Modal, {
+			}, h(primitives.IconPlusOutlineRegular, { size: 16 }), h("span", null, t(request.picking ? "project.adding" : "project.accessAdd"))));
+			const modal = h(primitives.Modal, {
 				open: true,
 				onClose: close,
 				closeLabel: t("close"),
-				title: t("project.editTitle"),
+				title: t(creating ? "project.createTitle" : "project.editTitle"),
 				className: "dsm-project-modal",
 				footer: h(Fragment, null,
-					h(primitives.Button, {
+					!creating && h(primitives.Button, {
 						variant: "ghost", className: "dsm-project-remove-local", disabled: busy || !ready,
-						"aria-pressed": request.remove,
-						onClick: () => updateProjectEdit({ remove: !request.remove, error: null })
-					}, t(request.remove ? "project.keepLocal" : "project.removeLocal")),
+						onClick: () => updateProjectEdit({ confirmRemove: true, removeError: null, error: null })
+					}, t("project.removeLocal")),
 					h(primitives.Button, { variant: "ghost", disabled: request.busy, onClick: close }, t("project.cancel")),
 					h(primitives.Button, { variant: "primary", disabled: !canSave, onClick: () => void saveProjectEdit(t) },
-						t(request.busy ? "project.saving" : "project.save"))),
-				children: [h("label", { className: "dsm-project-name-field", key: "name" },
+						t(creating ? request.busy ? "project.creating" : "project.create" : request.busy ? "project.saving" : "project.save"))),
+				children: [h("label", { key: "name" },
+					h("span", { className: "dsm-project-label dsm-project-name-label" }, t(creating ? "project.nameOptional" : "project.name")),
+					h("span", { className: "dsm-project-name-field" },
 					h("span", { className: "dsm-project-name-icon", "aria-hidden": "true" }, h(primitives.IconFolderOpenRegular, { size: 14 })),
 					h("input", {
 						className: "dsm-project-input", value: request.name, maxLength: 120, spellCheck: false,
-						disabled: busy || request.remove, "aria-label": t("project.name"),
-						onChange: (event) => updateProjectEdit({ name: event.target.value })
-					})), h("div", { className: "dsm-project-field", key: "folders" },
+						placeholder: creating ? defaultName || t("project.namePlaceholder") : void 0,
+						disabled: busy, autoFocus: creating,
+						onChange: (event) => updateProjectEdit({ name: event.target.value }),
+						onBlur: (event) => {
+							if (creating && event.target.value !== "" && event.target.value.trim() === "") updateProjectEdit({ name: "" });
+						}
+					}))), h("div", { className: "dsm-project-field", key: "folders" },
 					h("span", { className: "dsm-project-label" }, t("project.folders")),
 					h("div", { className: "dsm-project-folder-list", "aria-busy": request.access === "loading" }, rows)),
 					request.error !== null && h("div", {
 						className: "dsm-error-text", role: "alert", key: "error"
 					}, t("project.failedWith", { message: request.error }))]
+			});
+			if (!creating && request.confirmRemove === true) {
+				return h(Fragment, null, modal, h(ProjectRemoveConfirm, { request, t }));
+			}
+			return modal;
+		}
+
+		/** Confirmation modal stacked above the edit dialog before a project is removed. */
+		function ProjectRemoveConfirm({ request, t }) {
+			const busy = request.busy;
+			const close = () => {
+				if (!busy) updateProjectEdit({ confirmRemove: false, removeError: null });
+			};
+			return h(primitives.Modal, {
+				open: true,
+				onClose: close,
+				closeLabel: t("close"),
+				title: t("project.removeTitle", { name: request.title || request.name || "" }),
+				description: t("project.removeDesc"),
+				className: "dsm-project-confirm-modal",
+				footer: h(Fragment, null,
+					h(primitives.Button, { variant: "outline", disabled: busy, onClick: close }, t("project.cancel")),
+					h(primitives.Button, { variant: "outline", className: "dsm-project-remove-confirm", disabled: busy, onClick: () => void removeProjectFromEdit(t) },
+						h("span", { className: "dsm-danger-label" }, t(busy ? "project.removing" : "project.removeConfirm")))),
+				children: request.removeError === null ? null : h("div", {
+					className: "dsm-error-text", role: "alert"
+				}, t("project.failedWith", { message: request.removeError }))
 			});
 		}
 
@@ -2046,7 +2313,7 @@ window.__ModuleLoader__.load({
 		function ProjectEditDialog({ t }) {
 			const request = React.useSyncExternalStore(subscribeProjectEdit, readProjectEdit, readProjectEdit);
 			if (request === null) return null;
-			return h(ProjectEditForm, { key: request.workspaceId, request, t });
+			return h(ProjectEditForm, { key: request.mode === "create" ? "create" : request.workspaceId, request, t });
 		}
 
 		/** Confirmation body for "remove project" and "archive all". */
@@ -2060,8 +2327,8 @@ window.__ModuleLoader__.load({
 				open: true,
 				onClose: close,
 				closeLabel: t("close"),
-				title: remove ? t("project.removeTitle") : t("project.archiveTitle"),
-				description: remove ? t("project.removeDesc", { name: request.title }) : t("project.archiveDesc", {
+				title: remove ? t("project.removeTitle", { name: request.title }) : t("project.archiveTitle"),
+				description: remove ? t("project.removeDesc") : t("project.archiveDesc", {
 					name: request.title,
 					n: request.count
 				}),
@@ -2261,25 +2528,110 @@ window.__ModuleLoader__.load({
 				rows.push({
 					id,
 					title: typeof row.title === "string" ? row.title : "",
-					cwd: typeof row.cwd === "string" ? row.cwd : ""
+					cwd: typeof row.cwd === "string" ? row.cwd : "",
+					running: row.running === true
 				});
 			}
 			return rows;
 		}
 
-		/**
-		 * The folder the dialog starts with: the one project whose path is the common folder of every stranded
-		 * session, when there is exactly one.
-		 *
-		 * @param sessions - the orphan rows.
-		 * @returns a workspace path, or `""`.
-		 */
+		function projectName(project) {
+			const title = project.title || project.path || project.workspaceId;
+			if (title !== "default-workspace") return title;
+			return pluginCtx?.locale?.bind?.("workspace")?.("workspace.defaultName") || title;
+		}
+
+		function projectFolderName(project) {
+			return typeof project.path === "string" ? project.path.split(/[\\/]/).filter(Boolean).at(-1) ?? "" : "";
+		}
+
+		/** Keep the normal labels short, disambiguating identical titles with their folder or stable id. */
+		function projectLabel(project, projects) {
+			const name = projectName(project);
+			const matches = projects.filter(item => projectName(item) === name);
+			if (matches.length === 1) return name;
+			const folder = projectFolderName(project);
+			if (folder && matches.filter(item => projectFolderName(item) === folder).length === 1) {
+				return folder === name ? name : `${name} · ${folder}`;
+			}
+			return `${name} · ${project.workspaceId}`;
+		}
+
+		function movableSession(id, projects) {
+			const row = sessionsList?.getSnapshot?.()?.byId?.[id];
+			if (!row || row.blank === true || row.origin === "subagent" || archivedSnapshot().has(id)) return;
+			const workspace = projects.find(project => project.sessionIds?.includes(id));
+			return { running: row.running === true, workspace };
+		}
+
+		const TRANSFER_ERRORS = {
+			"selection-changed": "relink.changed", "transfer-running": "relink.running", "transfer-busy": "relink.transferBusy",
+			"transfer-failed": "relink.transferFailed", "transfer-recovery-failed": "relink.recoveryFailed",
+			"transfer-unsupported": "relink.transferUnsupported", "not-authorized": "relink.transferDenied"
+		};
+		const movingSessions = new Set();
+		async function moveOne(sessionId, workspaceId, sourceId, menus, t) {
+			if (movingSessions.has(sessionId)) return;
+			const projects = workspaceViews();
+			const project = projects.find(item => item.workspaceId === workspaceId);
+			const session = movableSession(sessionId, projects);
+			if (!project || !session || session.workspace?.workspaceId !== sourceId || workspaceId === sourceId) return menus.notify(t("relink.changed"));
+			if (session.running) return menus.notify(t("relink.running"));
+			const remote = sessionMenuRemote;
+			const method = sourceId === void 0 ? "moveToProject" : "transferSessionToProject";
+			if (typeof remote?.[method] !== "function") return menus.notify(t("relink.unavailable"));
+			movingSessions.add(sessionId);
+			try {
+				const { ok, value, message } = await callHost(() => sourceId === void 0
+					? remote.moveToProject([sessionId], workspaceId)
+					: remote.transferSessionToProject(sessionId, sourceId, workspaceId));
+				if (ok && value?.ok === true && value.linked === 1) {
+					menus.notify(t("relink.moved", { name: projectLabel(project, workspaceViews()) }), true);
+				} else {
+					const key = sourceId === void 0 ? void 0 : TRANSFER_ERRORS[value?.code];
+					const reason = key ? t(key) : value?.skipped ? t("relink.running") : message || businessFailure(value, t);
+					menus.notify(reason || t("relink.failedShort"));
+				}
+			} finally {
+				movingSessions.delete(sessionId);
+			}
+		}
+
+		/** Native submenus own hover, keyboard navigation, viewport bounds and dismissal. */
+		function installMoveMenu(ctx) {
+			const menus = ctx.get("contextMenus");
+			if (typeof menus?.register !== "function") return;
+			const t = ctx.locale.bind(NS);
+			return menus.register({
+				id: "session-menu.move", target: "session", order: 510,
+				observe: () => [workspacesList, sessionsList, ctx.locale].filter(source => typeof source?.subscribe === "function"),
+				resolve: ({ sessionId }) => {
+					const projects = workspaceViews();
+					const session = movableSession(sessionId, projects);
+					if (!session) return [];
+					const sourceId = session.workspace?.workspaceId;
+					// Detect environment support from the service, even if a cached row lacks its environment id.
+					if (sourceId !== void 0 && typeof workspacesService?.environments?.getSnapshot !== "function" &&
+						typeof session.workspace.defaultEnvironmentId !== "string") return [];
+					const children = projects.filter(project => project.workspaceId !== sourceId).map(project => ({
+						id: project.workspaceId, label: projectLabel(project, projects),
+						run: () => moveOne(sessionId, project.workspaceId, sourceId, menus, t)
+					}));
+					if (session.running || !children.length) {
+						children.splice(0, children.length, { id: "unavailable", disabled: true, label: t(session.running ? "relink.running" : sourceId === void 0 ? "relink.noProjects" : "relink.noOtherProjects") });
+					}
+					return [{ id: "move", label: t("menu.moveToProject"), icon: { key: "session-menu.project" }, children }];
+				}
+			});
+		}
+
+		/** Preselect only an unambiguous match for the common source directory. */
 		function defaultRelinkTarget(sessions) {
 			const folders = new Set(sessions.map((entry) => entry.cwd).filter((cwd) => cwd !== ""));
 			if (folders.size !== 1) return "";
 			const [folder] = [...folders];
-			const match = workspaceViews().find((workspace) => typeof workspace.path === "string" && workspace.path === folder);
-			return match === void 0 ? "" : match.path;
+			const matches = workspaceViews().filter(workspace => workspace.path === folder);
+			return matches.length === 1 ? matches[0].workspaceId : "";
 		}
 
 		/** Select value meaning "every stranded session", because `""` is a real cwd (a session with no folder). */
@@ -2341,7 +2693,6 @@ window.__ModuleLoader__.load({
 			return relinkRequest;
 		}
 
-		/** Open the dialog with a fresh snapshot of the stranded sessions. */
 		function openRelinkDialog() {
 			const sessions = orphanSessions();
 			const sources = relinkSources(sessions);
@@ -2356,6 +2707,7 @@ window.__ModuleLoader__.load({
 				error: null
 			};
 			publishRelink();
+			return true;
 		}
 
 		/**
@@ -2381,33 +2733,19 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * Ask for a folder with the host picker and use it as the target.
-		 * @param t - the string function.
-		 */
-		async function chooseRelinkFolder(t) {
-			if (relinkRequest === null || relinkRequest.busy) return;
-			try {
-				const picked = await pickDirectory(t);
-				if (typeof picked === "string" && picked !== "") updateRelink({ target: picked, error: null });
-			} catch (error) {
-				updateRelink({ error: t("project.failedWith", { message: error instanceof Error ? error.message : String(error) }) });
-			}
-		}
-
-		/**
-		 * Run the relink: hand the ids and the target folder to the host, then close and report the counts.
+		 * Hand the session ids and target workspace id to the host, then report the counts.
 		 * @param t - the string function.
 		 */
 		async function saveRelink(t) {
 			const request = relinkRequest;
 			if (request === null || request.busy) return;
-			if (request.target.trim() === "") {
+			if (!findWorkspace(request.target)) {
 				updateRelink({ error: t("relink.noTarget") });
 				return;
 			}
 			updateRelink({ busy: true, error: null });
 			const remote = sessionMenuRemote;
-			if (remote === void 0 || typeof remote.relinkSessions !== "function") {
+			if (remote === void 0 || typeof remote.moveToProject !== "function") {
 				updateRelink({ busy: false, error: t("relink.unavailable") });
 				return;
 			}
@@ -2417,21 +2755,27 @@ window.__ModuleLoader__.load({
 				return;
 			}
 			const ids = chosen.map((entry) => entry.id);
-			const result = await callHost(() => remote.relinkSessions(ids, request.target.trim()));
+			const result = await callHost(() => remote.moveToProject(ids, request.target));
+			if (relinkRequest?.seq !== request.seq) return;
 			if (!result.ok) {
 				updateRelink({ busy: false, error: t("project.failedWith", { message: result.message }) });
 				return;
 			}
 			const value = result.value;
 			const linked = typeof value?.linked === "number" ? value.linked : 0;
-			if (value?.ok !== true && linked === 0) {
-				const reason = businessFailure(value, t);
+			if (linked === 0) {
+				const reason = value?.skipped ? t("relink.skipped", { n: value.skipped }) : businessFailure(value, t);
 				updateRelink({ busy: false, error: reason === "" ? t("relink.failedShort") : t("project.failedWith", { message: reason }) });
 				return;
 			}
 			const failed = typeof value.failed === "number" ? value.failed : 0;
 			closeRelinkDialog();
-			showOpenFailure(failed > 0 ? `${t("relink.done", { linked })} · ${t("relink.failed", { failed })}` : t("relink.done", { linked }));
+			const notes = [t("relink.done", { linked })];
+			if (failed) notes.push(t("relink.failed", { failed }));
+			if (value.skipped) notes.push(t("relink.skipped", { n: value.skipped }));
+			const menus = pluginCtx?.get?.("contextMenus");
+			if (menus?.notify) menus.notify(notes.join(" · "), notes.length === 1);
+			else showOpenFailure(notes.join(" · "));
 		}
 
 		/** One stranded session line inside the dialog. */
@@ -2442,23 +2786,54 @@ window.__ModuleLoader__.load({
 			}, entry.cwd !== "" ? entry.cwd : t("relink.noFolder")));
 		}
 
-		/** The relink dialog body: the stranded rows, the target folder, and the two footer buttons. */
+		/** The bulk move dialog: the stranded rows and the target workspace. */
 		function RelinkForm({ request, t }) {
 			const workspaces = workspaceViews();
 			const target = request.target;
-			const known = workspaces.some((workspace) => workspace.path === target);
+			const known = workspaces.some((workspace) => workspace.workspaceId === target);
 			const options = workspaces.map((workspace) => h("option", {
 				key: workspace.workspaceId,
-				value: typeof workspace.path === "string" ? workspace.path : ""
-			}, `${typeof workspace.title === "string" ? workspace.title : ""} — ${typeof workspace.path === "string" ? workspace.path : ""}`));
+				value: workspace.workspaceId
+			}, projectLabel(workspace, workspaces)));
 			const chosen = relinkChosen(request);
 			const sources = request.sources ?? [];
 			const list = chosen.length === 0
 				? [h("div", { className: "dsm-relink-empty" }, t("relink.empty"))]
 				: chosen.map((entry) => h(RelinkSessionRow, { key: entry.id, entry, t }));
+			const fields = [];
+			fields.push(h("div", { className: "dsm-project-field", key: "source" }, h("span", {
+					className: "dsm-project-label"
+				}, t("relink.source")), h("select", {
+					className: "dsm-project-input",
+					value: request.source,
+					disabled: request.busy,
+					"aria-label": t("relink.source"),
+					onChange: (event) => {
+						const value = event.target.value;
+						const match = defaultRelinkTarget(request.sessions.filter(entry => entry.cwd === value));
+						updateRelink({ source: value, target: match || request.target, error: null });
+					}
+				}, [h("option", { key: "__all", value: RELINK_ALL_SOURCES }, t("relink.allSources", { n: request.sessions.length })), ...sources.map((entry) => h("option", {
+					key: entry.cwd === "" ? "__none" : entry.cwd,
+					value: entry.cwd
+				}, `${entry.cwd !== "" ? entry.cwd : t("relink.noFolder")} · ${entry.count}`))])));
+			fields.push(
+				h("div", { className: "dsm-project-field", key: "list" }, h("span", { className: "dsm-project-label" }, t("relink.listTitle")), h("div", {
+					className: "dsm-relink-list"
+				}, list)),
+				h("div", { className: "dsm-project-field", key: "target" }, h("span", { className: "dsm-project-label" }, t("relink.target")), h("select", {
+					className: "dsm-project-input",
+					value: known ? target : "",
+					disabled: request.busy,
+					"aria-label": t("relink.target"),
+					onChange: (event) => updateRelink({ target: event.target.value, error: null })
+				}, [h("option", { key: "", value: "" }, t(options.length ? "relink.choose" : "relink.noProjects")), ...options])));
+			if (request.error !== null) {
+				fields.push(h("div", { className: "dsm-error-text", role: "alert", key: "error" }, request.error));
+			}
 			return h(primitives.Modal, {
 				open: true,
-				onClose: closeRelinkDialog,
+				onClose: () => { if (!request.busy) closeRelinkDialog(); },
 				closeLabel: t("close"),
 				title: t("relink.title"),
 				description: t("relink.desc"),
@@ -2469,48 +2844,12 @@ window.__ModuleLoader__.load({
 					onClick: closeRelinkDialog
 				}, t("project.cancel")), h(primitives.Button, {
 					variant: "outline",
-					disabled: request.busy || chosen.length === 0 || target === "",
+					disabled: request.busy || chosen.length === 0 || !known,
 					onClick: () => {
 						void saveRelink(t);
 					}
 				}, request.busy ? t("relink.busy") : t("relink.confirmCount", { n: chosen.length }))),
-				children: [
-					h("div", { className: "dsm-project-field" }, h("span", { className: "dsm-project-label" }, t("relink.source")), h("select", {
-						className: "dsm-project-input",
-						value: request.source,
-						disabled: request.busy,
-						"aria-label": t("relink.source"),
-						onChange: (event) => {
-							const value = event.target.value;
-							const match = workspaces.find((workspace) => workspace.path === value);
-							updateRelink(match === void 0 ? { source: value } : { source: value, target: value });
-						}
-					}, [h("option", { key: "__all", value: RELINK_ALL_SOURCES }, t("relink.allSources", { n: request.sessions.length })), ...sources.map((entry) => h("option", {
-						key: entry.cwd === "" ? "__none" : entry.cwd,
-						value: entry.cwd
-					}, `${entry.cwd !== "" ? entry.cwd : t("relink.noFolder")} · ${entry.count}`))])),
-					h("div", { className: "dsm-project-field" }, h("span", { className: "dsm-project-label" }, t("relink.listTitle")), h("div", {
-						className: "dsm-relink-list"
-					}, list)),
-					h("div", { className: "dsm-project-field" }, h("span", { className: "dsm-project-label" }, t("relink.target")), h("select", {
-						className: "dsm-project-input",
-						value: known ? target : "",
-						disabled: request.busy,
-						"aria-label": t("relink.target"),
-						onChange: (event) => updateRelink({ target: event.target.value })
-					}, [h("option", { key: "", value: "" }, t("relink.choose")), ...options, known || target === "" ? null : h("option", {
-						key: "__picked",
-						value: target
-					}, target)]), h("div", { className: "dsm-project-folder-path" }, target !== "" ? target : t("relink.noTargetPath")), h("button", {
-						type: "button",
-						className: "dsm-project-link",
-						disabled: request.busy,
-						onClick: () => {
-							void chooseRelinkFolder(t);
-						}
-					}, t("relink.otherFolder"))),
-					request.error === null ? null : h("div", { className: "dsm-error-text", role: "alert" }, request.error)
-				]
+				children: fields
 			});
 		}
 
@@ -2544,13 +2883,22 @@ window.__ModuleLoader__.load({
 				openRelinkDialog();
 			};
 
-			/** Create the row button (detached): an icon button next to the kernel's own "new session" one. */
+			/** Match the workspace row buttons, using the theme sprite's regular-weight glyph. */
 			const createButton = () => {
 				const button = document.createElement("button");
 				button.type = "button";
-				button.className = `dsm-icon-button ${RELINK_BUTTON_CLASS}`;
+				button.className = RELINK_BUTTON_CLASS;
 				button.title = t("relink.button");
-				if (typeof button.setAttribute === "function") button.setAttribute("aria-label", t("relink.button"));
+				button.setAttribute("aria-label", button.title);
+				button.setAttribute("aria-haspopup", "dialog");
+				const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+				svg.setAttribute("width", "14");
+				svg.setAttribute("height", "14");
+				svg.setAttribute("aria-hidden", "true");
+				const glyph = document.createElementNS(svg.namespaceURI, "use");
+				glyph.setAttribute("href", `#${RELINK_ICON_ID}`);
+				svg.appendChild(glyph);
+				button.appendChild(svg);
 				return button;
 			};
 
@@ -2574,10 +2922,9 @@ window.__ModuleLoader__.load({
 				if (existing !== null) return;
 				if (typeof document.createElement !== "function") return;
 				const actions = typeof row.querySelector === "function" ? row.querySelector(WORKSPACE_ACTIONS_SELECTOR) : null;
-				const holder = actions !== null && typeof actions.appendChild === "function" ? actions : row;
+				if (actions === null) return;
 				const button = createButton();
-				if (typeof holder.insertBefore === "function" && holder.firstChild !== null && holder.firstChild !== void 0) holder.insertBefore(button, holder.firstChild);
-				else if (typeof holder.appendChild === "function") holder.appendChild(button);
+				actions.appendChild(button);
 			};
 
 			let frame = 0;
@@ -2610,6 +2957,219 @@ window.__ModuleLoader__.load({
 				closeRelinkDialog();
 				const buttons = typeof document.querySelectorAll === "function" ? document.querySelectorAll(`.${RELINK_BUTTON_CLASS}`) : [];
 				for (const button of buttons) if (button !== null && typeof button.remove === "function") button.remove();
+			};
+		}
+		// #endregion
+
+		// #region Projectless New Session
+		const CONTENT_FACTORY = "conversation.content";
+		const CONTENT_MODULE = "@deepseek-ai/dsh-client-ui-conversation";
+		const NO_PROJECT = "::session-menu:no-project";
+		const ADD_PROJECT = "::session-menu:add-project";
+
+		function ungroupedDraftPath(path) {
+			return typeof path === "string" && /(?:^|[\\/])session-menu-ungrouped[\\/]session-[a-z\d_-]+[\\/]?$/i.test(path);
+		}
+
+		function HeroProjectPicker({ open, anchorRef, selectedId, onClose, onPick, onChooseNone, onCreate, enabled, withoutProject, projects, t }) {
+			const [query, setQuery] = React.useState("");
+			React.useEffect(() => { if (!open) setQuery(""); }, [open]);
+			React.useEffect(() => {
+				const button = anchorRef?.current;
+				if (!button || selectedId !== void 0) return;
+				button.setAttribute("data-dsm-project-placeholder", "");
+				return () => button.removeAttribute("data-dsm-project-placeholder");
+			}, [anchorRef, selectedId]);
+			const term = query.trim().toLowerCase();
+			const searchable = projects.filter(project => !term || `${projectName(project)} ${project.path ?? ""}`.toLowerCase().includes(term));
+			const items = searchable.map(project => ({ id: project.workspaceId, label: projectLabel(project, projects), icon: h(primitives.IconFolderOpenRegular, { size: 16 }) }));
+			const footer = [
+				onCreate && { id: ADD_PROJECT, label: t("new.addProject"), icon: h(primitives.IconPlusOutlineRegular, { size: 16 }) },
+				{ id: NO_PROJECT, label: t("new.withoutProject"), disabled: !enabled,
+					icon: h(primitives.IconCloseFillRegular, { size: 14 }) }
+			].filter(Boolean);
+			return h(primitives.Menu, {
+				open, anchor: null, anchorRef, items, footer, portal: true, maxVisibleRows: 6,
+				search: { label: t("new.searchProjects"), value: query, onChange: setQuery, emptyMessage: t("new.noMatches"), skipAutoFocusOnTouch: true },
+				selectedId: selectedId ?? (withoutProject ? NO_PROJECT : void 0),
+				onSelect: id => {
+					if (id === NO_PROJECT) {
+						onClose();
+						if (!withoutProject) onChooseNone();
+					} else if (id === ADD_PROJECT) {
+						onClose();
+						onCreate?.();
+					} else if (projects.some(project => project.workspaceId === id)) {
+						onPick(id);
+					}
+				},
+				onClose
+			});
+		}
+
+		/** Adapt only the shipped main Conversation factory; its original composer owns all input and submission. */
+		function installUngroupedConversations(ctx) {
+			// 0.4 has no public input for an ungrouped blank. Preserve the original factory, its declarations and
+			// injection (including the full draft mover), and restore the exact entry on disposal or replacement.
+			const core = ctx.slots?._core;
+			const sessions = ctx.get("sessions");
+			const facade = ctx.get("uiWorkspace");
+			const navigation = facade?.[Symbol.for("cordis.original")] ?? facade;
+			const layout = ctx.get("layout");
+			if (typeof core?.factory !== "function" || typeof core.subscribeFactory !== "function" ||
+				typeof sessions?.create !== "function" || typeof sessions.using !== "function" ||
+				typeof navigation?.startSession !== "function" || typeof navigation.openSession !== "function" ||
+				typeof layout?.beginNavigation !== "function" || typeof primitives.Menu !== "function") return;
+
+			const t = ctx.locale.bind(NS);
+			const lifetime = new AbortController();
+			const oldDescriptor = Object.getOwnPropertyDescriptor(navigation, "startSession");
+			const originalStart = navigation.startSession;
+			let entry, originalContent, wrappedContent;
+			let lastDraft;
+			let opening;
+			const available = () => !lifetime.signal.aborted && entry?.component === wrappedContent &&
+				wrappedContent !== void 0 && typeof sessionMenuRemote?.prepareUngroupedDirectory === "function";
+			const notifyFailure = (error) => {
+				const message = t("new.createFailed", { message: projectErrorText(error) });
+				const menus = ctx.get("contextMenus");
+				if (typeof menus?.notify === "function") menus.notify(message);
+				else showOpenFailure(message);
+			};
+
+			function openWithoutProject(sourceId, moveDraft) {
+				if (opening && !opening.signal.aborted) return opening.promise;
+				const signal = AbortSignal.any([lifetime.signal, layout.beginNavigation()]);
+				const request = { signal, promise: null };
+				opening = request;
+				request.promise = (async () => {
+					try {
+						const summary = sessions.list.getSnapshot().byId;
+						const workspaceState = workspacesList?.getSnapshot?.();
+						const draft = lastDraft ?? Object.keys(summary).find(id => (summary[id]?.retainedBy?.mainView ?? 0) > 0);
+						const reusable = sourceId === void 0 && summary[draft]?.blank === true && ungroupedDraftPath(summary[draft]?.cwd) &&
+							!summary[draft]?.running && !workspaceState?.archivedSessionIds?.includes(draft) &&
+							!workspaceState?.items?.some(item => item.sessionIds?.includes(draft));
+						let id = reusable ? draft : void 0;
+						if (id === void 0) {
+							const remote = sessionMenuRemote;
+							const result = await callHost(() => remote.prepareUngroupedDirectory());
+							if (signal.aborted) return;
+							if (!result.ok || result.value?.ok !== true || !ungroupedDraftPath(result.value.path)) {
+								throw new Error(result.value?.error || t("new.unavailable"));
+							}
+							const preset = sourceId === void 0 ? void 0 : summary[sourceId]?.projectionValues?.agentPreset;
+							id = await sessions.create({ cwd: result.value.path, ...(typeof preset === "string" ? { agentPreset: preset } : {}) });
+						}
+						if (signal.aborted) return;
+					if (sourceId !== void 0 && sourceId !== id && typeof moveDraft === "function") {
+							let opened = false;
+							await sessions.using(id, { source: "workspaceOperation", facets: { conversation: true }, signal }, async reference => {
+								await reference.ready;
+								if (signal.aborted) return;
+								moveDraft(id);
+								navigation.openSession(id);
+								opened = true;
+							});
+							if (!opened) return;
+						} else navigation.openSession(id);
+						lastDraft = id;
+					} catch (error) {
+						if (!signal.aborted) notifyFailure(error);
+					} finally {
+						if (opening === request) opening = void 0;
+					}
+				})();
+				return request.promise;
+			}
+
+			function startSession(workspaceId, options) {
+				if (workspaceId !== void 0 || options !== void 0 || !available()) return Reflect.apply(originalStart, this, arguments);
+				void openWithoutProject();
+			}
+
+			function unpatchContent() {
+				if (entry && entry.component === wrappedContent) entry.component = originalContent;
+				entry = originalContent = wrappedContent = void 0;
+			}
+			function patchContent() {
+				const candidate = core.factory(CONTENT_FACTORY);
+				if (candidate === entry) return;
+				unpatchContent();
+				if (candidate?.module !== CONTENT_MODULE || candidate.scope !== "session-maybe" || typeof candidate.component !== "function" ||
+					!Object.getOwnPropertyDescriptor(candidate, "component")?.writable ||
+					!candidate.children?.["conversation.hero.workspace"] || !candidate.children?.["conversation.composer.bar"]) return;
+				const Original = candidate.component;
+			function ProjectlessContent(props) {
+					if (typeof props.useSessions !== "function" || typeof props.useWorkspaces !== "function" ||
+						typeof props.useComposerBlock !== "function" || typeof props.useRemoteAccess !== "function") return h(Original, props);
+				const { sessionId, renderSlot, t: nativeT } = props;
+				const [switchingFrom, setSwitchingFrom] = React.useState(null);
+					const cwd = props.useSessions(list => list.byId[sessionId]?.cwd);
+					const workspaceState = props.useWorkspaces(state => state);
+					const block = props.useComposerBlock(value => value);
+					const enabled = props.useRemoteAccess("session/create");
+					if (props.variant !== "main" || !available()) return h(Original, props);
+					const projects = workspaceState.items ?? [];
+				const projectless = sessionId !== void 0 && ungroupedDraftPath(cwd) &&
+						!projects.some(project => project.sessionIds?.includes(sessionId));
+				const switching = switchingFrom?.sessionId === sessionId && switchingFrom !== null;
+					return h(Original, {
+						...props,
+						t: (key, ...args) => key === "hero.chooseWorkspace" ? t("new.chooseProject") : nativeT(key, ...args),
+					renderSlot: (slot, owner, options) => {
+						if (slot === "conversation.composer.bar" && switching && owner.variant === "hero") {
+							const reason = t("new.switching");
+							return renderSlot(slot, { ...owner, blocked: { reason }, placeholder: reason }, options);
+						}
+							if (slot === "conversation.composer.bar" && projectless && owner.variant === "hero" && owner.disabled === true) {
+								const { disabled, onRequestWorkspace, workspacePickerOpen, ...input } = owner;
+								return renderSlot(slot, { ...input, blocked: block, placeholder: block?.reason ?? t("new.prompt") }, options);
+							}
+							if (slot === "conversation.hero.workspace") {
+								return h(HeroProjectPicker, {
+									...owner, projects, t, enabled,
+									withoutProject: projectless,
+									onChooseNone: () => {
+										const switchRequest = { sessionId };
+										setSwitchingFrom(switchRequest);
+										void openWithoutProject(sessionId, props.moveDraft).finally(() => {
+											setSwitchingFrom(current => current === switchRequest ? null : current);
+										});
+									},
+									onCreate: createProjectSupported && itemSettings.projectMenu !== false ? () => {
+										const signal = layout.beginNavigation();
+										openProjectCreate(t, id => { if (!signal.aborted && !lifetime.signal.aborted) owner.onPick(id); });
+									} : typeof navigation.pickDirectory !== "function" ? void 0 : () => {
+										const signal = layout.beginNavigation();
+										void navigation.pickDirectory().then(path => path && !signal.aborted ? workspacesService.create({ path }) : null)
+											.then(project => { if (project && !signal.aborted && !lifetime.signal.aborted) owner.onPick(project.workspaceId); })
+											.catch(error => {
+												if (!signal.aborted && !lifetime.signal.aborted) showOpenFailure(t("project.failedWith", { message: projectErrorText(error) }));
+											});
+									}
+								});
+							}
+							return renderSlot(slot, owner, options);
+						}
+					});
+				}
+				candidate.component = ProjectlessContent;
+				entry = candidate;
+				originalContent = Original;
+				wrappedContent = ProjectlessContent;
+			}
+			if (!Reflect.defineProperty(navigation, "startSession", { value: startSession, configurable: true, writable: true, enumerable: oldDescriptor?.enumerable ?? false })) return;
+			const unsubscribe = core.subscribeFactory(CONTENT_FACTORY, patchContent);
+			patchContent();
+			return () => {
+				lifetime.abort();
+				unsubscribe();
+				unpatchContent();
+				if (navigation.startSession === startSession) {
+					if (oldDescriptor) Object.defineProperty(navigation, "startSession", oldDescriptor);
+					else delete navigation.startSession;
+				}
 			};
 		}
 		// #endregion
@@ -2734,9 +3294,15 @@ window.__ModuleLoader__.load({
 					codec: strictCodec(`${PKG}#${REMOTE_NS}/relinkSessions:param:targetPath`)
 				}],
 				result: strictCodec(`${PKG}#${REMOTE_NS}/relinkSessions:result`)
-			}, projectAccessDescriptor("projectDirectoryAccess", ["workspaceId"]),
+			}, projectAccessDescriptor("moveToProject", ["sessionIds", "workspaceId"]),
+			projectAccessDescriptor("transferSessionToProject", ["sessionId", "sourceWorkspaceId", "workspaceId"]),
+			projectAccessDescriptor("projectDirectoryAccess", ["workspaceId"]),
 			projectAccessDescriptor("pickProjectDirectory", ["workspaceId"]),
-			projectAccessDescriptor("saveProjectEdit", ["workspaceId", "edit"])]
+			projectAccessDescriptor("saveProjectEdit", ["workspaceId", "edit"]),
+			projectAccessDescriptor("projectCreateAccess", []),
+			projectAccessDescriptor("pickProjectCreateDirectory", []),
+			projectAccessDescriptor("createProject", ["name", "edit"]),
+			projectAccessDescriptor("prepareUngroupedDirectory", [])]
 		};
 
 		/** Incremented on every Remote mount and unmount: used to drop late mount results instead of writing back a stale handle. */
@@ -2758,7 +3324,17 @@ window.__ModuleLoader__.load({
 			/* $mount is asynchronous and the plugin may already be unmounted meanwhile — then the handle must not be written back. */
 			if (generation !== remoteGeneration) return;
 			sessionMenuRemote = ctx.get(`remote.${REMOTE_NS}`);
-			directoryPickerRemote = ctx.get("remote.directoryPicker");
+			createProjectSupported = false;
+			if (sessionMenuRemote !== void 0 && typeof sessionMenuRemote.projectCreateAccess === "function") {
+				try {
+					const probe = await sessionMenuRemote.projectCreateAccess();
+					if (generation === remoteGeneration) {
+						createProjectSupported = probe?.ok === true && probe?.value?.ok === true && probe?.value?.canAdd === true;
+					}
+				} catch (_error) {
+					createProjectSupported = false;
+				}
+			}
 		}
 		// #endregion
 
@@ -2798,11 +3374,14 @@ window.__ModuleLoader__.load({
 				return () => {
 					remoteGeneration += 1;
 					sessionMenuRemote = void 0;
-					directoryPickerRemote = void 0;
+					createProjectSupported = false;
 					hostPlatform = "";
 					/* A remount may face another host, so the cached platform must not follow it. */
 				};
 			}, `${PKG}: remote`);
+			ctx.inject?.(["uiWorkspace", "layout"], scope => {
+				scope.effect(() => installUngroupedConversations(scope), `${PKG}: projectless sessions`);
+			});
 
 			ctx.slots.inject("shell.overlay", function* () {
 				yield ctx.slots.register({
@@ -2843,6 +3422,17 @@ window.__ModuleLoader__.load({
 				}, RelinkDialog);
 			});
 
+			// Desktop may load this bundle before the context menu service. Bind registration to that service's lifetime.
+			if (typeof ctx.inject === "function") {
+				ctx.inject(["contextMenus"], scope => {
+					scope.effect(() => installMoveMenu(scope), `${PKG}: move menu`);
+				});
+			} else {
+				ctx.effect(() => installMoveMenu(ctx), `${PKG}: move menu`);
+			}
+			ctx.slots.inject("contextMenu.icon", function* () {
+				return ctx.slots.register({ name: "contextMenu.icon", key: "session-menu.project" }, primitives.IconFolderOpenRegular);
+			});
 			ctx.slots.inject("sidebar.workspaces.session.menu.item", function* () {
 				yield ctx.slots.register({
 					name: "sidebar.workspaces.session.menu.item",
@@ -2879,6 +3469,8 @@ window.__ModuleLoader__.load({
 			ctx.effect(() => installHeaderButton(ctx), `${PKG}: header button`);
 
 			ctx.effect(() => installProjectMenu(ctx), `${PKG}: project menu`);
+
+			ctx.effect(() => installCreateProject(ctx), `${PKG}: create project`);
 
 			ctx.effect(() => installRelinkButton(ctx), `${PKG}: relink button`);
 

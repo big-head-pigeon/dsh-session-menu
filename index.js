@@ -5,18 +5,56 @@
  * not carry them). The catalog, the probing and the launch command are platform-specific.
  */
 import { execFile, spawn } from "node:child_process";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
-import { access, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { access, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { zstdCompressSync, zstdDecompressSync, constants as zstdConstants } from "node:zlib";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve, win32 } from "node:path";
 import { TypertRemoteService } from "@deepseek-ai/dsh-typert-protocol";
 
 /** Protocol key of the remote method markers; the `@Remote` decorator also just writes the same descriptor onto the service prototype, so the handwritten equivalent marker needs no decorator syntax. */
 const REMOTE_METHODS_KEY = "@deepseek-ai/dsh-typert-protocol/remote-methods";
+const CORDIS_EFFECT = Symbol.for("cordis.effect");
+const CORDIS_ORIGINAL = Symbol.for("cordis.original");
 
-/** How many sessions one batch delete handles at most: the cap only guards against an accidentally huge list, it does not limit normal use. */
+function uniqueLifecycleEffect(fiber, label, matchesMetadata = () => true) {
+  if (typeof fiber?._disposables?.[Symbol.iterator] !== "function") return;
+  const matches = [...fiber._disposables].filter(dispose => {
+    const meta = dispose?.[CORDIS_EFFECT];
+    return typeof dispose === "function" && meta?.label === label && matchesMetadata(meta);
+  });
+  return matches.length === 1 ? matches[0] : void 0;
+}
+
+/** Select the existing loop-owned disposer that also drains and closes the Session writer. */
+function nativeAgentDisposer(agent, loop) {
+  const scope = agent?.scope;
+  const fiber = loop?.runtime?.ctx?.fiber;
+  const child = scope?.rawDispose?.[CORDIS_EFFECT];
+  if (!fiber || scope?.ctx?.fiber?.parent?.fiber !== fiber || child?.label !== "ctx.plugin()") return;
+  return uniqueLifecycleEffect(fiber, `agentLoop.scope(${agent.id})`, meta =>
+    meta.children?.length === 1 && meta.children[0] === child);
+}
+
+function nativeDeleteErrorCode(error) {
+  switch (error?.name) {
+    case "SessionAlreadyOwnedError": return "delete-busy";
+    case "WorkspaceSessionReleaseTimeoutError": return "delete-stop-timeout";
+    case "WorkspaceSessionDeleteUnsupportedError": return "delete-unsupported";
+    default: return "delete-native-failed";
+  }
+}
+
+/** Maximum number of explicitly requested sessions in one batch. */
 const BATCH_LIMIT = 500;
+
+function batchDeleteResult(deleted, failed, removedIds) {
+  const confirmed = removedIds.size > 0 ? { removedIds: [...removedIds] } : {};
+  return failed > 0
+    ? { ok: false, deleted, failed, ...confirmed, code: "batch-failed", error: `${failed} session(s) could not be deleted` }
+    : { ok: true, deleted, failed, ...confirmed, error: "" };
+}
 
 /** Cache lifetime of the developer application list: installing a new editor should not require an app restart, but the disk should not be probed on every menu open either. */
 const APPLICATION_CACHE_MS = 10 * 60 * 1000;
@@ -29,6 +67,9 @@ const SESSION_LIST_CACHE_MS = 5 * 1000;
 
 /** Corpus size above which nothing is cached: holding a huge list in memory costs more than re-reading it. */
 const SESSION_LIST_CACHE_LIMIT = 1000;
+
+/** An isolated working-directory root beside, not inside, the session log store. */
+const UNGROUPED_DIRECTORY = "session-menu-ungrouped";
 
 /**
  * The developer application list for "Open with" on macOS (defaults); the order is the menu order:
@@ -88,7 +129,6 @@ const WINDOWS_DEVELOPER_APPS = [
   ["editor", ["%LOCALAPPDATA%\\Programs\\Cursor\\Cursor.exe"]],
   ["editor", ["%LOCALAPPDATA%\\Programs\\Windsurf\\Windsurf.exe"]],
   ["editor", ["%LOCALAPPDATA%\\Programs\\Zed\\Zed.exe"]],
-  ["editor", ["%LOCALAPPDATA%\\Programs\\Trae\\Trae.exe", "%LOCALAPPDATA%\\Programs\\Trae CN\\Trae CN.exe"]],
   ["editor", ["%LOCALAPPDATA%\\Programs\\IntelliJ IDEA\\bin\\idea64.exe", "%PROGRAMFILES%\\JetBrains\\IntelliJ IDEA\\bin\\idea64.exe"]],
   ["editor", ["%LOCALAPPDATA%\\Programs\\Android Studio\\bin\\studio64.exe"]],
   ["editor", ["%PROGRAMFILES%\\Sublime Text\\sublime_text.exe"]],
@@ -358,6 +398,18 @@ function openWithApplication(application, target, kind = "editor", internals = {
   });
 }
 
+/** Whether a Windows path is a UNC network path (not an extended or device path). */
+function isWindowsUncPath(path) {
+  return /^(?:\\\\|\/\/)(?![?.][\\/])/.test(path);
+}
+
+const POWERSHELL_OPEN_DIRECTORY = "DSH_SESSION_MENU_OPEN_DIRECTORY";
+// Keep the command fixed: PowerShell can treat curly quotes in a path as syntax, too.
+const POWERSHELL_OPEN_UNC = Buffer.from(
+  `try { Set-Location -LiteralPath $env:${POWERSHELL_OPEN_DIRECTORY} } finally { $env:${POWERSHELL_OPEN_DIRECTORY} = $null }`,
+  "utf16le"
+).toString("base64");
+
 /**
  * The argv one Windows catalog entry needs to open a directory.
  *
@@ -365,14 +417,15 @@ function openWithApplication(application, target, kind = "editor", internals = {
  * **visible console** — a detached console process from a GUI host has no console to show — so console
  * shells are launched through `cmd /c start`, which hands them a fresh console with the target as cwd;
  * Windows Terminal and the other terminal emulators that accept a working-directory flag get it directly.
+ * PowerShell on a UNC directory also receives an explicit Set-Location because cmd.exe cannot use a UNC cwd.
  *
  * @param application - absolute executable path from the catalog.
  * @param kind - catalog kind (`fileManager` / `terminal` / `editor` / `ai` / …).
  * @param target - verified absolute directory.
- * @returns `{ command, args, cwd }`.
+ * @returns `{ command, args, cwd, env? }`, where `env` contains only per-launch overrides.
  */
-function windowsApplicationInvocation(application, kind, target) {
-  const executable = basename(application).toLowerCase();
+export function windowsApplicationInvocation(application, kind, target) {
+  const executable = win32.basename(application).toLowerCase();
   if (kind === "fileManager" || executable === "explorer.exe") {
     return { command: application, args: [target], cwd: target };
   }
@@ -381,6 +434,14 @@ function windowsApplicationInvocation(application, kind, target) {
     if (executable.startsWith("wezterm")) return { command: application, args: ["start", "--cwd", target], cwd: target };
     if (executable === "alacritty.exe") return { command: application, args: ["--working-directory", target], cwd: target };
     const shellArguments = executable === "cmd.exe" || executable === "bash.exe" || executable === "git-bash.exe" ? [] : ["-NoExit"];
+    if (isWindowsUncPath(target) && (executable === "powershell.exe" || executable === "pwsh.exe")) {
+      return {
+        command: process.env.COMSPEC || "cmd.exe",
+        args: ["/c", "start", "", application, ...shellArguments, "-EncodedCommand", POWERSHELL_OPEN_UNC],
+        cwd: target,
+        env: { [POWERSHELL_OPEN_DIRECTORY]: target }
+      };
+    }
     return {
       command: process.env.COMSPEC || "cmd.exe",
       args: ["/c", "start", "", application, ...shellArguments],
@@ -390,27 +451,44 @@ function windowsApplicationInvocation(application, kind, target) {
   return { command: application, args: [target], cwd: target };
 }
 
+/** Keep the host environment intact while dropping Electron's Node mode for a Windows desktop launch. */
+function windowsChildEnvironment(overrides = {}) {
+  const env = { ...process.env };
+  // Windows treats environment names case-insensitively.
+  for (const name of Object.keys(env)) {
+    const key = name.toUpperCase();
+    if (key === "ELECTRON_RUN_AS_NODE" || Object.hasOwn(overrides, key)) delete env[name];
+  }
+  return Object.assign(env, overrides);
+}
+
 /**
  * Start one Windows application detached from the host: the GUI window belongs to the user's desktop,
  * not to the DSH process, and the host must not wait for it.
  * @param application - absolute executable path from the catalog.
  * @param target - verified absolute directory.
  * @param kind - catalog kind.
- * @returns an empty string once the process was created, otherwise the error text.
+ * @returns an empty string once it stays alive past the startup check or exits successfully, otherwise the error text.
  */
 function openWindowsApplication(application, target, kind) {
   const invocation = windowsApplicationInvocation(application, kind, target);
+  const executable = win32.basename(application).toLowerCase();
+  const acceptsExitOne = kind === "fileManager" || executable === "explorer.exe";
+  const env = windowsChildEnvironment(invocation.env);
   return new Promise((done) => {
     let settled = false;
+    let exitTimer;
     const finish = (failure) => {
       if (settled) return;
       settled = true;
+      if (exitTimer !== undefined) clearTimeout(exitTimer);
       done(failure);
     };
     let child;
     try {
       child = spawn(invocation.command, invocation.args, {
         cwd: invocation.cwd,
+        env,
         detached: true,
         stdio: "ignore",
         windowsHide: false
@@ -421,7 +499,13 @@ function openWindowsApplication(application, target, kind) {
     child.once("error", (error) => finish(String(error?.message ?? error)));
     child.once("spawn", () => {
       child.unref();
-      finish("");
+      exitTimer = setTimeout(() => finish(""), 500);
+      child.once("exit", (code, signal) => {
+        if (code === 0 || (acceptsExitOne && code === 1)) return finish("");
+        const name = windowsAppName(application);
+        if (signal) return finish(`${name} exited with signal ${signal}`);
+        return finish(`${name} exited with code ${code ?? "unknown"}`);
+      });
     });
   });
 }
@@ -438,13 +522,58 @@ function revealInFileManager(target, internals = {}) {
        would split it; percent-encode those two and keep every other character literal. Explorer also
        hands the request to the already running desktop process and exits 1 even on success. */
     const encoded = target.replaceAll(",", "%2C").replaceAll("=", "%3D");
-    return runCommand("explorer.exe", [`/select,${encoded}`], 1);
+    return runSpawnCommand("explorer.exe", [`/select,${encoded}`], {
+      windowsVerbatimArguments: true,
+      env: windowsChildEnvironment()
+    }, 1);
   }
   const [command, args] =
     platform === "darwin"
       ? ["/usr/bin/open", ["-R", target]]
       : ["/usr/bin/xdg-open", [dirname(target)]];
   return runCommand(command, args);
+}
+
+/**
+ * Run one short Windows command with verbatim argv and wait for its exit code.
+ * @param command - executable name.
+ * @param args - argv passed verbatim (callers add any needed quotes).
+ * @param options - spawn options.
+ * @param acceptedExitCode - a non-zero exit code that still counts as success.
+ * @returns an empty string on success, otherwise the error text.
+ */
+function runSpawnCommand(command, args, options, acceptedExitCode) {
+  return new Promise((done) => {
+    let settled = false;
+    let timer;
+    const finish = (failure) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      done(failure);
+    };
+    let child;
+    try {
+      child = spawn(command, args, { ...options, stdio: "ignore" });
+    } catch (error) {
+      return finish(String(error?.message ?? error));
+    }
+    timer = setTimeout(() => {
+      try {
+        child.kill?.();
+      } catch (_error) {
+        /* The process already exited; the timeout is still a failure. */
+      }
+      finish(`${basename(command).replace(/\.exe$/i, "")} timed out`);
+    }, 8000);
+    child.once("error", (error) => finish(String(error?.message ?? error)));
+    child.once("exit", (code, signal) => {
+      if (code === 0 || (acceptedExitCode !== undefined && code === acceptedExitCode)) return finish("");
+      const name = basename(command).replace(/\.exe$/i, "");
+      if (signal) return finish(`${name} exited with signal ${signal}`);
+      return finish(`${name} exited with code ${code ?? "unknown"}`);
+    });
+  });
 }
 
 /**
@@ -631,6 +760,28 @@ async function physicalDirectory(path) {
   return realpath(normalized);
 }
 
+/** The 0.4 environment store, or undefined on hosts that predate it. */
+function kernelEnvironmentStore(ctx) {
+  const registry = ctx.workspaceRegistry ?? ctx.get?.("workspaceRegistry");
+  const environments = registry?.environments;
+  return typeof environments?.get === "function" &&
+    typeof environments?.mainDirectory === "function" &&
+    typeof environments?.setResources === "function" ? environments : undefined;
+}
+
+/** Every directory resource of one workspace's default environment, in stored order. */
+function environmentDirectories(environments, workspace) {
+  const environment = environments.get(workspace.defaultEnvironmentId);
+  if (environment === undefined || !Array.isArray(environment.resources)) {
+    throw new Error("The workspace environment is unavailable.");
+  }
+  const directories = environment.resources
+    .filter(resource => resource?.kind === "dir" && typeof resource.path === "string" && resource.path !== "")
+    .map(resource => resource.path);
+  if (directories.length === 0) throw new Error("The workspace environment has no folder.");
+  return directories;
+}
+
 /** Project directory policy grants only to accounted, local Session instances. */
 class ProjectDirectoryAccess {
   constructor(ctx) {
@@ -641,18 +792,30 @@ class ProjectDirectoryAccess {
     this.tickets = new Map();
     this.editing = new Set();
     this.writeTail = Promise.resolve();
+    this.migration = undefined;
     if (typeof ctx.on !== "function" || typeof ctx.effect !== "function") return;
 
-    ctx.effect(() => async () => {
-      this.active = false;
-      this.lifetime.abort();
-      this.tickets.clear();
-      clearImmediate(this.reconcileTask);
-      for (const agent of this.agents.keys()) this.release(agent, true);
-      await this.writeTail;
-      const domain = await this.opening?.catch(() => undefined);
-      await domain?.close();
+    ctx.effect(() => {
+      if (kernelEnvironmentStore(ctx) !== undefined) {
+        // Read and save requests share this queue, so the editor never observes half-migrated access.
+        this.migration = this.serial(() => this.migrateLegacyFolders()).catch((error) => {
+          this.ctx.logger?.warn?.(`session-menu: legacy project folder migration failed: ${String(error)}`);
+        });
+      }
+      return async () => {
+        this.active = false;
+        this.lifetime.abort();
+        this.tickets.clear();
+        clearImmediate(this.reconcileTask);
+        for (const agent of this.agents.keys()) this.release(agent, true);
+        await this.migration?.catch(() => undefined);
+        await this.writeTail;
+        const domain = await this.opening?.catch(() => undefined);
+        await domain?.close();
+      };
     });
+    /* 0.4 grants every directory in a workspace environment itself, so the legacy grant listeners are not needed. */
+    if (kernelEnvironmentStore(ctx) !== undefined) return;
     ctx.on("agent/created", async ({ agent, signal }) => {
       await this.reconcile(agent, signal);
       return undefined;
@@ -691,7 +854,9 @@ class ProjectDirectoryAccess {
   }
 
   supported() {
-    return this.active && typeof this.ctx.get?.("sandboxPolicy")?.registerWritableRoot === "function" &&
+    if (!this.active) return false;
+    if (kernelEnvironmentStore(this.ctx) !== undefined) return true;
+    return typeof this.ctx.get?.("sandboxPolicy")?.registerWritableRoot === "function" &&
       typeof this.ctx.get?.("storageDomain")?.open === "function" &&
       typeof this.ctx.get?.("workingDirectory")?.host === "function";
   }
@@ -702,12 +867,75 @@ class ProjectDirectoryAccess {
   }
 
   async table() {
-    if (!this.supported()) throw new Error("Project directory access is unavailable on this Host.");
+    if (typeof this.ctx.get?.("storageDomain")?.open !== "function") {
+      throw new Error("Project directory storage is unavailable on this Host.");
+    }
     this.opening ??= this.ctx.get("storageDomain").open(projectAccessDomain).catch((error) => {
       this.opening = undefined;
       throw error;
     });
     return (await this.opening).table("projects");
+  }
+
+  /**
+   * 0.4 owns workspace folders in its environment store. Folders saved by this plugin on older kernels live in
+   * the legacy project table; move them into the workspace environment once, keeping a missing folder for a
+   * later start so a temporarily unmounted disk is not lost.
+   */
+  async migrateLegacyFolders() {
+    const environments = kernelEnvironmentStore(this.ctx);
+    const registry = this.ctx.workspaceRegistry ?? this.ctx.get?.("workspaceRegistry");
+    if (!this.active || environments === undefined || typeof registry?.list !== "function") return;
+    if (typeof this.ctx.get?.("storageDomain")?.open !== "function") return;
+    let table;
+    try {
+      table = await this.table();
+    } catch (error) {
+      this.ctx.logger?.warn?.(`session-menu: could not open legacy project folders: ${String(error)}`);
+      return;
+    }
+    if (!this.active) return;
+    for (const workspace of registry.list()) {
+      try {
+        const legacy = table.get(workspace.id);
+        if (!Array.isArray(legacy) || legacy.length === 0) continue;
+        const pending = [];
+        const valid = [];
+        for (const path of legacy) {
+          if (!isDirectoryPath(path)) continue;
+          // Like the old grant path, do not follow a changed ancestor to grant a different directory.
+          if (await physicalDirectory(path).catch(() => undefined) === path) valid.push(path);
+          else pending.push(path);
+        }
+        if (!this.active) return;
+        if (registry.get(workspace.id) !== workspace) continue;
+        const environmentId = workspace.defaultEnvironmentId;
+        // Use the latest resource snapshot after filesystem validation, not one held across those reads.
+        const current = environments.get(environmentId)?.resources;
+        if (!Array.isArray(current) || current.length === 0) continue;
+        const known = new Set(current.map(resource => resource.path));
+        const additions = [...new Set(valid)].filter(path => !known.has(path)).map(path => ({ kind: "dir", path }));
+        if (additions.length > 0) await environments.setResources(environmentId, [...current, ...additions]);
+        await this.writeProjectPaths(table, workspace.id, legacy, pending);
+      } catch (error) {
+        this.ctx.logger?.warn?.(`session-menu: could not migrate project folders for "${workspace.id}": ${String(error)}`);
+      }
+    }
+  }
+
+  /** Discard migrated or explicitly removed paths without forgetting legacy folders that are still offline. */
+  async clearLegacyPaths(id, managedPaths) {
+    if (typeof this.ctx.get?.("storageDomain")?.open !== "function") return;
+    try {
+      const table = await this.table();
+      if (managedPaths === undefined) await table.delete(id);
+      else {
+        const legacy = table.get(id) ?? [];
+        await this.writeProjectPaths(table, id, legacy, legacy.filter(path => !managedPaths.has(path)));
+      }
+    } catch (error) {
+      this.ctx.logger?.warn?.(`session-menu: could not clear legacy project folders for "${id}": ${String(error)}`);
+    }
   }
 
   serial(operation) {
@@ -806,7 +1034,10 @@ class ProjectDirectoryAccess {
       return projectEditFailure("not-authorized", "Only the Host owner can edit projects.");
     }
     const registry = this.ctx.workspaceRegistry;
-    if (!this.supported() || ["create", "delete", "insertBefore"].some(method => typeof registry?.[method] !== "function")) {
+    const environments = kernelEnvironmentStore(this.ctx);
+    const registryReady = typeof registry?.get === "function" && typeof registry?.delete === "function" &&
+      (environments !== undefined || ["create", "insertBefore"].every(method => typeof registry?.[method] === "function"));
+    if (!this.supported() || !registryReady) {
       return projectEditFailure("unsupported", "Project directory access is unavailable on this Host.");
     }
     try {
@@ -817,9 +1048,14 @@ class ProjectDirectoryAccess {
       const picker = this.picker();
       if (action === "pick") return await this.pick(workspace, peer, picker, signal);
       return await this.serial(async () => {
-        const table = await this.table();
         signal.throwIfAborted();
         if (registry.get(workspaceId) !== workspace) return projectEditFailure("not-found", "Project no longer exists.");
+        if (environments !== undefined) {
+          const paths = environmentDirectories(environments, workspace).slice(1);
+          if (action === "list") return { ok: true, paths, canAdd: picker !== undefined };
+          return this.saveInEnvironment(registry, environments, workspace, paths, edit, peer, picker !== undefined, signal);
+        }
+        const table = await this.table();
         const paths = [...table.get(workspaceId) ?? []];
         if (action === "list") return { ok: true, paths, canAdd: picker !== undefined };
         return this.save(registry, workspace, table, paths, edit, peer, picker !== undefined, signal);
@@ -843,7 +1079,9 @@ class ProjectDirectoryAccess {
       const identity = await lstat(path, { bigint: true });
       signal.throwIfAborted();
       if (!identity.isDirectory()) return projectEditFailure("invalid-edit", "The selected folder is no longer available.");
-      if (this.ctx.workspaceRegistry.get(workspace.id) !== workspace) return projectEditFailure("not-found", "Project no longer exists.");
+      if (workspace !== null && this.ctx.workspaceRegistry.get(workspace.id) !== workspace) {
+        return projectEditFailure("not-found", "Project no longer exists.");
+      }
       this.pruneTickets();
       if (this.tickets.size >= PROJECT_TICKET_LIMIT) this.tickets.delete(this.tickets.keys().next().value);
       const ticket = randomUUID();
@@ -858,9 +1096,151 @@ class ProjectDirectoryAccess {
     const now = Date.now();
     const registry = this.ctx.workspaceRegistry;
     for (const [ticket, approval] of this.tickets) {
-      if (approval.expires <= now || approval.peer.signal?.aborted || registry.get(approval.workspace.id) !== approval.workspace) {
+      const ownerGone = approval.workspace !== null && approval.workspace !== void 0 &&
+        registry.get(approval.workspace.id) !== approval.workspace;
+      if (approval.expires <= now || approval.peer.signal?.aborted || ownerGone) {
         this.tickets.delete(ticket);
       }
+    }
+  }
+
+  /** Creating a project needs the registry's create/list entry points; 0.4 also needs the environment store. */
+  createSupported() {
+    if (!this.active) return false;
+    const registry = this.ctx.workspaceRegistry ?? this.ctx.get?.("workspaceRegistry");
+    if (typeof registry?.create !== "function" || typeof registry?.list !== "function") return false;
+    if (kernelEnvironmentStore(this.ctx) !== undefined) return typeof registry.delete === "function";
+    return this.supported();
+  }
+
+  createAccess(invocation) {
+    const peer = invocation?.peer;
+    if (peer?.principal?.kind !== "owner") {
+      return projectEditFailure("not-authorized", "Only the Host owner can create projects.");
+    }
+    if (!this.createSupported()) {
+      return projectEditFailure("unsupported", "Creating projects is unavailable on this Host.");
+    }
+    return { ok: true, canAdd: this.picker() !== undefined };
+  }
+
+  async pickCreate(invocation) {
+    const peer = invocation?.peer;
+    if (peer?.principal?.kind !== "owner") {
+      return projectEditFailure("not-authorized", "Only the Host owner can create projects.");
+    }
+    if (!this.createSupported()) {
+      return projectEditFailure("unsupported", "Creating projects is unavailable on this Host.");
+    }
+    try {
+      const signal = AbortSignal.any([invocation.signal, this.lifetime.signal]);
+      signal.throwIfAborted();
+      return await this.pick(null, peer, this.picker(), signal);
+    } catch (error) {
+      return projectEditFailure("operation-failed", String(error?.message ?? error));
+    }
+  }
+
+  /**
+   * Create one project from folders picked through the host chooser. On 0.4 the default environment owns every
+   * folder (the first resource is the primary); older kernels create the primary workspace and keep extra folders
+   * in the legacy plugin table.
+   */
+  async createDraftProject(invocation, name, edit) {
+    const peer = invocation?.peer;
+    if (peer?.principal?.kind !== "owner") {
+      return projectEditFailure("not-authorized", "Only the Host owner can create projects.");
+    }
+    if (!this.createSupported()) {
+      return projectEditFailure("unsupported", "Creating projects is unavailable on this Host.");
+    }
+    try {
+      if (typeof name !== "string" || name.trim() === "" ||
+        edit === null || typeof edit !== "object" || Array.isArray(edit) ||
+        !isDirectoryPath(edit.primary) || !Array.isArray(edit.paths) || !edit.paths.every(isDirectoryPath) ||
+        edit.paths.includes(edit.primary) || new Set(edit.paths).size !== edit.paths.length ||
+        !Array.isArray(edit.tickets) || edit.tickets.length > PROJECT_TICKET_LIMIT ||
+        !edit.tickets.every(ticket => typeof ticket === "string")) {
+        return projectEditFailure("invalid-edit", "A project name, primary folder, and valid folders are required.");
+      }
+      const signal = AbortSignal.any([invocation.signal, this.lifetime.signal]);
+      signal.throwIfAborted();
+      this.pruneTickets();
+      const approvals = new Map();
+      for (const ticket of edit.tickets) {
+        const approval = this.tickets.get(ticket);
+        if (approval?.peer === peer && approval.workspace === null) approvals.set(ticket, approval);
+      }
+      const picked = new Map([...approvals.values()].map(approval => [approval.path, approval]));
+      const desired = [...edit.paths];
+      const all = [edit.primary, ...desired];
+      for (const path of all) {
+        const approval = picked.get(path);
+        if (approval === undefined || !await this.verifyTicket(approval)) {
+          return projectEditFailure("path-not-authorized", "Use the Host folder chooser to approve the selected folder.");
+        }
+      }
+      const title = name.trim();
+      const registry = this.ctx.workspaceRegistry ?? this.ctx.get?.("workspaceRegistry");
+      const environments = kernelEnvironmentStore(this.ctx);
+      let entity;
+      if (environments !== undefined) {
+        for (const workspace of registry.list()) {
+          let occupied = false;
+          try {
+            occupied = environments.mainDirectory(workspace.defaultEnvironmentId) === edit.primary;
+          } catch (_error) {
+            occupied = false;
+          }
+          if (occupied) return projectEditFailure("conflict", "The primary folder is already registered as another project.");
+        }
+        // create() may return a concurrent registration. Only modify or roll back our own draft.
+        const marker = `${title} (${randomUUID()})`;
+        try {
+          entity = await registry.create(edit.primary, marker);
+        } catch (error) {
+          return projectEditFailure("workspace-create-failed", String(error?.message ?? error));
+        }
+        if (entity === undefined || typeof entity.id !== "string" || entity.title !== marker) {
+          return projectEditFailure("conflict", "The primary folder is already registered as another project.");
+        }
+        try {
+          if (desired.length > 0) {
+            await environments.setResources(entity.defaultEnvironmentId, all.map(path => ({ kind: "dir", path })));
+          }
+          await entity.setTitle(title);
+        } catch (error) {
+          if (registry.get(entity.id) === entity && entity.title === marker && entity.sessionIds.length === 0) {
+            await this.bestEffort(() => registry.delete(entity.id));
+          }
+          return projectEditFailure("operation-failed", String(error?.message ?? error));
+        }
+      } else {
+        const table = await this.table();
+        if (registry.list().some(candidate => candidate.path === edit.primary)) {
+          return projectEditFailure("conflict", "The primary folder is already registered as another project.");
+        }
+        const marker = `${title} (${randomUUID()})`;
+        try {
+          entity = await registry.create(edit.primary, marker);
+        } catch (error) {
+          return projectEditFailure("workspace-create-failed", String(error?.message ?? error));
+        }
+        if (entity?.title !== marker || entity.path !== edit.primary) {
+          return projectEditFailure("conflict", "The primary folder is already registered as another project.");
+        }
+        try {
+          await entity.setTitle(title);
+          if (desired.length > 0) await table.put(entity.id, desired);
+        } catch (error) {
+          await this.bestEffort(() => registry.delete(entity.id));
+          return projectEditFailure("workspace-create-failed", String(error?.message ?? error));
+        }
+      }
+      for (const ticket of approvals.keys()) this.tickets.delete(ticket);
+      return { ok: true, workspaceId: entity.id };
+    } catch (error) {
+      return projectEditFailure("operation-failed", String(error?.message ?? error));
     }
   }
 
@@ -954,6 +1334,101 @@ class ProjectDirectoryAccess {
     return { ok: true, workspaceId, paths: desired, canAdd, removed: false };
   }
 
+  /**
+   * 0.4 project edit: the workspace's default environment owns the folders, the first resource is the primary
+   * folder, and duplicate titles are allowed by the kernel. Folders supplied by the legacy plugin table were
+   * already moved into the environment by `migrateLegacyFolders`.
+   */
+  async saveInEnvironment(registry, environments, workspace, paths, edit, peer, canAdd, signal) {
+    const id = workspace.id;
+    if (edit === null || typeof edit !== "object" || Array.isArray(edit) || typeof edit.remove !== "boolean" ||
+      !Array.isArray(edit.baselinePaths) || !edit.baselinePaths.every(isDirectoryPath) ||
+      !Array.isArray(edit.tickets) || edit.tickets.length > PROJECT_TICKET_LIMIT || !edit.tickets.every(ticket => typeof ticket === "string")) {
+      return projectEditFailure("invalid-edit", "Project edit is invalid.");
+    }
+    if (!sameProjectPaths(paths, edit.baselinePaths)) {
+      return projectEditFailure("conflict", "The project's authorized folders changed. Reopen the editor before saving.");
+    }
+
+    this.pruneTickets();
+    const approvals = new Map();
+    for (const ticket of edit.tickets) {
+      const approval = this.tickets.get(ticket);
+      if (approval?.peer === peer && approval.workspace === workspace) approvals.set(ticket, approval);
+    }
+    const consume = () => {
+      for (const ticket of approvals.keys()) this.tickets.delete(ticket);
+    };
+    if (edit.remove) {
+      if (!await registry.delete(id)) return projectEditFailure("not-found", "Project no longer exists.");
+      await this.clearLegacyPaths(id);
+      consume();
+      return { ok: true, workspaceId: null, paths: [], canAdd, removed: true };
+    }
+
+    if (typeof edit.name !== "string" || edit.name.trim() === "" || !isDirectoryPath(edit.primary) ||
+      !Array.isArray(edit.paths) || !edit.paths.every(isDirectoryPath) || edit.paths.includes(edit.primary)) {
+      return projectEditFailure("invalid-edit", "A project name, primary folder, and valid additional folders are required.");
+    }
+    const nameBefore = workspace.title;
+    const name = edit.name.trim() === nameBefore.trim() ? nameBefore : edit.name.trim();
+    const primary = edit.primary;
+    const desired = [...new Set(edit.paths)];
+    let current;
+    try {
+      current = environmentDirectories(environments, workspace);
+    } catch (_error) {
+      return projectEditFailure("not-found", "Project no longer exists.");
+    }
+    const currentPrimary = current[0];
+    const currentExtras = current.slice(1);
+    if (!sameProjectPaths(currentExtras, paths)) {
+      return projectEditFailure("conflict", "The project's authorized folders changed. Reopen the editor before saving.");
+    }
+    const picked = new Map([...approvals.values()].map(approval => [approval.path, approval]));
+    const allowed = new Set([currentPrimary, ...currentExtras]);
+    for (const path of [primary, ...desired]) {
+      if (allowed.has(path)) continue;
+      const approval = picked.get(path);
+      if (approval === undefined || !await this.verifyTicket(approval)) {
+        return projectEditFailure("path-not-authorized", "Use the Host folder chooser to approve the selected folder.");
+      }
+    }
+
+    // Revalidate paths becoming roots, including the original primary if explicitly retained as an extra.
+    const newRoots = desired.filter(path => !currentExtras.includes(path) && allowed.has(path));
+    if (primary !== currentPrimary && allowed.has(primary)) newRoots.push(primary);
+    for (const path of newRoots) {
+      if (await physicalDirectory(path).catch(() => undefined) !== path) {
+        return projectEditFailure("invalid-edit", "A selected folder is no longer available at its original path.");
+      }
+    }
+    signal.throwIfAborted();
+    if (registry.get(id) !== workspace) return projectEditFailure("not-found", "Project no longer exists.");
+    if (workspace.title !== nameBefore) return projectEditFailure("conflict", "The project name changed. Reopen the editor before saving.");
+
+    const foldersChanged = primary !== currentPrimary || !sameProjectPaths(currentExtras, desired);
+    const managedPaths = new Set([...current, primary, ...desired]);
+    if (name === nameBefore && !foldersChanged) {
+      await this.clearLegacyPaths(id, managedPaths);
+      consume();
+      return { ok: true, workspaceId: id, paths: desired, canAdd, removed: false };
+    }
+    if (name !== nameBefore) await workspace.setTitle(name);
+    if (foldersChanged) {
+      const resources = [primary, ...desired].map(path => ({ kind: "dir", path }));
+      try {
+        await environments.setResources(workspace.defaultEnvironmentId, resources);
+      } catch (error) {
+        if (name !== nameBefore && workspace.title === name) await this.bestEffort(() => workspace.setTitle(nameBefore));
+        throw error;
+      }
+    }
+    await this.clearLegacyPaths(id, managedPaths);
+    consume();
+    return { ok: true, workspaceId: id, paths: desired, canAdd, removed: false };
+  }
+
   async verifyTicket(approval) {
     try {
       if (await physicalDirectory(approval.path) !== approval.path) return false;
@@ -1039,6 +1514,32 @@ class SessionMenuService extends TypertRemoteService {
     /** The application list used by "Open with" (`[kind, paths[]]`); falls back to the built-in defaults when the config omits it or is malformed. */
     this.developerApps = normalizeApplications(config?.applications) ?? defaultDeveloperApps();
     this.projectAccess = new ProjectDirectoryAccess(ctx);
+    this.membershipWrites = new Set();
+    this.nativeDeletion = new AsyncLocalStorage();
+    ctx.on?.("workspace/session-stop", async ({ sessionIds }) => {
+      const operation = this.nativeDeletion.getStore();
+      // This event is also used for archive. Do not dispose agents for archive or someone else's deletion.
+      if (!operation?.active || sessionIds?.[0] !== operation.id) return;
+      const agents = ctx.get?.("agents");
+      const loop = ctx.get?.("agentLoop");
+      const controllerFace = ctx.get?.("sessionController");
+      const controller = controllerFace?.[CORDIS_ORIGINAL] ?? controllerFace;
+      for (const id of [...sessionIds].reverse()) {
+        if (!operation.active) break;
+        const agent = agents?.get?.(id);
+        const dispose = nativeAgentDisposer(agent, loop);
+        if (dispose && agents.get(id) === agent) {
+          try {
+            // API-created Agents normally have an additional owner effect. Prefer it to unhook both sides.
+            const owner = uniqueLifecycleEffect(controller?.agents?.ctx?.fiber, `agentLoop.lifecycle(${id})`);
+            if (owner) await owner();
+            if (operation.active && agents.get(id) === agent) await dispose();
+          } catch (error) {
+            ctx.logger?.warn?.(`session-menu: Agent release failed for ${id}: ${String(error)}`);
+          }
+        }
+      }
+    });
   }
 
   projectDirectoryAccess(workspaceId) {
@@ -1051,6 +1552,53 @@ class SessionMenuService extends TypertRemoteService {
 
   saveProjectEdit(workspaceId, edit) {
     return this.projectAccess.request(this.ctx.invocation, workspaceId, "save", edit);
+  }
+
+  projectCreateAccess() {
+    return this.projectAccess.createAccess(this.ctx.invocation);
+  }
+
+  pickProjectCreateDirectory() {
+    return this.projectAccess.pickCreate(this.ctx.invocation);
+  }
+
+  createProject(name, edit) {
+    return this.projectAccess.createDraftProject(this.ctx.invocation, name, edit);
+  }
+
+  /** Allocate a fresh private working folder without creating a Session or registering a Workspace. */
+  async prepareUngroupedDirectory() {
+    const invocation = this.ctx.invocation;
+    if (invocation?.peer?.principal?.kind !== "owner") {
+      return { ok: false, code: "not-authorized", error: "Only the Host owner can prepare an ungrouped Session." };
+    }
+    const root = this.ctx.sessionPersistence?.root;
+    if (kernelEnvironmentStore(this.ctx) === undefined || !isDirectoryPath(root) || resolve(root) === dirname(resolve(root))) {
+      return { ok: false, code: "unsupported", error: "Ungrouped Session directories are unavailable on this Host." };
+    }
+    try {
+      invocation.signal?.throwIfAborted();
+      // Follow the configured parent's canonical spelling (e.g. macOS /tmp), never a link at our own root.
+      const parent = await realpath(dirname(resolve(root)));
+      const directory = join(parent, UNGROUPED_DIRECTORY);
+      try {
+        await mkdir(directory, { mode: 0o700 });
+      } catch (error) {
+        if (error?.code !== "EEXIST") throw error;
+      }
+      const entry = await lstat(directory);
+      if (!entry.isDirectory() || await realpath(directory) !== directory ||
+        (process.getuid !== undefined && (entry.uid !== process.getuid() || (entry.mode & 0o077) !== 0))) {
+        throw new Error("The ungrouped Session directory is not a private physical directory.");
+      }
+      invocation.signal?.throwIfAborted();
+      // mkdtemp claims each child atomically and with private permissions, even for concurrent requests.
+      const path = await mkdtemp(join(directory, "session-"));
+      if (await realpath(path) !== path) throw new Error("The ungrouped Session directory changed during creation.");
+      return { ok: true, path };
+    } catch (error) {
+      return { ok: false, code: "operation-failed", error: String(error?.message ?? error) };
+    }
   }
 
   /**
@@ -1069,6 +1617,9 @@ class SessionMenuService extends TypertRemoteService {
    * sub-sessions sit next to their parent on disk, so deleting the parent directory does not touch them, and the
    * orphans left behind would surface as top-level rows on the client.
    *
+   * On DSH 0.4 the workspace registry owns deletion (stop listeners, write reservations, ledger cleanup and the
+   * deletion event); older kernels keep the plugin's own stop/detach/remove flow.
+   *
    * @param sessionId - session id.
    * @returns `{ ok, removed, error }`; on failure there is an extra translatable `code` (see the class comment);
    *          `removed=false` means the session did not exist in the first place (idempotent).
@@ -1076,15 +1627,56 @@ class SessionMenuService extends TypertRemoteService {
   async deleteSession(sessionId) {
     const id = typeof sessionId === "string" ? sessionId.trim() : "";
     if (id === "") return { ok: false, removed: false, code: "session-id-required", error: "session id is required" };
+    const registry = this.deletionRegistry();
+    if (registry !== undefined) return await this.deleteSessionNative(registry, id);
     const outcome = await this.removeSession(id);
     if (!outcome.ok || !outcome.removed) return outcome;
     const children = (await this.collectSubtree(id)).slice(1);
     /* `collectSubtree` primes the corpus cache; this deletion is not finished yet, so that read must not outlive it. */
     this.invalidateSessionRecords();
     if (children.length === 0) return outcome;
-    const batch = await this.deleteSessions(children);
+    const batch = await this.deleteSessionsLegacy(children);
     /* The parent session is already gone, so the main goal is met; when a few child sessions survive, only the count is recorded and `ok` stays unchanged. */
     return batch.failed === 0 ? outcome : { ...outcome, failed: batch.failed };
+  }
+
+  /** The 0.4 registry deletion entry point, or undefined on kernels that still rely on the plugin's own flow. */
+  deletionRegistry() {
+    const registry = this.ctx.workspaceRegistry ?? this.ctx.get?.("workspaceRegistry");
+    return typeof registry?.deleteSession === "function" ? registry : undefined;
+  }
+
+  /** Tell clients that a session row is gone. */
+  emitSessionRemoved(id) {
+    try {
+      this.ctx.emit("api-session/removed", id);
+    } catch (_error) {
+      /* A failed notification does not change the delete result: the client converges at the next list refresh. */
+    }
+  }
+
+  async deleteSessionNative(registry, id) {
+    try {
+      const deleted = await this.runNativeDeletion(registry, id);
+      const ids = Array.isArray(deleted) && deleted.length > 0 ? deleted : [id];
+      this.invalidateSessionRecords();
+      for (const gone of ids) this.emitSessionRemoved(gone);
+      return { ok: true, removed: true, error: "" };
+    } catch (error) {
+      this.invalidateSessionRecords();
+      /* An id that is already gone stays idempotent; every other failure reports the kernel's reason. */
+      if (error?.name === "WorkspaceUnknownSessionError") return { ok: true, removed: false, error: "" };
+      return { ok: false, removed: false, code: nativeDeleteErrorCode(error), error: String(error?.message ?? error) };
+    }
+  }
+
+  async runNativeDeletion(registry, id) {
+    const operation = { id, active: true };
+    try {
+      return await this.nativeDeletion.run(operation, () => registry.deleteSession(id));
+    } finally {
+      operation.active = false;
+    }
   }
 
   /**
@@ -1152,32 +1744,79 @@ class SessionMenuService extends TypertRemoteService {
    * the other sessions. The whole batch shares one corpus read (see `listSessionRecords`).
    *
    * @param sessionIds - array of session ids.
-   * @returns `{ ok, deleted, failed, error }`; on failure there is an extra translatable `code`; a truthy `ok`
-   *          means everything succeeded.
+   * @returns `{ ok, deleted, failed, error }`, with `removedIds` for confirmed removals and a translatable `code` on failure.
    */
   async deleteSessions(sessionIds) {
     if (!Array.isArray(sessionIds)) return { ok: false, deleted: 0, failed: 0, code: "session-ids-required", error: "session ids are required" };
+    if (sessionIds.length > BATCH_LIMIT) {
+      return { ok: false, deleted: 0, failed: sessionIds.length, code: "delete-batch-limit", error: `A batch can contain at most ${BATCH_LIMIT} sessions. No sessions were deleted.` };
+    }
     const ids = sessionIds
       .filter((value) => typeof value === "string" && value.trim() !== "")
-      .map((value) => value.trim())
-      .slice(0, BATCH_LIMIT);
+      .map((value) => value.trim());
+    const registry = this.deletionRegistry();
+    if (registry !== undefined) return await this.deleteSessionsNative(registry, ids);
+    return await this.deleteSessionsLegacy(ids);
+  }
+
+  async deleteSessionsLegacy(ids) {
     /* One corpus read serves the whole batch: drop anything cached before it, then keep the fresh one until the loop ends. */
     this.invalidateSessionRecords();
-    let deleted = 0;
+    const removedIds = new Set();
     let failed = 0;
     for (const id of ids) {
+      if (removedIds.has(id)) continue;
       try {
         const outcome = await this.removeSession(id, true);
         /* `removed=false` means this id was already gone (idempotent) and should not count towards "deleted". */
         if (!outcome.ok) failed += 1;
-        else if (outcome.removed) deleted += 1;
+        else if (outcome.removed) removedIds.add(id);
       } catch (_error) {
         failed += 1;
       }
     }
     this.invalidateSessionRecords();
-    if (failed > 0) return { ok: false, deleted, failed, code: "batch-failed", error: `${failed} session(s) could not be deleted` };
-    return { ok: true, deleted, failed, error: "" };
+    return batchDeleteResult(removedIds.size, failed, removedIds);
+  }
+
+  /**
+   * 0.4 batch deletion: the native registry deletes one root and its subagent subtree per call. Roots go first
+   * so a child named in the same batch is already covered instead of being refused as a subagent session.
+   */
+  async deleteSessionsNative(registry, ids) {
+    const parentOf = new Map();
+    try {
+      for (const record of await this.listSessionRecords()) {
+        const header = record?.header;
+        if (typeof header?.id === "string" && typeof header.parentSession === "string") parentOf.set(header.id, header.parentSession);
+      }
+    } catch (_error) {
+      /* Without the corpus the registry still refuses a bare subagent; the batch reports that count as failed. */
+    }
+    const ordered = [...ids].sort((left, right) => (parentOf.has(left) ? 1 : 0) - (parentOf.has(right) ? 1 : 0));
+    let deleted = 0;
+    let failed = 0;
+    const removedIds = new Set();
+    for (const id of ordered) {
+      if (removedIds.has(id)) continue;
+      try {
+        const gone = await this.runNativeDeletion(registry, id);
+        if (!Array.isArray(gone) || !gone.includes(id)) {
+          failed += 1;
+          continue;
+        }
+        for (const member of gone) {
+          removedIds.add(member);
+          this.emitSessionRemoved(member);
+        }
+        deleted += 1;
+      } catch (error) {
+        if (error?.name === "WorkspaceUnknownSessionError") continue;
+        failed += 1;
+      }
+    }
+    this.invalidateSessionRecords();
+    return batchDeleteResult(deleted, failed, removedIds);
   }
 
   /**
@@ -1476,6 +2115,9 @@ class SessionMenuService extends TypertRemoteService {
    * each one is attached to the workspace that owns the target folder. A workspace is created for the folder
    * when there is none yet, which is what makes "point these conversations at that project" a single step.
    *
+   * On DSH 0.4 membership no longer depends on the stored cwd, so relinking only attaches the existing sessions
+   * to the target workspace: no log is moved and no header is rewritten.
+   *
    * Sessions that are live, already accounted or unreadable are left alone and reported as skipped/failed.
    *
    * @param sessionIds - ids of the stranded sessions.
@@ -1485,24 +2127,111 @@ class SessionMenuService extends TypertRemoteService {
    *          `workspace-create-failed` / `relink-failed`).
    */
   async relinkSessions(sessionIds, targetPath) {
+    return this.relinkToTarget(sessionIds, targetPath);
+  }
+
+  /** A menu selection names an existing project. Never create or resolve another workspace by its path. */
+  async moveToProject(sessionIds, workspaceId) {
+    const registry = this.ctx.workspaceRegistry;
+    const entity = typeof workspaceId === "string" && workspaceId !== "" ? registry?.get?.(workspaceId) : undefined;
+    if (!entity || typeof entity.attachSession !== "function") {
+      return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "workspace-unavailable", error: "The project is no longer available." };
+    }
+    return this.relinkToTarget(sessionIds, entity.path, entity);
+  }
+
+  /** Change only workspace membership, through the 0.4 registry. Never move or rewrite the Session log. */
+  async transferSessionToProject(sessionId, sourceWorkspaceId, workspaceId) {
+    const reject = (code, error) => ({ ok: false, code, error });
+    const invocation = this.ctx.invocation;
+    if (invocation?.peer?.principal?.kind !== "owner") {
+      return reject("not-authorized", "Only the Host owner can move sessions between projects.");
+    }
+    const registry = this.ctx.workspaceRegistry;
+    if (kernelEnvironmentStore(this.ctx) === void 0 || typeof registry?.resolveBySession !== "function") {
+      return reject("transfer-unsupported", "Moving between projects is not supported on this Host.");
+    }
+    const changed = () => reject("selection-changed", "The session or project changed. Select a destination again.");
+    if (![sessionId, sourceWorkspaceId, workspaceId].every(id => typeof id === "string" && id.trim() !== "") || sourceWorkspaceId === workspaceId) return changed();
+    const source = registry.get(sourceWorkspaceId);
+    const target = registry.get(workspaceId);
+    if (typeof source?.detachSession !== "function" || typeof target?.attachSession !== "function") return changed();
+    if (this.membershipWrites.has(sessionId)) return reject("transfer-busy", "This session is already being moved.");
+    this.membershipWrites.add(sessionId);
+    let attemptedDetach = false;
+    let nextSourceSession;
+    const isRunning = () => this.ctx.get?.("agents")?.get?.(sessionId)?.status === "running";
+    try {
+      invocation.signal?.throwIfAborted();
+      if (isRunning()) return reject("transfer-running", "Wait for the session to finish before moving it.");
+      const activity = await this.ctx.waterfall?.("workspace/session-activity", { sessionId }, () => Promise.resolve([]));
+      if (activity?.some(item => item.kind === "turn" || item.kind === "job" || item.kind === "subagent") || isRunning()) {
+        return reject("transfer-running", "Wait for the session to finish before moving it.");
+      }
+      invocation.signal?.throwIfAborted();
+      if (registry.get(sourceWorkspaceId) !== source || registry.get(workspaceId) !== target ||
+        registry.resolveBySession(sessionId) !== source || registry.archivedSessionIds?.includes(sessionId) ||
+        !source.sessionIds.includes(sessionId)) return changed();
+
+      // The registry rejects two owners, and exposes no two-record transaction. Compensate a failed attach
+      // without overwriting a new owner, or resurrecting a removed project or session.
+      nextSourceSession = source.sessionIds[source.sessionIds.indexOf(sessionId) + 1];
+      attemptedDetach = true;
+      await source.detachSession(sessionId);
+      if (registry.get(workspaceId) !== target || registry.archivedSessionIds?.includes(sessionId) || isRunning()) {
+        throw new Error("The destination or session changed during the move.");
+      }
+      await target.attachSession(sessionId);
+      if (registry.resolveBySession(sessionId) === target) return { ok: true, linked: 1 };
+      throw new Error("The destination did not retain the session.");
+    } catch (error) {
+      if (attemptedDetach) {
+        try {
+          let owner = registry.resolveBySession(sessionId);
+          if (owner === target && registry.get(workspaceId) === target) return { ok: true, linked: 1 };
+          if (owner === void 0 && registry.get(sourceWorkspaceId) === source) {
+            await source.attachSession(sessionId);
+            owner = registry.resolveBySession(sessionId);
+            if (owner === source) {
+              const anchor = source.sessionIds.includes(nextSourceSession) ? nextSourceSession : void 0;
+              try { await source.insertSessionBefore?.(sessionId, anchor); } catch (_error) { /* Ownership is already restored. */ }
+            }
+          }
+          if (owner !== source) return reject("transfer-recovery-failed", "The original project could not be restored. The session log was not changed.");
+        } catch (rollbackError) {
+          this.ctx.logger?.warn?.(`session-menu: membership restore failed: ${String(rollbackError)}`);
+          return reject("transfer-recovery-failed", "The original project could not be restored. The session log was not changed.");
+        }
+      }
+      return reject("transfer-failed", String(error?.message ?? error));
+    } finally {
+      this.membershipWrites.delete(sessionId);
+    }
+  }
+
+  async relinkToTarget(sessionIds, targetPath, selected) {
     if (!Array.isArray(sessionIds)) return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "session-ids-required", error: "session ids are required" };
-    const ids = [...new Set(sessionIds.filter((value) => typeof value === "string" && value.trim() !== "").map((value) => value.trim()))].slice(0, BATCH_LIMIT);
+    const ids = [...new Set(sessionIds.filter((value) => typeof value === "string" && value.trim() !== "").map((value) => value.trim()))];
     if (ids.length === 0) return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "session-ids-required", error: "session ids are required" };
+    if (ids.length > BATCH_LIMIT) return { ok: false, linked: 0, skipped: 0, failed: ids.length, details: [], code: "batch-limit", error: "Too many sessions." };
+    const registry = this.ctx.workspaceRegistry;
+    const environments = kernelEnvironmentStore(this.ctx);
+    if (selected && environments) return this.relinkSessionsById(ids, selected);
     const target = await this.verifyWorkspacePath(targetPath);
     if (target === void 0) return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "path-unverified", error: "the target folder is not an existing directory" };
-    const registry = this.ctx.workspaceRegistry;
-    if (registry === void 0 || typeof registry.create !== "function" || typeof registry.indexHeaders !== "function") {
+    if (registry === void 0 || (!selected && typeof registry.create !== "function") || (environments === undefined && typeof registry.indexHeaders !== "function")) {
       return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "workspace-unavailable", error: "the workspace registry cannot relink sessions on this host" };
     }
     let entity;
     try {
-      entity = await registry.create(target);
+      entity = selected ?? await registry.create(target);
     } catch (error) {
       return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "workspace-create-failed", error: String(error?.message ?? error) };
     }
     if (entity === void 0 || typeof entity.attachSession !== "function") {
       return { ok: false, linked: 0, skipped: 0, failed: 0, details: [], code: "workspace-unavailable", error: "the workspace registry cannot attach sessions on this host" };
     }
+    if (environments !== undefined) return await this.relinkSessionsById(ids, entity);
     /*
      * The registry stores the canonical path (`realpath`), and `attachSession` compares the session header's
      * cwd against exactly that. Rewrite to the canonical form too, otherwise a folder reached through a symlink
@@ -1513,11 +2242,11 @@ class SessionMenuService extends TypertRemoteService {
     const details = [];
     let skipped = 0;
     for (const id of ids) {
-      /*
-       * A session already listed by a workspace is not skipped: after a folder rename the ledger can still name it
-       * while the registry's path index no longer resolves it, which is exactly the stranded case this repairs.
-       * Re-indexing an unchanged header is harmless, and `attachSession` is idempotent.
-       */
+      // Keep the old path-based repair endpoint's behavior, but reject stale selections from the project picker.
+      if (selected && (registry.get(selected.id) !== selected || registry.resolveBySession?.(id) || registry.archivedSessionIds?.includes(id))) {
+        details.push({ sessionId: id, reason: "selection-changed" });
+        continue;
+      }
       if (this.ctx.sessions.get(id) !== void 0) {
         /* A live session owns an open handle; rewriting its log under that handle would be lost at the next flush. */
         details.push({ sessionId: id, reason: "running" });
@@ -1566,6 +2295,43 @@ class SessionMenuService extends TypertRemoteService {
         } catch (error) {
           details.push({ sessionId: entry.id, reason: "attach-failed", message: String(error?.message ?? error) });
         }
+      }
+    }
+    const failed = details.filter((entry) => entry.reason !== "running").length;
+    if (linked === 0 && failed > 0) {
+      return { ok: false, linked, skipped, failed, details: details.slice(0, 8), code: "relink-failed", error: `${failed} session(s) could not be relinked` };
+    }
+    return { ok: failed === 0, linked, skipped, failed, details: details.slice(0, 8), error: failed > 0 ? `${failed} session(s) could not be relinked` : "" };
+  }
+
+  /** 0.4 relink: attach existing sessions by id; their stored cwd and log location are independent of membership. */
+  async relinkSessionsById(ids, entity) {
+    const details = [];
+    let linked = 0;
+    let skipped = 0;
+    for (const id of ids) {
+      // An open, idle session can be attached without touching its log or working directory.
+      if (this.ctx.get?.("agents")?.get?.(id)?.status === "running") {
+        details.push({ sessionId: id, reason: "running" });
+        skipped += 1;
+        continue;
+      }
+      if (this.membershipWrites.has(id)) {
+        details.push({ sessionId: id, reason: "selection-changed" });
+        continue;
+      }
+      this.membershipWrites.add(id);
+      try {
+        const registry = this.ctx.workspaceRegistry;
+        if (entity.id && registry.get(entity.id) !== entity) throw new Error("The project is no longer available.");
+        if (registry.resolveBySession?.(id)) throw new Error("This session already belongs to a project.");
+        if (registry.archivedSessionIds?.includes(id)) throw new Error("This session is archived.");
+        await entity.attachSession(id);
+        linked += 1;
+      } catch (error) {
+        details.push({ sessionId: id, reason: "attach-failed", message: String(error?.message ?? error) });
+      } finally {
+        this.membershipWrites.delete(id);
       }
     }
     const failed = details.filter((entry) => entry.reason !== "running").length;
@@ -1740,9 +2506,15 @@ markRemoteMethod(SessionMenuService.prototype, "workspaceApplications");
 markRemoteMethod(SessionMenuService.prototype, "openWorkspaceWith");
 markRemoteMethod(SessionMenuService.prototype, "revealPath");
 markRemoteMethod(SessionMenuService.prototype, "relinkSessions");
+markRemoteMethod(SessionMenuService.prototype, "moveToProject");
+markRemoteMethod(SessionMenuService.prototype, "transferSessionToProject");
 markRemoteMethod(SessionMenuService.prototype, "projectDirectoryAccess");
 markRemoteMethod(SessionMenuService.prototype, "pickProjectDirectory");
 markRemoteMethod(SessionMenuService.prototype, "saveProjectEdit");
+markRemoteMethod(SessionMenuService.prototype, "projectCreateAccess");
+markRemoteMethod(SessionMenuService.prototype, "pickProjectCreateDirectory");
+markRemoteMethod(SessionMenuService.prototype, "createProject");
+markRemoteMethod(SessionMenuService.prototype, "prepareUngroupedDirectory");
 
 /** The host services this plugin needs. */
 export const inject = ["sessionProjections"];

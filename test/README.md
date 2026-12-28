@@ -7,18 +7,22 @@
 cd 01_Projects/dsh-session-menu
 
 # 宿主半边：投影折叠 + 永久删除 / 批量删除 + 打开方式的路径边界与应用清单 + 导出写盘与路径校验
-# + 重新链接（搬目录 / 改写头帧 / 刷索引 / 挂账 / 缓存 identity）（52 项）
+# + 重新链接（搬目录 / 改写头帧 / 刷索引 / 挂账 / 缓存 identity）
+# + 0.4 项目权限迁移、原生删除与写入释放、按 ID 归类与跨项目转移、未分组会话的宿主目录 + 创建项目冲突与回滚（86 项）
 node --import ./test/register.mjs test/host.test.mjs
 
-# 客户端半边：bundle 加载 + 插槽注册表 + 二级菜单/悬浮卡/批量入口/失败提示 + 设置面板七个开关+ 设置导航图标插槽 + 复制工作目录、项目行四项菜单 / 编辑项目弹窗 / 置顶区（原生分组、隐藏副本、折叠、会话清单兜底、状态位）、未分组重新链接按钮与弹窗（57 项）
+# 客户端半边：插槽、会话菜单、删除后的视图与批量上限、悬浮卡、设置、项目创建与编辑、跨项目移动、全局新会话（74 项）
 node test/client.test.mjs
 
 # 真协议：用真 cordis + 真 @deepseek-ai/dsh-typert-protocol 启动宿主半并验证服务与 Remote 端点（8 项，缺包时自动跳过）
 python3 test/extract-asar-pkgs.py            # 只需在临时目录被清理、或内核更新后重建（快照落在系统临时目录，见下）
 node test/real-protocol.test.mjs             # 快照内核与当前内核不一致时直接失败，不会拿旧包跑出绿的
 
-# 内核兼容：清单里的 dsh 要求 + 我们依赖的插槽/原语，对着本机每个 DSH 内核逐条核（本机 1 个内核时 40 项，每多装一个内核再加一轮；改 peerDependencies 或升级 DSH 后必跑；可选插槽 `settings.section.icon` 只要求「至少一个内核里有」，旧内核保持内置齿轮）
+# 内核兼容：清单里的 dsh 要求 + 客户端插槽 / 原语（本机 0.4.0-rc.1 为 42 项；改 peerDependencies 或升级 DSH 后必跑）
 node test/compat.test.mjs
+
+# 额外检查项目目录授权边界（11 项）
+node --import ./test/register.mjs --test test/project-access.test.mjs
 ```
 
 ## 在 Windows 上跑
@@ -95,9 +99,9 @@ node test\real-protocol.test.mjs
 
 ## 覆盖到的行为
 
-**宿主半边**：投影 `turn/start` 重置与 `turn/end` 对 completed / error / aborted 的折叠、schema 只接受合法形状、**四个 Remote 方法**的标记与 `typertRemote` 绑定、形参名与客户端 wire 名一致、空 id 拒绝、未知会话幂等、冷会话删目录且不动兄弟目录、运行中先 `cancel` 再摘除、摘除失败只警告、`locate` 抛错退化为扫描、**目录名与会话 id 不一致时拒绝删除**、`emit` 抛错不影响结果、**打开方式的路径校验**（路径不存在 / 不是目录 / 空串一律拒绝、有 `fs` 服务时要求往返一致、应用名为空拒绝 —— 这一节不会真的起 `open`）、**应用清单的默认值与配置覆盖**（默认含 Claude / ChatGPT 且排在 IDE 之后终端之前；配置能整体替换；写坏时退回默认；形状错的条目丢掉、合法的留下）。
+**宿主半边**：状态投影、Remote 端点与业务错误、单删/批删及写锁保护、项目目录权限和归属调整。两平台的默认清单与启动分支都用替身断言：macOS 的 `open -a` / `open -R`，Windows 的 UNC PowerShell 固定脚本与单次目录环境、Explorer 的原样参数和 exit 1 交接，以及 Windows 子进程环境不污染宿主。这些测试不实际打开系统窗口。
 
-**客户端半边**：bundle 只注册一次且 id 与包名一致、`require` 只请求冻结基线里的两个模块、`inject` 列表、12 个座位注册（插槽 / id / order 全表比对）、中英文案键对齐、样式与订阅 effect、五个菜单项都能渲染、**两个二级菜单**（触发行带 `aria-haspopup`、面板里列出应用与复制项、点面板项调 `writeClipboard` / `openWorkspacePath` / `openWorkspaceWith` 且点完关菜单）、未读标记与行首蓝点、**悬浮卡三行**（工作目录 / 上次报错 / 已标记未读，皆空时返回 `null`）、报错投影亮红点、归档行垃圾桶按钮阻止冒泡、弹窗渲染（无勾选框）、点确认后调用 `sessionMenu.deleteSession` 并关弹窗清未读、删主视图会话时把主视图归位（删非主视图时不调）、**打开方式的来源合并**（顺序为默认应用 → 宿主探测的开发者清单 → 系统列表里名字像开发工具的补充项；同路径去重 —— Claude / ChatGPT 在两张表里都有，各只留一项；Shadowrocket / 归档实用工具 / 图书 这类噪声一个都不进菜单，从默认清单删掉的 TRAE CN 与 WorkBuddy 也不会从系统列表那条补充通道溜回来；终端这类未注册应用走自建 `openWorkspaceWith`、已注册的走官方 `openWorkspacePath`；**应用名走字典而不是宿主报的中文名** —— 夹具里终端的 `name` 故意写成「终端」，断言证明菜单里不会出现它）、**打开失败必上报**（宿主内层 `ok:false` / 协议层外层 `ok:false` / 官方入口失败三种形状都弹出带原因的 `Toast`，宿主给错误码时翻成当前语言、没码才原样显示原文，成功后不留提示，`onDone` 后自己清掉）、**删除失败不静默**（宿主内层 `ok:false` 时留在弹窗里报错而不是当成功关掉；批量部分失败时显示「已删除 x 个，y 个失败」）、**批量入口**（标题行注入按钮：归档视图里出现并带数量提示、还有未归档的行或归档集为空时隐身、锚点消失时摘掉节点、卸载时移除并断开 observer、点击调 `deleteSessions`；归档行菜单项只在归档行出现、批量弹窗标题/正文带数量）。
+**客户端半边**：注册与插槽、双语键、复制工作目录、悬浮卡、设置、项目创建/编辑和移动、全局新会话、删除确认及部分失败。用两种宿主平台分别检验 Finder 与资源管理器用词；插件的「其他应用打开」呈现本插件的宿主清单，Windows 的 `explorer.exe` 本地化不会影响 macOS 的 `Explorer.app`。
 
 二级菜单与悬浮卡的测试细节：替身 React 不提交 DOM，所以渲染之后会手工把元素树上的 `ref.current` 填成假节点（`getBoundingClientRect` 返回固定矩形），等价于真实 React 的提交阶段；`openSubmenu()` 先渲染外层菜单项组件、再 `renderComponent(outer.type, outer.props)` 往下渲染一层 —— 因为替身不会递归渲染子组件；点二级项则直接调用面板项 `MenuItemButton` 替身收到的 `onSelect`。
 

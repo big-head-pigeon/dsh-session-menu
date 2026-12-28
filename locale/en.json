@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Session Menu",
-    "description": "Add several folders to one project and pick its primary folder; copy the working directory, reveal it, or open it with another app; permanently delete sessions, clear archived ones, inspect errors on hover, and relink stranded sessions."
+    "description": "Add several folders to one project and pick its primary folder; copy the working directory, reveal it, or open it with another app; permanently delete sessions, clear archived ones, inspect errors on hover, and relink stranded sessions.",
+    "detail": "detail/DETAIL.md"
   }
 }
