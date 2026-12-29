@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Session Menu",
-    "description": "Add several folders to one project and pick its primary folder; copy the working directory, reveal it, or open it with another app; permanently delete sessions, clear archived ones, inspect errors on hover, and relink stranded sessions.",
+    "description": "Enhances session menus and project management with folder actions, permanent and bulk deletion, hover details, multi-folder projects, ungrouped session organization, and moves between projects.",
     "detail": "detail/DETAIL.md"
   }
 }
